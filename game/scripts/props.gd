@@ -87,7 +87,7 @@ static func make_fly() -> Node3D:
 	shadow(n, 0.1)
 	var body := Node3D.new()
 	body.name = "Body"
-	body.position = Vector3(0, 0.3, 0)
+	body.position = Vector3(0, 0.48, 0)
 	n.add_child(body)
 	var dark := mat(Color(0.12, 0.13, 0.16), 0.3)
 	var eye := mat(Color(0.75, 0.08, 0.08), 0.15)

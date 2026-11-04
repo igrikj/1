@@ -45,12 +45,13 @@ func _ready() -> void:
 
 	_title = _label(92, Color(1.0, 0.85, 0.25))
 	_title.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_title.offset_top = -560
+	_title.offset_top = 640
+	_title.offset_bottom = -300
 	_title.text = "ТАРАКАН\nНА МЯЧЕ"
 	_subtitle = _label(36)
 	_subtitle.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_subtitle.offset_top = 760
-	_subtitle.offset_bottom = -120
+	_subtitle.offset_top = 960
+	_subtitle.offset_bottom = -40
 
 	_hint = _label(40)
 	_hint.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
