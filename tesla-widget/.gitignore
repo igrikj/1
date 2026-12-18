@@ -1,0 +1,6 @@
+# Build output of the widget checker
+*
+!.gitignore
+!widget.js
+!widget.json
+!look.json
