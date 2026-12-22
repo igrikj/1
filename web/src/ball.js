@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { GLSL_NOISE } from './glsl.js';
 
-export const R = 3;
+export const R = 4.5;
 const FUR = 0.30;            // длина ворса
 export const PRESS = 10;     // сколько предметов приминают ворс
 
@@ -38,7 +38,7 @@ void hairs(vec3 d, float f, float seed, float wd, inout vec2 best){
 }
 void main(){
   vec3 d = normalize(vD); vec2 b = vec2(0.0, 0.5);
-  hairs(d, 21.0, 3.0, 0.115, b); hairs(d.yzx, 27.0, 11.0, 0.12, b); hairs(d.zxy, 34.0, 29.0, 0.13, b); hairs(d.xzy, 24.0, 47.0, 0.10, b);
+  hairs(d, 27.0, 3.0, 0.12, b); hairs(d.yzx, 35.0, 11.0, 0.125, b); hairs(d.zxy, 44.0, 29.0, 0.135, b); hairs(d.xzy, 31.0, 47.0, 0.105, b);
   float base = vnoise(d * 70.0) * 0.16 + vnoise(d * 160.0) * 0.12;
   float clump = vnoise(d * 6.0) * 0.45 + vnoise(d * 15.0) * 0.33 + vnoise(d * 37.0) * 0.22;
   gl_FragColor = vec4(max(b.x, base), clump, clamp(seamDist(d) / 0.3, 0.0, 1.0), b.y);
@@ -74,23 +74,24 @@ export class Ball {
       uObj: { value: new THREE.Matrix3() }, uSpinM: { value: new THREE.Matrix3() },
       uVel: { value: new THREE.Vector3(0, 1, 0) }, uAxis: { value: new THREE.Vector3(1, 0, 0) },
       uBlur: { value: 0 }, uFur: { value: FUR }, uTime: { value: 0 },
-      uSun: { value: new THREE.Vector3() }, uSunC: { value: new THREE.Color() }, uSkyC: { value: new THREE.Color('#bfe0ff') }, uGndC: { value: new THREE.Color('#6f9fc0') },
+      uSun: { value: new THREE.Vector3() }, uSunC: { value: new THREE.Color() }, uSkyC: { value: new THREE.Color('#bfe0ff') }, uGndC: { value: new THREE.Color('#5f8fd0') },
       uShadow: { value: null }, uShadowM: { value: new THREE.Matrix4() }, uShadowTexel: { value: 1 / 1024 },
       uFoot: { value: [new THREE.Vector4(0, 1, 0, 0), new THREE.Vector4(0, 1, 0, 0)] },
       uPress: { value: Array.from({ length: PRESS }, () => new THREE.Vector4(0, 1, 0, 0)) },
-      uShells: { value: 1 },
+      uShells: { value: 1 }, uSq: { value: 1 },
     };
     this.mat = new THREE.ShaderMaterial({
       uniforms: u,
       vertexShader: `
         attribute float layer; varying float vL; varying vec3 vN, vW; varying float vPress; varying vec4 vS;
-        uniform float uFur; uniform mat4 uShadowM; uniform vec4 uPress[${PRESS}];
+        uniform float uFur, uSq; uniform mat4 uShadowM; uniform vec4 uPress[${PRESS}];
         void main(){
           vL = layer; vN = normalize(position);
           float ao = 0.0;
           for (int i = 0; i < ${PRESS}; i++) { vec4 p = uPress[i]; if (p.w > 0.0) ao = max(ao, smoothstep(p.w * 1.55, p.w * 0.55, distance(vN, p.xyz))); }
           vPress = ao;
           vW = vN * (${R.toFixed(1)} + uFur * (layer - 0.36));
+          float sx = 1.0 / sqrt(uSq); vW *= vec3(sx, uSq, sx);                       // сплющивание при ударе
           vS = uShadowM * vec4(vW + vN * 0.03, 1.0);
           gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0);
         }`,
@@ -116,7 +117,7 @@ export class Ball {
           float fib = mix(f.r, st.r * 0.8, blurK);
           float hgt = fib * (0.74 + 0.42 * f.g) * (1.0 - 0.5 * groove);
           float press = vPress * 0.85;
-          for (int i = 0; i < 2; i++) press = max(press, uFoot[i].w * smoothstep(0.13, 0.03, distance(n, uFoot[i].xyz)));
+          for (int i = 0; i < 2; i++) press = max(press, uFoot[i].w * smoothstep(0.075, 0.02, distance(n, uFoot[i].xyz)));
           hgt *= 1.0 - 0.72 * press;
           if (vL > 0.001 && hgt < vL * 0.93) discard;                      // дальше считаем только видимые волокна
           vec3 sd = vec3(s1, textureCube(uFelt, dO + off).b, textureCube(uFelt, dO - off).b) * 0.3;
@@ -159,7 +160,7 @@ export class Ball {
     if (this.n === n) return;
     this.n = n;
     if (this.mesh) { this.group.remove(this.mesh); this.mesh.geometry.dispose(); }
-    const g = new THREE.InstancedBufferGeometry(), s = new THREE.SphereGeometry(1, 96, 60);
+    const g = new THREE.InstancedBufferGeometry(), s = new THREE.SphereGeometry(1, 112, 72);
     g.index = s.index; g.setAttribute('position', s.attributes.position);
     // снаружи внутрь: ближние волокна закрывают дальние ранним тестом глубины
     g.setAttribute('layer', new THREE.InstancedBufferAttribute(new Float32Array(Array.from({ length: n }, (_, i) => 1 - i / (n - 1))), 1));

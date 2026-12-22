@@ -9,21 +9,20 @@ def job(a):
 
 
 def build(path, with_anim=True):
-    jobs = [('head',), ('torso',)] + [(f, s) for f in ('arm', 'leg', 'brow', 'antenna') for s in 'LR'] + [('lid', s, u) for s in 'LR' for u in (True, False)]
-    extra = [('wing', 'L'), ('wing', 'R'), ('hindwing', 'L'), ('hindwing', 'R'), ('eyeball', 'L'), ('eyeball', 'R'), ('mouth',)]
+    skin = [('body',)] + [(f, s) for f in ('arm', 'leg', 'brow') for s in 'LR'] + [('lid', s, u) for s in 'LR' for u in (True, False)]
+    shell = [('shell_part', p) for p in 'BLR'] + [('antenna', s) for s in 'LR']
+    extra = [('hindwing', 'L'), ('hindwing', 'R'), ('eyeball', 'L'), ('eyeball', 'R'), ('sweat',), ('mouth',)]
     with ProcessPoolExecutor(4) as ex:
-        r = list(ex.map(job, jobs + extra))
-    skin = R.join(r[:len(jobs)])
-    w = r[len(jobs):]
+        r = list(ex.map(job, skin + shell + extra))
+    a, b = len(skin), len(skin) + len(shell)
+    w = r[b:]
     g = GLB()
     skinid, idx = g.skeleton(R.BONES)
-    parts = [('skin', [skin], None), ('wings', [R.join(w[0:2])], None), ('membrane', [R.join(w[2:4])], None),
-             ('eyes', [R.join(w[4:6])], None), ('mouth', [w[6][0]], R.MOUTHS[1:]), ('lips', [w[6][1]], R.MOUTHS[1:])]
-    for name, ms, morphs in parts:
-        mat = g.material(name, roughnessFactor=0.5)
-        prims = [g.prim(m, mat) for m in ms]
-        g.node(root=True, name='roach_' + name, mesh=g.mesh(name, prims, morphs), skin=skinid)
-        print(f'{name:9s} верш. {sum(len(m["v"]) for m in ms):6d}  треуг. {sum(len(m["t"]) for m in ms):6d}')
+    parts = [('skin', R.join(r[:a]), None), ('shell', R.join(r[a:b]), None), ('membrane', R.join(w[0:2]), None), ('eyes', R.join(w[2:4]), None),
+             ('sweat', w[4], None), ('mouth', w[5][0], R.MOUTHS[1:]), ('lips', w[5][1], R.MOUTHS[1:])]
+    for name, m, morphs in parts:
+        g.node(root=True, name='roach_' + name, mesh=g.mesh(name, [g.prim(m, g.material(name, roughnessFactor=0.5))], morphs), skin=skinid)
+        print(f'{name:9s} верш. {len(m["v"]):6d}  треуг. {len(m["t"]):6d}')
     if with_anim:
         import roach_anim
         roach_anim.add(g, idx)

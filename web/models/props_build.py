@@ -33,7 +33,7 @@ def pebble():
 
 
 def twig():
-    RB = 3.0
+    RB = 4.5
     X = np.linspace(-1.15, 1.15, 9)
     rng = np.random.default_rng(7)
     pts = [V(x, np.sqrt(RB ** 2 - x ** 2) - RB + 0.13 + rng.uniform(-.015, .03), rng.uniform(-.05, .05)) for x in X]
@@ -181,7 +181,7 @@ def gum():
     def f(p):
         d = np.full(len(p), 9.)
         for x, z, a, h in blobs:
-            y = np.sqrt(9 - x * x - z * z) - 3
+            y = np.sqrt(20.25 - x * x - z * z) - 4.5
             d = smin(d, ellipsoid(p, (x, y + .02, z), (a, h, a)), .1)
         d = smin(d, capsule(p, (.05, .08, 0), (.0, .34, .02), .09, .035), .09)
         d = smin(d, sphere(p, (0, .37, .02), .05), .05)

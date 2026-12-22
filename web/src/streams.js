@@ -22,9 +22,9 @@ export class Streams {
           p.x *= uMir; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`,
       fragmentShader: `varying vec2 vP; varying float vA; uniform float uPow;
         void main(){ float e = abs(vP.y), s = vP.x;
-          vec3 c = mix(vec3(0.0, 0.13, 0.80), vec3(0.01, 0.30, 1.0), smoothstep(0.1, 0.9, s));
+          vec3 c = mix(vec3(0.05, 0.42, 1.0), vec3(0.22, 0.74, 1.25), smoothstep(0.1, 0.9, s));
           float core = smoothstep(0.55, 0.0, abs(vP.y + 0.35)) * smoothstep(0.1, 0.5, s) * smoothstep(1.0, 0.75, s);
-          c = mix(c, vec3(0.55, 1.0, 1.5), core * 0.7);
+          c = mix(c, vec3(1.1, 1.5, 1.8), core * 0.85);
           float a = smoothstep(1.0, 0.72, e) * smoothstep(0.0, 0.42, s) * vA * uPow;
           gl_FragColor = vec4(c, a); }` });
     this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 30; scene.add(this.mesh);
@@ -34,8 +34,8 @@ export class Streams {
 
   spawn(o, any) {
     const right = o.i % 3 === 0, front = right;
-    if (right) { o.x = 4.2 + Math.random() * 1.6; o.y = -3.4 + Math.random() * 1.6; o.r = 3.6 + Math.random() * 1.2; o.z = 4.3 + Math.random() * 0.7; o.a0 = 1.65; o.a1 = 3.5; }
-    else { o.x = 0.2; o.y = -0.2; o.r = 3.35 + Math.random() * 2.6; o.z = -0.9 - Math.random() * 2.2; o.a0 = 1.5; o.a1 = 4.0; if (Math.random() < 0.3) { o.y += 4.2; o.x += 0.6; o.a1 = 3.4; } }
+    if (right) { o.x = 4.6 + Math.random() * 1.6; o.y = -1.4 + Math.random() * 2.2; o.r = 3.8 + Math.random() * 1.4; o.z = 5.9 + Math.random() * 0.7; o.a0 = 1.65; o.a1 = 3.5; }
+    else { o.x = 0.3; o.y = 0.2 + Math.random() * 5.5; o.r = o.y > 3 ? 2.6 + Math.random() * 2.2 : 5.0 + Math.random() * 2.4; o.z = -1.2 - Math.random() * 2.6; o.a0 = 1.35; o.a1 = 3.6; }
     o.len = 0.7 + Math.random() * 0.5; o.w = 0.085 + Math.random() * 0.08; o.v = 0.75 + Math.random() * 0.5;
     o.p = any ? Math.random() : -Math.random() * 0.35;
   }

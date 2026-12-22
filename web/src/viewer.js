@@ -22,7 +22,7 @@ const floor = new THREE.Mesh(new THREE.CircleGeometry(3, 48), new THREE.MeshStan
 const mats = makeRoachMaterials();
 const g = await new Promise((ok, no) => new GLTFLoader().parse(glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength), '', ok, no));
 const root = g.scene; scene.add(root);
-const bones = {}; root.traverse((o) => { if (o.isBone) bones[o.name] = o; if (o.isSkinnedMesh) { o.frustumCulled = false; const k = o.name.replace('roach_', ''); o.material = mats[k]; o.castShadow = k !== 'membrane' && k !== 'mouth'; o.receiveShadow = true; } });
+const bones = {}; root.traverse((o) => { if (o.isBone) bones[o.name] = o; if (o.isSkinnedMesh) { o.frustumCulled = false; const k = o.name.replace('roach_', ''); o.material = mats[k]; o.castShadow = !['membrane','mouth','sweat'].includes(k); o.receiveShadow = true; } });
 const mixer = new THREE.AnimationMixer(root);
 window.V = { THREE, bones, root, g, mixer, roachU, cam, scene };
 r.autoClear = false;
@@ -35,7 +35,7 @@ window.sheet = (cells, cols) => {
     if (c.clip) { const cl = g.animations.find((a) => a.name === c.clip); mixer.clipAction(cl).reset().play(); mixer.setTime(c.t * cl.duration * 0.9999); }
     if (c.pose) c.pose(bones, V);
     root.traverse((o) => { if (o.morphTargetInfluences) o.morphTargetInfluences.fill(0).forEach((_, k) => { o.morphTargetInfluences[k] = (c.morph || [])[k] || 0; }); });
-    roachU.uGap.value = c.gap || 0;
+    roachU.uGap.value = c.gap ?? 0.2;
     const a = (c.az || 0) * Math.PI / 180, e = (c.el ?? 8) * Math.PI / 180, d = c.dist || 9, y = c.y ?? 1.45;
     cam.position.set(Math.sin(a) * Math.cos(e) * d, y + Math.sin(e) * d, Math.cos(a) * Math.cos(e) * d); cam.lookAt(0, y, 0); cam.aspect = w / h; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     roachU.uSunV.value.copy(sun.position).sub(sun.target.position).normalize().transformDirection(cam.matrixWorldInverse); roachU.uUpV.value.set(0, 1, 0).transformDirection(cam.matrixWorldInverse); roachU.uSunC.value.copy(sun.color).multiplyScalar(sun.intensity / Math.PI * 1.0);

@@ -1,6 +1,9 @@
 // Рендер: HDR-сцена -> объёмные лучи -> bloom -> тонмаппинг.
 import * as THREE from 'three';
 import { GLSL_NOISE } from './glsl.js';
+import { Court } from './court.js';
+
+const BR = 4.5;                                                 // радиус мяча
 
 const FSQ_VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); quad.frustumCulled = false;
@@ -56,15 +59,16 @@ export class Gfx {
     // --- солнце, небо, отражения
     const sun = this.sun = new THREE.DirectionalLight(new THREE.Color(1.0, 0.91, 0.76), 3.9);
     sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.radius = 2.2;
-    Object.assign(sun.shadow.camera, { left: -4.4, right: 4.4, top: 4.6, bottom: -4.2, near: 2, far: 26 });
+    Object.assign(sun.shadow.camera, { left: -4.8, right: 4.8, top: 4.4, bottom: -5.2, near: 2, far: 28 });
     sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.025;
-    sun.target.position.set(0, 2.2, 0.9); sun.position.copy(sun.target.position).addScaledVector(SUN, 13);
+    sun.target.position.set(0, 4.3, 1.6); sun.position.copy(sun.target.position).addScaledVector(SUN, 13);
     this.scene.add(sun, sun.target);
     this.skyU = { uNoise: { value: this.noise }, uTime: { value: 0 }, uScroll: { value: new THREE.Vector2() }, uGlow: { value: new THREE.Vector3(-0.52, 0.62, -0.58).normalize() } };
     const sky = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-      uniforms: { ...this.skyU, uInv: { value: new THREE.Matrix4() }, uCam: { value: new THREE.Vector3() } }, depthTest: false, depthWrite: false,
-      vertexShader: 'uniform mat4 uInv; uniform vec3 uCam; varying vec3 vD; void main(){ vec4 p = uInv * vec4(position.xy, 1.0, 1.0); vD = p.xyz / p.w - uCam; gl_Position = vec4(position.xy, 1.0, 1.0); }',
-      fragmentShader: `varying vec3 vD; ${SKY} void main(){ gl_FragColor = vec4(sky(normalize(vD)), 0.0); }` }));
+      uniforms: { tBg: { value: null } }, depthTest: false, depthWrite: false,
+      vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = vec4(position.xy, 1.0, 1.0); }',
+      fragmentShader: 'varying vec2 vU; uniform sampler2D tBg; void main(){ gl_FragColor = vec4(texture2D(tBg, vU).rgb, 0.0); }' }));      // альфа 0 = фон
+    this.court = new Court(this.noise, SKY);
     sky.frustumCulled = false; sky.renderOrder = -1000; this.sky = sky; this.scene.add(sky);
     const es = new THREE.Scene();
     es.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: { S: { value: SUN } },
@@ -80,16 +84,15 @@ export class Gfx {
     // --- постобработка
     const T = { value: null };
     this.volU = { uNoise: { value: this.noise }, uInv: { value: new THREE.Matrix4() }, uCam: { value: new THREE.Vector3() }, uSun: { value: SUN }, uTime: { value: 0 }, uJit: { value: 0 },
-      uSph: { value: [new THREE.Vector4(0, 0, 0, 3.05), new THREE.Vector4(0, 5, 0, 0.8), new THREE.Vector4(0, 4, 0, 0.35)] }, uDrift: { value: new THREE.Vector2() } };
+      uSph: { value: [new THREE.Vector4(0, 0, 0, BR + 0.05), new THREE.Vector4(0, 6.5, 0, 0.5), new THREE.Vector4(0, 5.6, 0, 0.5)] }, uDrift: { value: new THREE.Vector2() } };
     this.volM = pass(this.volU, `
       precision highp float; varying vec2 vUv; uniform sampler2D uNoise; uniform mat4 uInv; uniform vec3 uCam, uSun; uniform float uTime, uJit; uniform vec4 uSph[3]; uniform vec2 uDrift;
       float hit(vec3 ro, vec3 rd, vec4 s){ vec3 o = ro - s.xyz; float b = dot(o, rd), c = dot(o, o) - s.w * s.w, h = b * b - c; return h < 0.0 ? 1e5 : -b - sqrt(h); }
       float shade(vec3 p, vec4 s){ vec3 o = s.xyz - p; float b = dot(o, uSun); float d = length(o - uSun * b); return mix(1.0, smoothstep(s.w * 0.82, s.w * 1.12, d), smoothstep(0.0, s.w * 0.6, b)); }
       void main(){
         vec4 h = uInv * vec4(vUv * 2.0 - 1.0, 1.0, 1.0); vec3 rd = normalize(h.xyz / h.w - uCam);
-        float D = length(uCam), t0 = D - 7.0, t1 = D + 8.5;
-        for (int i = 0; i < 3; i++) t1 = min(t1, hit(uCam, rd, uSph[i]));
-        vec3 U = normalize(cross(uSun, uCam)), W = cross(uSun, U);
+        float D = length(uCam - vec3(0.0, 4.5, 0.0)), t0 = D - 6.0, t1 = D + 12.0;
+        vec3 U = normalize(cross(uSun, uCam - vec3(0.0, 4.5, 0.0))), W = cross(uSun, U);
         float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uJit);
         float st = (t1 - t0) / float(STEPS), sum = 0.0;
         for (int i = 0; i < STEPS; i++) {
@@ -99,10 +102,10 @@ export class Gfx {
           beam = 0.04 + 0.96 * smoothstep(0.48, 0.63, beam);
           float s = beam; for (int k = 0; k < 3; k++) s *= shade(p, uSph[k]);
           float dens = 0.45 + 0.9 * texture2D(uNoise, p.xy * 0.07 + vec2(p.z * 0.05, 0.0) - uDrift * 0.12).b;
-          dens *= smoothstep(9.5, 3.0, length(p.xz * vec2(0.8, 0.7))) * mix(0.10, 1.0, smoothstep(0.8, -4.0, p.z));
+          dens *= smoothstep(13.0, 4.0, length(p.xz * vec2(0.8, 0.7))) * mix(0.10, 1.0, smoothstep(0.8, -4.0, p.z));
           sum += s * dens * st;
         }
-        gl_FragColor = vec4(vec3(sum * 0.185), 1.0);
+        gl_FragColor = vec4(vec3(sum * 0.088), 1.0);
       }`, { defines: { STEPS: 18 } });
     this.downM = pass({ t: T, px: { value: new THREE.Vector2() }, thr: { value: 0 } }, `varying vec2 vUv; uniform sampler2D t; uniform vec2 px; uniform float thr;
       vec3 g(vec2 o){ return min(texture2D(t, vUv + o * px).rgb, vec3(12.0)); }
@@ -120,7 +123,7 @@ export class Gfx {
         vec2 q = vUv - 0.5; float e2 = dot(q, q);
         vec4 S0 = texture2D(tS, vUv); vec3 c = S0.rgb;
         if (uSpeed > 0.01) { vec2 o = q * e2 * 0.05 * uSpeed; c = (c + texture2D(tS, vUv - o).rgb + texture2D(tS, vUv - o * 2.0).rgb) / 3.0; }   // смаз по краям кадра
-        float v = 0.0; for (int i = 0; i < 4; i++) v += texture2D(tV, vUv + (vec2(i & 1, i >> 1) - 0.5) * vp * 1.6).r; v *= 0.25 * mix(1.0, 0.22, clamp(S0.a, 0.0, 1.0));       // луч проходит за предметами, а не поверх них
+        float v = 0.0; for (int i = 0; i < 4; i++) v += texture2D(tV, vUv + (vec2(i & 1, i >> 1) - 0.5) * vp * 1.6).r; v *= 0.25 * mix(1.0, 0.12, clamp(S0.a, 0.0, 1.0));       // луч проходит за предметами, а не поверх них
         c = c * (1.0 - v * 0.25) + vec3(1.0, 0.90, 0.68) * v;
         c += texture2D(tB, vUv).rgb * 0.16;
         c *= 1.0 - 0.38 * smoothstep(0.18, 0.62, e2);
@@ -133,6 +136,15 @@ export class Gfx {
         c += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0;
         gl_FragColor = vec4(c, 1.0);
       }`);
+    // смаз движения фона: по карте расстояний восстанавливаем точку мира и смотрим, где она была кадр назад
+    this.mbM = pass({ tS: { value: null }, uInv: { value: new THREE.Matrix4() }, uPrev: { value: new THREE.Matrix4() }, uCamW: { value: new THREE.Vector3() }, uK: { value: 1 } }, `
+      varying vec2 vUv; uniform sampler2D tS; uniform mat4 uInv, uPrev; uniform vec3 uCamW; uniform float uK;
+      void main(){ float dist = texture2D(tS, vUv).a * 1000.0; vec4 h = uInv * vec4(vUv * 2.0 - 1.0, 0.9, 1.0); vec3 P = uCamW + normalize(h.xyz / h.w - uCamW) * dist;
+        vec4 q = uPrev * vec4(P, 1.0); vec2 v = q.w > 0.1 ? (vUv - (q.xy / q.w * 0.5 + 0.5)) * uK : vec2(0.0, 0.12); float l = length(v); v *= min(1.0, 0.20 / max(l, 1e-5));
+        float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); vec3 c = vec3(0.0);
+        for (int i = 0; i < 12; i++) c += min(texture2D(tS, vUv + v * ((float(i) + j) / 12.0 - 0.5)).rgb, vec3(6.0)); gl_FragColor = vec4(c / 12.0, 1.0); }`);
+    this.gaM = pass({ tS: { value: null }, d: { value: new THREE.Vector2() } }, `varying vec2 vUv; uniform sampler2D tS; uniform vec2 d; void main(){ vec3 c = texture2D(tS, vUv).rgb * 0.227; float w[4]; w[0] = 0.194; w[1] = 0.121; w[2] = 0.054; w[3] = 0.0175;
+      for (int i = 0; i < 4; i++) c += (texture2D(tS, vUv + d * float(i + 1)).rgb + texture2D(tS, vUv - d * float(i + 1)).rgb) * w[i]; gl_FragColor = vec4(c, 1.0); }`);
     this.q = { dpr: 1.5, msaa: 4, steps: 18, volDiv: 3 };
   }
 
@@ -148,7 +160,8 @@ export class Gfx {
     this.rtV = new THREE.WebGLRenderTarget(Math.ceil(W / this.q.volDiv), Math.ceil(H / this.q.volDiv), { depthBuffer: false });
     this.mips = []; let a = W, b = H;
     for (let i = 0; i < 5; i++) { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); this.mips.push(new THREE.WebGLRenderTarget(a, b, o)); }
-    this.rts = [this.rtS, this.rtV, ...this.mips];
+    const bw = Math.ceil(W / 2.4 / (this.q.bg || 1)), bh = Math.ceil(H / 2.4 / (this.q.bg || 1)); this.bgA = new THREE.WebGLRenderTarget(bw, bh, { type }); this.bgB = new THREE.WebGLRenderTarget(bw, bh, o); this.bgC = new THREE.WebGLRenderTarget(bw, bh, o);
+    this.rts = [this.rtS, this.rtV, this.bgA, this.bgB, this.bgC, ...this.mips];
     this.cam.aspect = w / h;
   }
 
@@ -157,8 +170,12 @@ export class Gfx {
   render(time) {
     const { r, cam } = this;
     cam.updateMatrixWorld(); const inv = _m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).invert();
-    const su = this.sky.material.uniforms; su.uInv.value.copy(inv); su.uCam.value.copy(cam.position); su.uTime.value = time;
     this.volU.uInv.value.copy(inv); this.volU.uCam.value.copy(cam.position); this.volU.uTime.value = time;
+    // --- фон: корт отдельным проходом, потом смаз и расфокус
+    const ct = this.court; r.shadowMap.autoUpdate = false; r.setRenderTarget(this.bgA); r.clear(); r.render(ct.scene, ct.cam); r.shadowMap.autoUpdate = true;
+    const mu = this.mbM.uniforms; mu.tS.value = this.bgA.texture; mu.uInv.value.copy(ct.inv); mu.uPrev.value.copy(ct.prev); mu.uCamW.value.copy(ct.cam.position); mu.uK.value = this.shutter ?? 1; this.fs(this.mbM, this.bgB);
+    const bl = this.bgA.width * (this.defocus ?? 0.0125); this.gaM.uniforms.tS.value = this.bgB.texture; this.gaM.uniforms.d.value.set(bl / 2.2 / this.bgA.width, 0); this.fs(this.gaM, this.bgC);
+    this.gaM.uniforms.tS.value = this.bgC.texture; this.gaM.uniforms.d.value.set(0, bl / 2.2 / this.bgA.height); this.fs(this.gaM, this.bgB); this.sky.material.uniforms.tBg.value = this.bgB.texture;
     r.setRenderTarget(this.rtS); r.clear(); r.render(this.scene, cam);
     this.fs(this.volM, this.rtV);
     let src = this.rtS;

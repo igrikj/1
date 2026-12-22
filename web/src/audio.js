@@ -23,6 +23,8 @@ export const audio = {
   water() { this.noise(2400, 0.22, 0.2, 0.8, 700); this.tone(500, 1100, 0.12, 0.08); },
   warn() { this.noise(300, 0.9, 0.35, 1.1, 1700); },
   racket() { this.tone(190, 48, 0.4, 0.7); this.tone(720, 240, 0.16, 0.25, 'triangle'); this.noise(1500, 0.18, 0.55, 0.7, 260); },
+  whoosh() { this.noise(260, 0.55, 0.4, 0.8, 1500); this.noise(1500, 0.5, 0.25, 0.8, 220, 0.3); },
+  court() { this.tone(150, 52, 0.22, 0.65); this.tone(900, 300, 0.05, 0.2, 'triangle'); this.noise(420, 0.16, 0.5, 0.7, 120); },
   bonk() { this.tone(330, 70, 0.28, 0.5, 'square'); this.noise(900, 0.14, 0.4, 0.8, 200); },
   splat() { this.noise(700, 0.22, 0.6, 0.9, 120); this.tone(120, 45, 0.25, 0.5); },
   squeak() { this.tone(900, 420, 0.9, 0.05, 'sine'); },

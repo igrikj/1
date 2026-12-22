@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Таракан на мяче</title>
-<meta name="claude:search" content="Трёхмерная игра-раннер для телефона: оранжевый таракан бежит по летящему ворсистому теннисному мячу. Игрок ведёт его левым пальцем, правым прыгает и пригибается, держит баланс, собирает крошки и бьёт рекорд. Cockroach runner game on a tennis ball, endless runner, WebGL.">
+<meta name="claude:search" content="Трёхмерная игра-раннер для телефона: испуганный таракан с поднятыми лапами бежит по огромному ворсистому теннисному мячу, пока тот летает через корт между двумя ракетками. Игрок ведёт его левым пальцем, правым прыгает и прогибается под мухами, держит баланс, собирает крошки и бьёт рекорд. Cockroach runner on a tennis ball, endless runner, WebGL.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#a9d2f7">
 <style>
@@ -11,10 +11,10 @@
 @font-face{font-family:Rubik;font-style:italic;font-weight:900;src:url({{font:latin-900-italic}}) format("woff2")}
 @font-face{font-family:Rubik;font-weight:700;src:url({{font:cyrillic-700-normal}}) format("woff2");unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
 @font-face{font-family:Rubik;font-weight:700;src:url({{font:latin-700-normal}}) format("woff2")}
-:root{color-scheme:light;--ink:#0b3563;--ora:#ff8a12;--cocoa:#3a1602;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px)}
+:root{color-scheme:light;--ink:#fff;--sh:0 2px 0 #0a2550,0 0 16px #0a2550b0;--ora:#ff8a12;--cocoa:#3a1602;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overflow:hidden;background:#a9d2f7;overscroll-behavior:none}
-body{position:fixed;inset:0;font:700 16px/1.35 Rubik,system-ui,sans-serif;color:var(--ink);user-select:none;-webkit-user-select:none;touch-action:none}
+body{position:fixed;inset:0;font:700 16px/1.35 Rubik,system-ui,sans-serif;color:var(--ink);text-shadow:var(--sh);user-select:none;-webkit-user-select:none;touch-action:none}
 canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
 .ui{position:absolute;inset:0;pointer-events:none}
 .ui>*{position:absolute}
@@ -29,12 +29,12 @@ h1,.big{font:italic 900 1em/0.86 Rubik,sans-serif;letter-spacing:-.035em}
 #crumbs svg{width:26px;height:26px}
 #btns{display:flex;justify-content:flex-end;gap:4px}
 #btns button{width:44px;height:44px;display:grid;place-items:center}
-#btns svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
-#wind{bottom:calc(var(--b) + 44px);left:0;right:0;display:flex;gap:10px;align-items:center;justify-content:center;font:italic 900 24px/1 Rubik,sans-serif;color:#0a5fe0;opacity:0;transition:opacity .2s}
-#wind i{width:34px;height:20px;background:currentColor;clip-path:polygon(0 0,45% 0,100% 50%,45% 100%,0 100%,55% 50%);animation:go .5s linear infinite}
+#btns svg{width:26px;height:26px;filter:drop-shadow(0 2px 0 #0a2550);fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+#wind{bottom:calc(var(--b) + 44px);left:0;right:0;display:flex;gap:10px;align-items:center;justify-content:center;font:italic 900 24px/1 Rubik,sans-serif;color:#fff;opacity:0;transition:opacity .2s}
+#wind i{width:34px;height:20px;background:#7fd4ff;clip-path:polygon(0 0,45% 0,100% 50%,45% 100%,0 100%,55% 50%);animation:go .5s linear infinite}
 #wind.l i{transform:scaleX(-1);animation-name:gol}
 @keyframes go{from{translate:-7px}to{translate:7px}}@keyframes gol{from{translate:7px}to{translate:-7px}}
-#say{left:16px;right:16px;top:58%;text-align:center;font:italic 900 clamp(26px,7.4vw,40px)/1.02 Rubik,sans-serif;color:#fff;text-shadow:0 2px 0 #1f4d00,0 0 14px #1f4d00aa;opacity:0;text-wrap:balance}
+#say{left:16px;right:16px;top:58%;text-align:center;font:italic 900 clamp(26px,7.4vw,40px)/1.02 Rubik,sans-serif;color:#fff;opacity:0;text-wrap:balance}
 #say.on{animation:say 1.5s both}
 @keyframes say{0%{opacity:0;transform:scale(.7)}10%{opacity:1;transform:scale(1.06)}16%{transform:scale(1)}80%{opacity:1}100%{opacity:0}}
 #bam{left:50%;top:30%;width:min(86vw,420px);aspect-ratio:1.25;margin-left:calc(min(86vw,420px)/-2);display:grid;place-items:center;visibility:hidden}
@@ -46,23 +46,23 @@ h1,.big{font:italic 900 1em/0.86 Rubik,sans-serif;letter-spacing:-.035em}
 #menu h1{font-size:clamp(52px,17.5vw,104px);text-transform:uppercase}
 #menu h1 span{display:block;font-size:.62em;margin-top:.1em}
 #menu .low{display:grid;gap:14px;justify-items:center}
-.go{background:var(--ora);color:var(--cocoa);font:italic 900 32px/1 Rubik,sans-serif;padding:20px 46px 21px;border-radius:18px;box-shadow:0 7px 0 #a94e00,0 14px 26px #17400088;transition:transform .08s,box-shadow .08s}
+.go{text-shadow:none;background:var(--ora);color:var(--cocoa);font:italic 900 32px/1 Rubik,sans-serif;padding:20px 46px 21px;border-radius:18px;box-shadow:0 7px 0 #a94e00,0 14px 26px #17400088;transition:transform .08s,box-shadow .08s}
 .go:active{transform:translateY(6px);box-shadow:0 1px 0 #a94e00,0 4px 8px #17400088}
 #menu p{font-size:16px}#over p{font-size:17px}
 #how{inset:0;opacity:0;transition:opacity .4s}
 #how.on{opacity:1}
 #how div{position:absolute;bottom:calc(var(--b) + 34px);width:44%;text-align:center;font-size:16px;line-height:1.25}
-#how svg{display:block;width:92px;height:60px;margin:0 auto 10px;fill:none;stroke:currentColor;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
-#over{left:0;right:0;bottom:0;padding:26px 20px calc(var(--b) + 30px);text-align:center;display:grid;gap:16px;justify-items:center;background:linear-gradient(#1c4a0000,#173f00b8 34%,#123400e0);color:#fff}
+#how svg{filter:drop-shadow(0 2px 0 #0a2550);display:block;width:92px;height:60px;margin:0 auto 10px;fill:none;stroke:currentColor;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+#over{left:0;right:0;bottom:0;padding:26px 20px calc(var(--b) + 30px);text-align:center;display:grid;gap:16px;justify-items:center;background:linear-gradient(#0a255000,#0a2550b0 34%,#081d40e6)}
 #over h2{font:italic 900 clamp(26px,7.6vw,38px)/1 Rubik,sans-serif;text-wrap:balance}
 #over .big{font-size:clamp(76px,25vw,128px)}
 #over .big small{font-size:.4em;margin-left:.1em}
 #thumb{width:112px;height:112px;margin:-56px 0 0 -56px;border-radius:50%;border:3px solid #ffffffb0;opacity:0;transition:opacity .2s;left:0;top:0}
 #thumb::before,#thumb::after{content:"";position:absolute;top:50%;width:14px;height:14px;margin-top:-7px;border:solid #fff;border-width:4px 4px 0 0}
 #thumb::before{left:12px;transform:rotate(-135deg)}#thumb::after{right:12px;transform:rotate(45deg)}
-#pause{inset:0;display:grid;place-content:center;justify-items:center;gap:22px;background:#0b356388;color:#fff;pointer-events:auto}
+#pause{text-shadow:none;inset:0;display:grid;place-content:center;justify-items:center;gap:22px;background:#0b356388;color:#fff;pointer-events:auto}
 #pause .big{font-size:64px}
-#load{inset:0;display:grid;place-content:center;text-align:center;background:#a9d2f7;transition:opacity .5s;z-index:9}
+#load{color:#0b3563;text-shadow:none;inset:0;display:grid;place-content:center;text-align:center;background:#a9d2f7;transition:opacity .5s;z-index:9}
 #load .big{font-size:clamp(44px,14vw,80px)}
 #load p{margin-top:16px}
 [hidden]{display:none!important}
@@ -70,7 +70,7 @@ h1,.big{font:italic 900 1em/0.86 Rubik,sans-serif;letter-spacing:-.035em}
 @media (min-aspect-ratio:1/1){
 #menu{align-items:flex-start;justify-content:center;gap:min(6vh,44px);text-align:left;padding-left:max(7vw,24px)}
 #menu h1{font-size:min(8.6vw,19vh)}#menu .low{justify-items:start}
-#over{right:auto;top:0;width:52%;align-content:center;justify-items:start;text-align:left;padding-left:max(7vw,24px);background:none;color:var(--ink)}
+#over{right:auto;top:0;width:52%;align-content:center;justify-items:start;text-align:left;padding-left:max(7vw,24px);background:none}
 #hud{grid-template-columns:auto 1fr}#hud>:nth-child(2){grid-area:1/1;justify-self:start}#dist,#best{text-align:left}#dist{font-size:min(9vw,17vh)}#crumbs{grid-area:2/1}#btns{grid-area:1/2}
 #bam{left:26%;top:34%;width:min(40vw,60vh);margin-left:calc(min(40vw,60vh)/-2)}#bam b{font-size:min(10vw,16vh)}
 #say{right:auto;left:5vw;width:34vw;top:40%;text-align:left}}
