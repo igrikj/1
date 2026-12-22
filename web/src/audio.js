@@ -42,6 +42,22 @@ export const audio = {
   pop() { this.tone(500, 1400, 0.07, 0.25); this.noise(3000, 0.05, 0.25, 1); },
   juice() { this.noise(900, 0.25, 0.4, 0.9, 2600); this.tone(240, 700, 0.2, 0.15); },
   zap() { for (let i = 0; i < 6; i++) this.tone(1800 - i * 180, 300, 0.04, 0.25, 'square', i * 0.03); },
+  // --- телевизор и тапок
+  click() { this.tone(1500, 900, 0.03, 0.3, 'square'); },
+  static(t = 0.4) { this.noise(3500, t, 0.5, 0.3, 2500); },
+  loop(kind) { this.lp = kind && c ? { k: kind, n: 0, at: c.currentTime + 0.05 } : null; },
+  loopTick() { const b = this.lp; if (!b || !c) return; const S = { silent: 0.125, pixel: 0.115, cook: 0.2, boss: 0.17 }[b.k] || 0.2; while (b.at < c.currentTime + 0.12) { const T = Math.max(0, b.at - c.currentTime), n = b.n++; b.at += S; if (T === 0 && n % 8) continue;
+    if (b.k === 'silent') { const R = [523, 659, 784, 1047, 880, 784, 659, 587, 523, 622, 784, 932, 880, 784, 698, 622]; if (n % 2 === 0) { this.tone(n % 4 ? 392 : 131, n % 4 ? 392 : 131, 0.10, 0.10, 'triangle', T); if (n % 4) this.tone(523, 523, 0.10, 0.06, 'triangle', T); } if ((n * 7) % 5) this.tone(R[(n + ((n / 16) | 0) * 3) % 16], R[(n + ((n / 16) | 0) * 3) % 16], 0.10, 0.12, 'triangle', T); }
+    if (b.k === 'pixel') { const A = [262, 330, 392, 523, 392, 330, 294, 370, 440, 587, 440, 370][n % 12], B = [131, 131, 98, 98][(n >> 3) % 4]; this.tone(A * 2, A * 2, 0.07, 0.07, 'square', T); if (n % 4 === 0) this.tone(B, B, 0.18, 0.12, 'triangle', T); if (n % 4 === 2) this.noise(5000, 0.03, 0.08, 1, 5000, T); }
+    if (b.k === 'cook') { const A = [392, 0, 494, 587, 0, 494, 440, 0, 392, 0, 330, 392, 0, 440, 494, 0][n % 16]; if (A) this.tone(A, A, 0.14, 0.09, 'sine', T); if (n % 4 === 0) this.tone(196, 196, 0.12, 0.10, 'triangle', T); }
+    if (b.k === 'boss') { const B = [73, 73, 87, 73, 69, 69, 98, 92][n % 8]; this.tone(B, B, 0.15, 0.22, 'sawtooth', T); if (n % 2 === 0) this.tone(120, 45, 0.12, 0.35, 'sine', T); if (n % 4 === 2) this.noise(1600, 0.08, 0.16, 0.8, 900, T); if (n % 16 === 12) this.tone(294, 277, 0.3, 0.08, 'square', T); } } },
+  chop() { this.tone(260, 90, 0.07, 0.5, 'square'); this.noise(2200, 0.05, 0.5, 1, 500); },
+  slap() { this.noise(900, 0.10, 0.9, 0.6, 200); this.tone(150, 50, 0.20, 0.8); },
+  roar() { this.tone(110, 55, 0.7, 0.35, 'sawtooth'); this.tone(116, 60, 0.7, 0.25, 'square'); this.noise(300, 0.6, 0.3, 1, 150); },
+  ouch() { this.tone(520, 180, 0.30, 0.3, 'sawtooth'); this.tone(700, 240, 0.26, 0.2, 'square', 0.03); },
+  thunder() { this.noise(2500, 0.08, 0.6, 0.6, 600); this.noise(200, 0.7, 0.55, 0.6, 60, 0.05); },
+  life() { [659, 784, 988, 1319].forEach((f, i) => this.tone(f, f, 0.18, 0.16, 'triangle', i * 0.08)); },
+  hurt() { this.tone(420, 110, 0.32, 0.4, 'sawtooth'); this.noise(700, 0.14, 0.35, 0.8, 200); },
   bonk() { this.tone(330, 70, 0.28, 0.5, 'square'); this.noise(900, 0.14, 0.4, 0.8, 200); },
   splat() { this.noise(700, 0.22, 0.6, 0.9, 120); this.tone(120, 45, 0.25, 0.5); },
   squeak() { this.tone(900, 420, 0.9, 0.05, 'sine'); },

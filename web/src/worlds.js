@@ -2,6 +2,7 @@
 // Мир — это набор: на чём бежим (geo + skin), что вокруг (bg + set), свет (look), поправки к правилам (mod) и свои препятствия.
 import * as THREE from 'three';
 import { R } from './ball.js';
+// Каналы телевизора: mode — обработка кадра (1 немое кино, 2 пиксели, 5 помехи), остальное — как у миров.
 
 export const LOOKS = {
   day:   { sun: [1.0, 0.91, 0.76], si: 3.9, env: 0.5, vc: [1.0, 0.90, 0.68], vk: 1.0, blur: 0.0125 },
@@ -9,9 +10,11 @@ export const LOOKS = {
   void:  { sun: [1.0, 0.95, 0.85], si: 4.0, env: 0.22, vc: [0.75, 0.8, 1.0], vk: 0.55, blur: 0.0022 },
   mouth: { sun: [1.0, 0.86, 0.76], si: 3.7, env: 0.5, vc: [1.0, 0.72, 0.6], vk: 0.35, blur: 0.0125 },
   drum:  { sun: [0.92, 0.96, 1.0], si: 3.6, env: 0.85, vc: [0.75, 0.92, 1.0], vk: 0.35, blur: 0.01 },
+  studio: { sun: [1.0, 0.95, 0.86], si: 4.1, env: 0.65, vc: [1.0, 0.92, 0.8], vk: 0.30, blur: 0.0075 },
+  home:  { sun: [1.0, 0.82, 0.56], si: 4.0, env: 0.38, vc: [1.0, 0.72, 0.40], vk: 0.85, blur: 0.0100 },
   space: { sun: [1.0, 0.97, 0.9], si: 4.6, env: 0.24, vc: [0.5, 0.65, 1.0], vk: 0.10, blur: 0.0022 },
 };
-const MOD = { jt: 0.76, jh: 1.42, slip: 0, drift: 1, wind: true, speed: 1, spin: 1, edge: true, zoom: 0, run: 1, blow: 1 };
+const MOD = { jt: 0.76, jh: 1.42, slip: 0, drift: 1, wind: true, speed: 1, spin: 1, edge: true, zoom: 0, run: 1, blow: 1, lanes: 0 };
 const CREDITS = [['ТАРАКАН НА МЯЧЕ', 1], ['', 0], ['в главной роли', 0], ['ТАРАКАН', 1], ['дублёр таракана', 0], ['ДРУГОЙ ТАРАКАН', 1], ['мяч', 0], ['№ 7 ИЗ КОРОБКИ', 1], ['ворс расчёсан', 0], ['ВРУЧНУЮ', 1], ['крошки', 0], ['ИЗ-ПОД ДИВАНА', 1], ['ни одна муха', 0], ['НЕ ПОСТРАДАЛА', 1], ['(почти)', 0], ['', 0], ['а почему ты', 0], ['ЕЩЁ БЕЖИШЬ?', 1], ['', 0], ['всё уже закончилось', 0], ['ИДИ ДОМОЙ', 1], ['', 0], ['погоди-ка...', 0], ['ЭТО ЧТО, СОБАКА?', 1]];
 export const CREDIT_LINES = CREDITS;
 
@@ -32,7 +35,7 @@ export function makeWorlds(A) {
 
     orange: { num: 2, name: 'Это не мяч', rally: true, legs: 1, look: 'day', skin: 'orange', juice: [1.0, 0.45, 0.03],
       pattern(d) { const r = rnd(), a = rp();
-        if (r < 0.30) { put('jet', a); crumbs(a, 6, -0.42, arc(2.5), 0, 0.15); return 1.15; }
+        if (r < 0.30 && !A.onSticker(a)) { put('jet', a); crumbs(a, 6, -0.42, arc(2.5), 0, 0.15); return 1.15; }
         if (r < 0.52) { put('seed', a); put('seed', other(a), 0.1); return 0.95; }
         if (r < 0.72) { const p = rp(0.2); put('twig', p, 0, 0, { s: 1.05 }); crumbs(p, 5, -0.18, arc(1.15)); return 1.05; }
         if (r < 0.88) { const p = rp(0.3); put('fly', p); put('fly', other(p, 0.3), 0.04); crumbs(p, 5, -0.14); return 1.1; }
@@ -61,7 +64,7 @@ export function makeWorlds(A) {
         for (const c of this.ch) { const u = t - c.t; if (u > -1.7 && u < 0.7) { const cx = (c.g - 2.5) * 0.86 / R; gap = c.g; G.goal = u < 0.1 ? cx : null;
             if (!c.s) { c.s = 1; A.say('Клац! Беги в щербину'); crumbs(cx, 5, Math.max(0, G.om * 1.15) - A.SPAWN); A.audio.growl(); }
             A.mark(0, u < 0 ? cx : null, Math.min(1, (u + 1.7) * 2)); op = u < -0.12 ? M.lerp(0.34, 0.25, M.smoothstep(u, -1.7, -0.2)) + Math.sin(t * 40) * 0.004 : u < 0 ? M.lerp(0.25, 0.012, (u + 0.12) / 0.12) : u < 0.2 ? 0.012 : M.lerp(0.012, 0.34, Math.min(1, (u - 0.2) / 0.4));
-            if (u >= 0 && c.s === 1) { c.s = 2; A.mark(0, null); G.goal = null; G.shake = 0.7; A.audio.chomp(); if (Math.abs(G.phi - cx) > 0.175) { if (G.god) A.logHit('chomp'); else A.die('chomp'); } else { G.crumbs += 3; A.roach.face = 'happy'; G.faceT = 0.8; } } } }
+            if (u >= 0 && c.s === 1) { c.s = 2; A.mark(0, null); G.goal = null; G.shake = 0.7; A.audio.chomp(); if (Math.abs(G.phi - cx) > 0.175) { A.lose('chomp'); } else { G.crumbs += 3; A.roach.face = 'happy'; G.faceT = 0.8; } } } }
         this.open += (op - this.open) * (op < 0.03 ? 1 : 1 - Math.exp(-dt * 30)); D.update(dt, t, this.open, gap);
         if (this.toss.length && t > this.toss[0]) { this.toss.shift(); A.launch(0.95, 2.1); G.shake = 0.35; A.audio.slurp(); }
       },
@@ -98,7 +101,7 @@ export function makeWorlds(A) {
     dung: { name: 'Теперь твоя очередь', time: 13.5, look: 'day', skin: 'tennis', geo: 'flat', set: 'floor', mod: { wind: false, drift: 0, edge: false, spin: -1 },
       enter() { this.path = path(-R, 70, -260); this.bx = 0.02; G.gap = G.om * 0.9; A.say('Кати мяч! Держись под серединой'); },
       update(dt) { const g = Math.min(1, W.t / 2), d = this.bx - G.phi; this.bx += (d * 0.85 + 0.05 * Math.sin(W.t * 1.3) + 0.03 * Math.sin(W.t * 2.9)) * dt * g; this.bx = M.clamp(this.bx, -0.5, 0.5); G.edgeV = d; const k = Math.sin(W.t * 11) * 0.02; A.ball.u.uPos.value.set(this.bx * R, R * 2 + k, -4.05); A.floor.u.uS.value += G.om * dt * R; G.goal = this.bx + M.clamp(this.bx * 0.5, -0.05, 0.05);
-        if (Math.abs(d) > 0.36) { if (G.god) { A.logHit('rolled'); this.bx = G.phi; } else A.die('rolled'); } },
+        if (Math.abs(d) > 0.36) { A.lose('rolled'); this.bx = G.phi; } },
       leave() { A.ball.u.uPos.value.set(0, 0, 0); G.goal = null; G.edgeV = null; },
       pattern(d) { const r = rnd(), a = rp(0.4); if (r < 0.4) { put('twig', this.bx + rp(0.1), 0, 0, { s: 1 }); return 1.3; } if (r < 0.65) { put('pebble', this.bx + 0.33); put('pebble', this.bx - 0.33, 0.1); return 1.15; } crumbs(this.bx, 6, 0, null, rp(0.03)); return 1.0; } },
 
@@ -112,6 +115,89 @@ export function makeWorlds(A) {
         if (r < 0.62) { put('meteor', a, -0.25, 0, { fall: true }); if (rnd() < 0.6) put('meteor', other(a), 0.05, 0, { fall: true }); A.hint('meteor', 'Метеориты!'); return 1.2; }
         if (r < 0.84) { put('sat', rp(0.12)); crumbs(rp(0.2), 5, -0.14); A.hint('sat', 'Спутник! Пригнись'); return 1.2; } crumbs(rp(0.3), 9, 0, arc(2.6), rp(0.03), 0.17); return 1.3; } },
   };
+
+  // -------------------------------------------------------------- телевизор
+  const CH = {
+    silent: { no: 3, name: 'Немое кино', T: 7.4, mode: 1, skin: 'tennis', bg: 'court', look: 'day', mod: { speed: 1.22, run: 1.45 }, song: 'silent',
+      sub: ['— Какая прыть!', '— Осторожно, сударь, банан!', '— Ах, торт!', '(драматичная музыка)'],
+      pattern() { const r = rnd(), a = rp(); if (r < 0.3) { put('banana', a); put('bomb', other(a), 0.05); return 1.05; } if (r < 0.6) { put('cake', rp(0.25)); crumbs(rp(0.3), 4, 0.1); return 1.15; } if (r < 0.8) { put('bomb', a); put('bomb', other(a), 0.12); return 1.05; } put('twig', rp(0.2), 0, 0, { s: 1.05 }); return 1.1; } },
+    pixel: { no: 8, name: '8 бит', T: 7.6, mode: 2, skin: 'toon', bg: 'pixel', look: 'studio', mod: { lanes: 1, wind: false, drift: 0, edge: false }, song: 'pixel', sub: ['Ход конём: только по дорожкам'],
+      pattern() { const L = [-0.4, -0.2, 0, 0.2, 0.4], g = (rnd() * 5) | 0, two = rnd() < 0.6 ? (g + pick([1, 4])) % 5 : g; L.forEach((p, i) => { if (i !== g && i !== two) put('block', p); }); crumbs(L[g], 4, 0.08); return 1.15; } },
+    weather: { no: 11, name: 'Прогноз погоды', T: 9, skin: 'globe', bg: 'weather', look: 'studio', mod: { edge: true, drift: 0.7 }, sub: ['Сегодня ветрено. Местами — очень', 'Грозы бьют туда, где кружок', 'Возможны осадки в виде тараканов'],
+      enter(c) { c.w = pick([1, -1]); c.wt = 0.8; }, update(c, t) { G.windC = 9; if (t > c.wt) { c.wt = t + 2.1; c.w = -c.w; G.windT = c.w * 0.22; } if (rnd() < 0.35) A.rain(G.wind); },
+      pattern() { const r = rnd(), a = rp(); if (r < 0.55) { put('bolt', a); if (rnd() < 0.6) put('bolt', other(a), 0.12); return 1.1; } if (r < 0.8) { put('cloud', rp(0.2)); crumbs(rp(0.3), 4); return 1.15; } put('water', a); crumbs(other(a), 5); return 0.95; } },
+    nosig: { no: 0, name: 'Нет сигнала', T: 4.4, mode: 5, mir: 1, skin: 'tennis', bg: 'court', look: 'day', mod: { wind: false, drift: 0.2 }, sub: ['Приносим извинения. Лево — это право'], pattern() { crumbs(rp(0.36), 7, 0, null, rp(0.05)); return 0.9; } },
+    cook: { no: 21, name: 'Кулинарное шоу', T: 9.6, skin: 'meatball', bg: 'kitchen', look: 'studio', mod: { wind: false, drift: 0.8 }, song: 'cook', sub: ['Берём одну большую фрикадельку', 'И шинкуем. Быстро-быстро!', 'Щепотку таракана по вкусу'],
+      enter(c) { const s = pick([1, -1]); c.k = [2.6, 6.3].flatMap((t, j) => [0, 1, 2].map((i) => ({ t: t + i * 0.62, x: (j ? -s : s) * (0.36 - i * 0.36), s: 0 }))); }, update(c, t) { knife(c, t); }, leave() { A.knife.visible = false; A.mark(0, null); G.goal = null; },
+      blocked: (c, ta, t) => c.k.some((k) => near(ta, k.t - t, 0.55, 0.45)),
+      pattern() { const r = rnd(), a = rp(); if (r < 0.5) { put('tomato', a); put('tomato', other(a), 0.1); return 1.0; } if (r < 0.8) { put('pin', 0); crumbs(rp(0.2), 5, -0.18, arc(1.15)); return 1.1; } crumbs(a, 6); return 0.9; } },
+    nature: { no: 34, name: 'Дикая природа', T: 8.6, skin: 'tennis', bg: 'nature', look: 'day', mod: {}, sub: ['Перед нами таракан. Прекрасный бегун', 'Глупый, но очень быстрый', 'Его главный враг — тапок', 'Не дышите. Он нас заметил'],
+      pattern() { const r = rnd(), a = rp(); if (r < 0.35) { put('bug', a); put('bug', other(a), 0.2); return 1.1; } if (r < 0.6) { put('fly', rp(0.2)); crumbs(rp(0.3), 5); return 1.15; } if (r < 0.8) { put('mushroom', a); put('mushroom', other(a), 0.08); return 1.0; } put('twig', rp(0.2), 0, 0, { s: 1.05 }); return 1.1; } },
+  };
+  /** Нож шинкует поперёк: метка, потом удар. */
+  function knife(c, t) {
+    const k = c.k.find((q) => q.s < 2), K = A.knife; if (!k || t < k.t - 1.0) { K.visible = false; A.mark(0, null); G.goal = null; return; }
+    const u = t - k.t; K.visible = true; const y = u < -0.12 ? 3.6 + Math.sin(t * 11) * 0.12 : u < 0 ? 3.6 * (-u / 0.12) : Math.min(3.6, u * 13); K.position.set(k.x * R, R * Math.cos(k.x) + y - 0.1, 0.3); K.rotation.set(0.05, 0.30, -k.x * 0.8); A.mark(0, u < 0.05 ? k.x : null, 1, true); G.goal = u < 0.1 ? (k.x > 0.1 ? k.x - 0.36 : k.x < -0.1 ? k.x + 0.36 : (G.phi > 0 ? 0.36 : -0.36)) : null;
+    if (u >= 0 && k.s === 0) { k.s = 1; G.shake = Math.max(G.shake, 0.5); G.sqV = -3; A.audio.chop(); if (Math.abs(G.phi - k.x) < 0.15) A.lose('knife'); } if (u > 0.22) k.s = 2;
+  }
+  S.tv = { num: 6, name: 'Телевизор', look: 'day', skin: 'tennis',
+    enter() { this.path = (p, v) => { const a = W.t * 0.8; p.set(Math.sin(a * 0.5) * 50, 105 + Math.sin(a) * 25, Math.sin(a) * 260); v.set(0, 0, Math.cos(a) * 208); }; this.list = W.lap === 0 ? ['silent', 'pixel', 'weather', 'nosig', 'cook'] : shuf(['silent', 'pixel', 'weather', 'cook', 'nature', 'nosig']).slice(0, 4); this.i = -1; this.c = null; this.ph = 0; this.fast = W.lap > 0 || W.solo; W.hold = false; G.gap = 9; if (!W.solo) A.ui.title(W.lap ? '' : '', 'Снова корт?'); this.T0 = W.solo ? 0.9 : this.fast ? 1.6 : 2.8; },
+    update(dt) {
+      const t = W.t, R0 = A.gfx.room, t0 = this.T0;
+      if (this.ph === 0) {                                                         // камера отъезжает: игру, оказывается, смотрят
+        R0.k = M.clamp((t - t0) / 1.9, 0, 1); if (t > t0) { W.hold = true; A.show('hud', false); } if (this.b === undefined) this.b = 0;
+        if (t > t0 + 1.7 && this.b < 1) { this.b = 1; A.ui.say2('Опять этот теннис...'); if (!W.solo) W.title(this); } if (t > t0 + 3.5 && this.b < 2) { this.b = 2; A.ui.say2('Что там ещё показывают?'); }
+        if (t > t0 + 4.9) { this.ph = 1; this.b = undefined; R0.press = 1; A.audio.click(); this.next(); this.back = 0; } return; }
+      if (this.ph === 1) {
+        this.back = Math.min(1, (this.back || 0) + dt / 1.1); R0.k = 1 - this.back; if (this.back > 0.55 && W.hold) { W.hold = false; A.show('hud', true); A.ui.osd(this.c.d.no, this.c.d.name); A.ui.say2(''); G.gap = G.om * 0.25; }
+        const c = this.c; c.t += dt; c.d.update?.(c, c.t); const n = c.d.sub; if (n && c.t > 0.7) { const i = Math.min(n.length - 1, ((c.t - 0.7) / 2.4) | 0); if (i !== c.si) { c.si = i; A.ui.sub(n[i]); } }
+        if (c.t > c.d.T + (this.i === 0 ? 0.8 : 0)) { if (this.i < this.list.length - 1) { A.audio.click(); this.next(); } else { this.off(); A.ui.osd(null); this.ph = 2; this.pt = 0; A.clear(); A.audio.static(0.3); G.stat = 1; } } return; }
+      this.pt += dt; const u = this.pt; R0.k = M.clamp(u / 1.1, 0, 1); W.hold = true; if (u > 0.3) A.show('hud', false);                             // зритель заметил таракана
+      const B = [[1.0, 'Погоди-ка...'], [2.2, 'Это что... ТАРАКАН?!'], [3.7, 'НУ ВСЁ! ГДЕ МОЙ ТАПОК?!']]; B.forEach(([a, s], i) => { if (u > a && (this.w || 0) <= i) { this.w = i + 1; A.ui.say2(s, i > 0); if (i === 1) A.audio.roar(); } });
+      R0.alarm = M.clamp((u - 2.2) / 1.9, 0, 1); if (u > 5.2) { this.done = true; W.next(); }
+    },
+    next() { this.off(); this.i++; A.ui.titleOff(); const id = this.list[this.i], d = CH[id]; this.c = { id, d, t: 0, si: -1 }; A.clear(); G.stat = 1; A.audio.static(0.35); A.audio.loop(d.song); A.skins.set(d.skin); A.bounce(d.skin); A.setBg(d.bg); A.look(LOOKS[d.look], true); A.tvMode(d.mode || 0, 1, d.mir || 0); Object.assign(G.mod, MOD, d.mod); G.raw = G.phi; G.windT = 0; if (this.i) A.ui.osd(d.no, d.name); d.enter?.(this.c); G.gap = G.om * 0.35; W.seenCh = id; },
+    off() { if (this.c) { this.c.d.leave?.(this.c); A.audio.loop(null); A.ui.sub(''); } },
+    leave() { this.off(); this.c = null; this.b = undefined; this.w = 0; W.hold = false; A.gfx.room.k = 0; A.gfx.room.alarm = 0; A.tvMode(0, 0, 0); A.ui.osd(null); A.ui.say2(''); A.ui.sub(''); G.stat = 0; if (G.state === 'play') A.show('hud', true); },
+    blocked(ta) { if (this.ph !== 1) return true; const c = this.c; return c.t + ta > c.d.T + (this.i === 0 ? 0.7 : 0) - 0.1 || !!c.d.blocked?.(c, ta, c.t); },
+    pattern(d) { return this.c ? this.c.d.pattern(d) : 1; },
+    left() { return this.ph === 0 ? 45 : Math.max(5, (this.list.length - this.i) * 8); } };
+
+  // -------------------------------------------------------------- босс
+  S.slipper = { num: 7, name: 'Тапок', look: 'home', skin: 'tennis', bg: 'home', mod: { wind: false, drift: 0.55, zoom: 0.26 },
+    enter() { this.hp = 3; this.st = 'in'; this.u = 0; this.x = 0; this.n = 0; this.q = []; this.love = 0; const B = A.boss; B.root.visible = true; B.root.position.set(0, 26, -2); A.launch(0.95, 2.2, 'flip'); G.gap = G.om * 2.2; A.audio.loop('boss'); A.audio.roar(); A.ui.boss(3); },
+    go(st) { this.st = st; this.u = 0; this.f = 0; },
+    pick() { const h = this.hp; if (!this.q.length) this.q = h === 3 ? ['slap', 'slap'] : h === 2 ? shuf(['slap', 'low', 'slap']) : shuf(['triple', 'low', 'high', 'slap']); this.go(this.q.shift()); this.k = 0; },
+    update(dt) {
+      const B = A.boss, p = B.root.position, V = 1 + 0.16 * (3 - this.hp) + 0.10 * Math.min(3, W.lap), top = (x) => R * Math.cos(x), t = W.t; this.u += dt * (this.st === 'dead' || this.st === 'in' ? 1 : V); const u = this.u; let open = 0.08 + 0.05 * Math.sin(t * 5), mood = 1, rx = 0, rz = 0, ry = 0; G.goal = null; let mark = null;
+      const hov = (x, y, k = 7) => { p.x += (x - p.x) * (1 - Math.exp(-dt * k)); p.y += (y - p.y) * (1 - Math.exp(-dt * k)); p.z += (-2.6 - p.z) * (1 - Math.exp(-dt * k)); };
+      if (this.st === 'in') { hov(0, R + 4.3 + Math.sin(t * 3) * 0.3, 3); open = u > 1.0 && u < 1.9 ? 0.55 : 0.1; if (u > 1.0 && !this.f) { this.f = 1; A.audio.roar(); G.shake = 0.6; } if (u > 2.3) this.pick(); }
+      else if (this.st === 'idle') { hov(Math.sin(t * 1.3) * 1.6, R + 4.3 + Math.sin(t * 3) * 0.35); if (u > 0.75) this.pick(); }
+      else if (this.st === 'slap' || this.st === 'triple') {                              // целится тенью, замирает и шлёпает
+        const aim = this.st === 'triple' && this.k ? 0.62 : 1.05, lock = 0.40, hit = aim + lock, last = this.st === 'slap' || this.k === 2, stay = last ? 1.75 : 0.16;
+        if (u < aim) this.x += (M.clamp(G.phi, -0.46, 0.46) - this.x) * (1 - Math.exp(-dt * 6.5));
+        if (u < hit) { hov(this.x * R, R + 4.1 + (u > aim ? 0.7 : 0), 9); rx = u > aim ? -0.35 : 0.1; open = u > aim ? 0.35 : 0.12; mark = this.x; if (u > hit - 0.10) { const k = (u - hit + 0.10) / 0.10; p.y = M.lerp(R + 4.8, top(this.x), k * k); p.z = M.lerp(-2.6, -2.0, k); rx = 0; } if (u > aim) G.goal = this.x > 0 ? this.x - 0.42 : this.x + 0.42; }
+        else { if (!this.f) { this.f = 1; p.set(this.x * R, top(this.x) - 0.05, -2.0); B.bump(-9); G.shake = Math.max(G.shake, 0.85); G.sqV = -6; A.audio.slap(); A.dust(this.x); if (Math.abs(G.phi - this.x) < 0.30 && G.h < 2.2) A.lose('slipper'); }
+          p.y = top(this.x) - 0.05; rz = -this.x; mood = last ? -0.7 : 1; open = last ? 0.05 + 0.06 * Math.abs(Math.sin(t * 17)) : 0.05;
+          if (last) { p.x = this.x * R + Math.sin(t * 34) * 0.05; this.stuck = u < hit + stay - 0.25; if (this.stuck) { G.goal = this.x * 0.92; if (this.f === 1 && u > hit + 0.15) { this.f = 2; A.hint('stomp', 'Застрял! Прыгни на него'); } A.arrow(this.x, t); if (G.auto && Math.abs(G.phi - this.x) < 0.34 && u > hit + 0.35) A.jump(); } }
+          if (u > hit + stay) { this.stuck = false; if (this.st === 'triple' && this.k < 2) { this.k++; this.u = 0; this.f = 0; } else { this.n++; this.go('idle'); } } } }
+      else if (this.st === 'low' || this.st === 'high') {                                 // подсекает понизу или проносится над головой
+        const low = this.st === 'low', s = this.s ||= pick([1, -1]), y = low ? R + 0.15 : R + 2.35, tel = 1.15, T = 0.85, X = (k) => s * M.lerp(7.2, -7.8, k);
+        if (u < tel) { hov(s * 4.4, y + 0.6, 6); p.z += (0.2 - p.z) * dt * 8; p.x += Math.sin(t * 50) * 0.05; ry = -s * 1.35; open = 0.3; if (!this.f) { this.f = 1; A.say(low ? 'Подсечка! Прыгай' : 'Пригнись!'); A.audio.growl(); } }
+        else { const k = (u - tel) / T; p.set(X(k), y + (low ? -0.9 * (1 - Math.cos(p.x / R)) : 0), 0.2); ry = -s * 1.35; rz = low ? 0 : s * 0.2; open = 0.45; if (this.f === 1) { this.f = 2; A.audio.whoosh(); }
+          const dx = p.x / R - G.phi, eta = s * dx / (15 / T * V / R); if (G.auto) { if (low && eta < 0.22 && eta > 0) A.jump(); if (!low && eta < 0.3 && eta > 0 && G.duck < 0.2) A.duck(); }
+          if (Math.abs(dx) < 0.20 && this.f === 2) { const safe = low ? G.h > 0.62 : G.duck > 0 && !G.air; if (!safe && G.safe <= 0) { this.f = 3; A.lose('slipper'); } }
+          if (k > 1) { this.s = 0; this.n++; this.go('idle'); } } }
+      if (this.st === 'hurt') { const u = this.u; mood = -1; if (u < 0.34) { p.y = top(this.x) - 0.05; rz = -this.x; open = 0; } else { open = 0.6; p.y += (R + 4.6 - p.y) * dt * 5; p.z += (-7 - p.z) * dt * 6; p.x += (Math.sign(this.x || 1) * 4 - p.x) * dt * 4; rz = Math.sin(t * 40) * 0.3; if (u > 1.35) this.go('idle'); } }
+      if (this.st === 'dead') { const u = this.u; mood = -1; open = 0.7; this.vy = (this.vy ?? 9) - dt * 3; p.x += dt * 5.5 * Math.sign(this.x || 1); p.y += this.vy * dt; p.z -= dt * 16; this.sp = (this.sp || 0) + dt * 13; if (rnd() < dt * 26) A.fluff(p); if (u > 1.0 && !this.love) { this.love = 1; if (G.lives < 3) { G.lives++; A.ui.lives(1); A.say('Победа! +1 жизнь'); } else { G.crumbs += 20; A.say('Победа! +20 крошек'); } A.audio.life(); A.roach.face = 'happy'; G.faceT = 3; for (let i = 0; i < 3; i++) crumbs(-0.3 + i * 0.3, 7, -0.6 + i * 0.1, arc(1.6)); } if (u > 4.6) W.next(); }
+      if (this.st !== 'dead') this.sp = 0; A.mark(0, mark, 1, true, 1.7); const q = B.root.rotation, z = 1 - Math.exp(-dt * 14); q.x += (rx - q.x) * z; q.y += (ry - q.y) * z; q.z = this.sp ? this.sp : q.z + (rz - q.z) * z; B.look = M.clamp((G.phi * R - p.x) * 0.12, -0.5, 0.5) - q.y * 0.55; B.update(dt, t, open, mood);
+      if (t > 75 && this.st === 'idle') { this.hp = 0; A.ui.boss(0); this.die(); }
+    },
+    /** Прыжок рядом с застрявшим тапком — топчем его. */
+    jump() { if (!this.stuck || Math.abs(G.phi - this.x) > 0.52) return false; this.stuck = false; this.hp--; A.ui.boss(this.hp); A.boss.bump(-12); G.pull = 0.4; G.pullTo = this.x * 0.7; A.launch(1.15, 3.1, 'flip'); G.safe = 1.3; G.shake = 0.9; G.stop = 0.10; A.bam(['ХРЯСЬ!', 'НА!', 'ШМЯК!'][this.hp] || 'НА!'); A.audio.ouch(); A.audio.slap(); A.dust(this.x, 1); this.q = []; if (this.hp <= 0) this.die(); else this.go('hurt'); return true; },
+    die() { this.go('dead'); this.vy = 9; A.audio.loop(null); A.audio.ouch(); G.flash = 0.6; A.mark(0, null); },
+    leave() { A.boss.root.visible = false; A.audio.loop(null); A.mark(0, null); A.ui.boss(null); G.goal = null; this.stuck = false; },
+    blocked() { return this.st === 'dead' || this.st === 'in'; }, pattern() { crumbs(rp(0.34), 5, 0, null, rp(0.04)); return 2.2; }, left() { return 12 + this.hp * 7; } };
   for (const k in S) Object.assign(S[k], { id: k, geo: S[k].geo || 'ball', bg: S[k].bg === undefined ? 'court' : S[k].bg });
 
   /** Слово из объёмных букв падает поперёк пути: перепрыгнуть или обежать с краю. */
@@ -121,23 +207,25 @@ export function makeWorlds(A) {
   function hudBreak() { const ds = A.ui.breakHud(); A.audio.crack(); setTimeout(() => { if (G.state !== 'play') return; ds.forEach((ch, i) => put('letter', (i - (ds.length - 1) / 2) * 0.24, 1.55 - A.SPAWN + i * 0.05, 0, { ch, fall: true, s: 1.15, face: rp(0.4), hud: true })); A.say('Счётчик отвалился!'); }, 620); W.fix = 8.5; }
 
   // -------------------------------------------------------------- ход истории
-  const ORDER = ['court', 'orange', 'hedgehog', 'disco', 'credits', 'dog', 'egg', 'wash', 'dung', 'space'];
-  function lapQueue() { const nb = shuf(['orange', 'hedgehog', 'disco']).slice(0, 2), bl = shuf([nb, ['dog'], ['wash'], ['space']]), pr = shuf(['credits', 'egg', 'dung']), q = ['court']; bl.forEach((b, i) => { q.push(...b); if (pr[i]) q.push(pr[i]); }); return q; }
+  const ORDER = ['court', 'orange', 'hedgehog', 'disco', 'credits', 'dog', 'egg', 'wash', 'dung', 'space', 'tv', 'slipper'];
+  function lapQueue() { const nb = shuf(['orange', 'hedgehog', 'disco']).slice(0, 2), bl = shuf([nb, ['dog'], ['wash'], ['space']]), pr = shuf(['credits', 'egg', 'dung']), q = ['court']; bl.forEach((b, i) => { q.push(...b); if (pr[i]) q.push(pr[i]); }); q.push('tv', 'slipper'); return q; }
 
   Object.assign(W, {
-    S, ORDER, worlds: ['court', 'orange', 'dog', 'wash', 'space'],
+    S, ORDER, worlds: ['court', 'orange', 'dog', 'wash', 'space', 'tv', 'slipper'],
     title(s) { A.ui.title(s.num ? `мир ${s.num}` : W.lap && s.id === 'court' ? `круг ${W.lap + 1}` : '', s.id === 'court' && W.lap ? 'Снова корт?' : s.name); if (s.num) A.seen(s.id); },
     sub(a, b) { A.ui.title(b, a); },
     /** Сбросить всё к корту (меню, проигрыш). */
-    reset() { if (W.cur?.leave) W.cur.leave(); W.tweens.forEach((t) => t.end?.()); W.tweens = []; W.cur = null; W.roll = W.rollT = W.drift = 0; W.fix = 0; W.lap = 0; W.leg = 0; view(S.court); A.dog.root.visible = false; A.ui.fin(0); A.ui.fixHud(); G.goal = null; G.edgeV = null; G.mod = { ...MOD }; },
-    begin(id) { W.lap = 0; W.queue = ORDER.slice(ORDER.indexOf(id)); W.enter(S[W.queue.shift()], true); },
+    reset() { if (W.cur?.leave) W.cur.leave(); W.tweens.forEach((t) => t.end?.()); W.tweens = []; W.cur = null; W.hold = false; W.solo = false; W.roll = W.rollT = W.drift = 0; W.fix = 0; W.lap = 0; W.leg = 0; view(S.court); A.dog.root.visible = false; A.ui.fin(0); A.ui.fixHud(); G.goal = null; G.edgeV = null; G.mod = { ...MOD }; },
+    begin(id) { W.lap = 0; W.solo = id === 'tv'; W.queue = ORDER.slice(ORDER.indexOf(id)); W.enter(S[W.queue.shift()], true); },
     next() { if (!W.queue.length) { W.lap++; W.queue = lapQueue(); } W.enter(S[W.queue.shift()]); },
     enter(s, first) {
       if (W.cur?.leave) W.cur.leave(); const was = W.cur; A.clear(); W.cur = s; W.t = 0; W.leg = 0; W.drift = 0; G.mod = { ...MOD, ...s.mod }; if (W.fix) { W.fix = 0; A.ui.fixHud(); } view(s); G.gap = 0.9;
       if (s.rally) { if (!was?.rally) { rally.reset(); rally.yaw = rally.yaw0 = 0; rally.turnT = -1; rally.live = true; A.gfx.court.first = true; } } else { rally.live = false; rally.turnT = -1; rally.yaw = rally.yaw0 = 0; A.gfx.court.first = true; }
-      if (was && !s.rally && s.id !== 'credits' && s.id !== 'dog' && s.id !== 'space') { G.flash = Math.max(G.flash, 0.75); A.launch(0.95, 2.2, 'flip'); G.shake = 0.7; A.audio.whoosh(); }
+      if (was && !s.rally && s.id !== 'credits' && s.id !== 'dog' && s.id !== 'space' && s.id !== 'tv' && s.id !== 'slipper') { G.flash = Math.max(G.flash, 0.75); A.launch(0.95, 2.2, 'flip'); G.shake = 0.7; A.audio.whoosh(); }
+      W.solo = W.solo && s.id === 'tv'; if (was?.id === 'space' && s.id === 'tv') { G.flash = 0.9; A.launch(0.95, 2.4, 'flip'); G.shake = 0.9; A.audio.court(); } if (s.id === 'slipper') { G.flash = Math.max(G.flash, 0.6); G.stat = 1; A.audio.static(0.3); }
+      if (was?.id === 'slipper') A.ui.wake();
       if (was && s.id === 'space') A.strike(false); if (was && s.id === 'court' && !was.rally) { A.strike(false); G.omT = Math.min(1.95, G.omT + 0.08); }
-      s.enter?.(); if (s.id !== 'dog' && s.id !== 'credits' && !(first && s.id === 'court')) W.title(s);
+      s.enter?.(); if (s.id !== 'dog' && s.id !== 'credits' && s.id !== 'tv' && !(first && s.id === 'court')) W.title(s);
     },
     onStrike() { W.leg++; const s = W.cur; if (s?.rally && W.leg >= (W.lap && s.id === 'court' ? 1 : s.legs)) W.next(); },
     update(dt) {
@@ -146,7 +234,7 @@ export function makeWorlds(A) {
     },
     blocked(ta) { const s = W.cur; if (!s) return false; return !!s.blocked?.(ta) || (s.time && W.t + ta > s.time - 0.3); },
     /** Сколько метров до следующего нумерованного мира и какой он. */
-    toNext() { const s = W.cur; if (!s) return null; let sec = s.rally ? (rally.T - rally.t) + Math.max(0, s.legs - W.leg - 1) * rally.T : Math.max(0, s.time - W.t), i = 0; while (i < W.queue.length && !S[W.queue[i]].num) { const q = S[W.queue[i++]]; sec += q.time || rally.T; } const n = W.queue[i] ? S[W.queue[i]] : null; return n ? { m: Math.max(5, Math.round(sec * G.om * 3.9)), id: n.id, name: n.name } : null; },
+    toNext() { const s = W.cur; if (!s) return null; let sec = s.rally ? (rally.T - rally.t) + Math.max(0, s.legs - W.leg - 1) * rally.T : s.left ? s.left() : Math.max(0, s.time - W.t), i = 0; while (i < W.queue.length && !S[W.queue[i]].num) { const q = S[W.queue[i++]]; sec += q.time || rally.T; } const n = W.queue[i] ? S[W.queue[i]] : null; return n ? { m: Math.max(5, Math.round(sec * G.om * 3.9)), id: n.id, name: n.name } : null; },
   });
 
   function view(s) { G.geo = s.geo; A.skins.set(s.skin); A.setBg(s.bg); A.dog.root.visible = s.set === 'dog'; A.drum.root.visible = s.set === 'drum'; A.floor.root.visible = s.set === 'floor'; A.look(LOOKS[s.look]); A.bounce(s.geo === 'ball' ? s.skin : s.geo); if (s.geo === 'ball') A.ball.u.uPos.value.set(0, 0, 0); }

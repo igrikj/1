@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Таракан на мяче</title>
-<meta name="claude:search" content="Трёхмерная игра-раннер для телефона: испуганный таракан с поднятыми лапами бежит по огромному ворсистому теннисному мячу, пока тот летает через корт между двумя ракетками. По пути миры меняются: апельсин, ёж, диско-шар, пасть собаки, стиральная машина, космос, а между ними фальшивые титры и другие подлянки. Левый палец ведёт, правый прыгает и пригибается. Cockroach runner on a tennis ball, endless runner, WebGL.">
+<meta name="claude:search" content="Трёхмерная игра-раннер для телефона: испуганный таракан с поднятыми лапами бежит по огромному ворсистому теннисному мячу, пока тот летает через корт между двумя ракетками. По пути миры меняются: апельсин, ёж, диско-шар, пасть собаки, стиральная машина, космос, потом телевизор с каналами и босс Тапок, а между ними фальшивые титры и другие подлянки. Три жизни. Левый палец ведёт, правый прыгает и пригибается. Cockroach runner on a tennis ball, endless runner, WebGL.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#a9d2f7">
 <style>
@@ -27,6 +27,25 @@ h1,.big{font:italic 900 1em/0.86 Rubik,sans-serif;letter-spacing:-.035em}
 #best{display:block;text-align:center;font-size:14px;margin-top:6px}
 #crumbs{display:flex;gap:7px;align-items:center;font-size:22px;height:44px;font-variant-numeric:tabular-nums}
 #crumbs svg{width:26px;height:26px}
+#lives{display:flex;gap:5px;margin-top:4px;width:max-content}
+#lives svg{width:26px;height:32px;filter:drop-shadow(0 2px 0 #0a2550);transition:opacity .3s,scale .3s}
+#lives svg.off{opacity:.28;scale:.72;filter:grayscale(1)}
+#lives.hit{animation:lh .5s both}#lives.gain{animation:popn .5s both}
+@keyframes lh{0%,40%,80%{transform:translateX(-7px)}20%,60%{transform:translateX(7px)}100%{transform:none}}
+#osd{top:calc(var(--t) + 128px);left:18px;color:#5dff7a;text-shadow:0 0 8px #18a838,0 2px 0 #053;font:700 15px/1.2 Rubik,sans-serif;display:grid}
+#osd b{font:italic 900 40px/1 Rubik,sans-serif}
+#sub{left:18px;right:18px;bottom:calc(var(--b) + 92px);text-align:center;font-size:18px;line-height:1.3;text-wrap:balance}
+#sub{color:#fff;text-shadow:0 0 3px #000,0 1px 3px #000,0 0 10px #000}
+#bub{left:50%;bottom:calc(var(--b) + 30%);translate:-50% 0;max-width:min(78vw,360px);background:#fff;color:#10213f;text-shadow:none;padding:14px 20px;border-radius:22px;font-size:20px;line-height:1.2;text-align:center;box-shadow:0 8px 24px #0008}
+#bub::after{content:"";position:absolute;left:36%;bottom:-15px;border:9px solid transparent;border-top-color:#fff;border-left-color:#fff}
+#bub.on{animation:popn .3s both}#bub.loud{font:italic 900 27px/1.05 Rubik,sans-serif;background:#ffdf3a}#bub.loud::after{border-top-color:#ffdf3a;border-left-color:#ffdf3a}
+#boss{top:calc(var(--t) + 104px);left:0;right:0;display:flex;justify-content:center;align-items:center;gap:7px;font:italic 900 22px/1 Rubik,sans-serif}
+#boss i{width:44px;height:13px;border-radius:7px;background:#ff3b2f;box-shadow:0 2px 0 #0a2550;transition:background .3s}#boss i.off{background:#0a255088}
+#lids{inset:0;visibility:hidden}#lids::before,#lids::after{content:"";position:absolute;left:-10%;right:-10%;height:62%;background:#05060c}
+#lids::before{top:0;border-radius:0 0 50% 50%/0 0 26% 26%}#lids::after{bottom:0;border-radius:50% 50% 0 0/26% 26% 0 0}
+#lids.on{visibility:visible;animation:lo 2.6s both}#lids.on::before{animation:l1 2.6s both}#lids.on::after{animation:l2 2.6s both}
+@keyframes lo{0%,99%{visibility:visible}100%{visibility:hidden}}
+@keyframes l1{0%,34%{transform:none}48%{transform:translateY(-34%)}58%{transform:translateY(-6%)}100%{transform:translateY(-105%)}}@keyframes l2{0%,34%{transform:none}48%{transform:translateY(34%)}58%{transform:translateY(6%)}100%{transform:translateY(105%)}}
 #btns{display:flex;justify-content:flex-end;gap:4px}
 #btns button{width:44px;height:44px;display:grid;place-items:center}
 #btns svg{width:26px;height:26px;filter:drop-shadow(0 2px 0 #0a2550);fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
@@ -65,6 +84,7 @@ h1,.big{font:italic 900 1em/0.86 Rubik,sans-serif;letter-spacing:-.035em}
 #load{color:#0b3563;text-shadow:none;inset:0;display:grid;place-content:center;text-align:center;background:#a9d2f7;transition:opacity .5s;z-index:9}
 #load .big{font-size:clamp(44px,14vw,80px)}
 #load p{margin-top:16px}
+#say{z-index:3}
 #title{left:0;right:0;top:calc(var(--t) + 17%);text-align:center;opacity:0;padding:0 14px}
 #title b{display:block;font:700 19px/1.2 Rubik,sans-serif;min-height:1.2em}
 #title span{display:block;font:italic 900 clamp(38px,12.4vw,66px)/.92 Rubik,sans-serif;letter-spacing:-.035em;text-wrap:balance}
@@ -100,7 +120,7 @@ h1,.big{font:italic 900 1em/0.86 Rubik,sans-serif;letter-spacing:-.035em}
 #menu{align-items:flex-start;justify-content:center;gap:min(6vh,44px);text-align:left;padding-left:max(7vw,24px)}
 #menu h1{font-size:min(8.6vw,19vh)}#menu .low{justify-items:start}#ws{justify-content:flex-start}
 #over{right:auto;top:0;width:52%;align-content:center;justify-items:start;text-align:left;padding-left:max(7vw,24px);background:none}
-#hud{grid-template-columns:auto 1fr}#hud>:nth-child(2){grid-area:1/1;justify-self:start}#dist,#best{text-align:left}#dist{font-size:min(9vw,17vh)}#crumbs{grid-area:2/1}#btns{grid-area:1/2}
+#hud{grid-template-columns:auto 1fr}#hud>:nth-child(2){grid-area:1/1;justify-self:start}#dist,#best{text-align:left}#dist{font-size:min(9vw,17vh)}#hud .l{grid-area:2/1}#osd{top:auto;bottom:70px}#bub{bottom:36%;left:22%;max-width:36vw}#bub::after{left:auto;right:26px}#boss{top:14px}#btns{grid-area:1/2}
 #bam{left:26%;top:34%;width:min(40vw,60vh);margin-left:calc(min(40vw,60vh)/-2)}#bam b{font-size:min(10vw,16vh)}
 #say{right:auto;left:5vw;width:34vw;top:40%;text-align:left}}
 @media (max-height:520px){.go{padding:12px 34px;font-size:24px}#over .big{font-size:56px}#over{gap:8px}#menu{padding-top:14px;padding-bottom:16px;gap:16px}}
@@ -112,7 +132,7 @@ h1,.big{font:italic 900 1em/0.86 Rubik,sans-serif;letter-spacing:-.035em}
 <div class="ui">
   <div id="thumb"></div>
   <div id="hud" hidden>
-    <div id="crumbs"><svg viewBox="0 0 26 26"><path d="M13 2c2 2 5 1 6 4 2 1 5 3 5 7 0 6-5 11-11 11S2 19 2 13 7 2 13 2z" fill="#e8a03c"/><g fill="#5a2608"><circle cx="9" cy="10" r="2"/><circle cx="16" cy="9" r="1.7"/><circle cx="17" cy="16" r="2.1"/><circle cx="10" cy="17" r="1.8"/></g></svg><span id="cn">0</span></div>
+    <div class="l"><div id="crumbs"><svg viewBox="0 0 26 26"><path d="M13 2c2 2 5 1 6 4 2 1 5 3 5 7 0 6-5 11-11 11S2 19 2 13 7 2 13 2z" fill="#e8a03c"/><g fill="#5a2608"><circle cx="9" cy="10" r="2"/><circle cx="16" cy="9" r="1.7"/><circle cx="17" cy="16" r="2.1"/><circle cx="10" cy="17" r="1.8"/></g></svg><span id="cn">0</span></div><div id="lives" aria-label="Жизни"><svg viewBox="0 0 24 30"><path d="M9 7C8 3 5 1 2 1M15 7c1-4 4-6 7-6" fill="none" stroke="#8e2c18" stroke-width="2.2" stroke-linecap="round"/><ellipse cx="12" cy="18" rx="9.5" ry="11.5" fill="#a63418"/><ellipse cx="12" cy="18.5" rx="7.2" ry="9.6" fill="#e2a883"/><circle cx="9.2" cy="14.5" r="1.7" fill="#140a08"/><circle cx="14.8" cy="14.5" r="1.7" fill="#140a08"/><ellipse cx="12" cy="19.6" rx="1.7" ry="1.3" fill="#8c2a1c"/></svg><svg viewBox="0 0 24 30"><path d="M9 7C8 3 5 1 2 1M15 7c1-4 4-6 7-6" fill="none" stroke="#8e2c18" stroke-width="2.2" stroke-linecap="round"/><ellipse cx="12" cy="18" rx="9.5" ry="11.5" fill="#a63418"/><ellipse cx="12" cy="18.5" rx="7.2" ry="9.6" fill="#e2a883"/><circle cx="9.2" cy="14.5" r="1.7" fill="#140a08"/><circle cx="14.8" cy="14.5" r="1.7" fill="#140a08"/><ellipse cx="12" cy="19.6" rx="1.7" ry="1.3" fill="#8c2a1c"/></svg><svg viewBox="0 0 24 30"><path d="M9 7C8 3 5 1 2 1M15 7c1-4 4-6 7-6" fill="none" stroke="#8e2c18" stroke-width="2.2" stroke-linecap="round"/><ellipse cx="12" cy="18" rx="9.5" ry="11.5" fill="#a63418"/><ellipse cx="12" cy="18.5" rx="7.2" ry="9.6" fill="#e2a883"/><circle cx="9.2" cy="14.5" r="1.7" fill="#140a08"/><circle cx="14.8" cy="14.5" r="1.7" fill="#140a08"/><ellipse cx="12" cy="19.6" rx="1.7" ry="1.3" fill="#8c2a1c"/></svg></div></div>
     <div><div id="dist" class="big"><span id="dn">0</span><small>м</small></div><span id="best"></span></div>
     <div id="btns"><button id="bp" aria-label="Пауза"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div>
   </div>
@@ -122,6 +142,11 @@ h1,.big{font:italic 900 1em/0.86 Rubik,sans-serif;letter-spacing:-.035em}
   <div id="title"><b></b><span></span></div>
   <div id="thief"><svg viewBox="0 0 58 46" width="58" height="46"><g class="ck"><circle cx="30" cy="36" r="9" fill="#e8a03c"/><circle cx="27" cy="34" r="2" fill="#5a2608"/><circle cx="33" cy="38" r="2" fill="#5a2608"/></g><ellipse cx="18" cy="8" rx="12" ry="5" fill="#dff1ffcc" transform="rotate(-20 18 8)"/><ellipse cx="38" cy="8" rx="12" ry="5" fill="#dff1ffcc" transform="rotate(20 38 8)"/><ellipse cx="29" cy="19" rx="13" ry="9" fill="#1c2b3f"/><circle cx="40" cy="17" r="6.5" fill="#d9200f"/><circle cx="36" cy="20" r="6" fill="#ff4a26"/></svg></div>
   <div id="fin"><div></div><p>Спасибо за игру</p></div>
+  <div id="osd" hidden></div>
+  <div id="sub" hidden></div>
+  <div id="bub" hidden></div>
+  <div id="boss" hidden><span>Тапок</span><i></i><i></i><i></i></div>
+  <div id="lids"></div>
   <div id="how"><div style="left:3%"><svg viewBox="0 0 92 60"><path d="M10 30h72M22 18L10 30l12 12M70 18l12 12-12 12"/><circle cx="46" cy="30" r="9" fill="currentColor"/></svg>Веди пальцем влево и вправо</div><div style="right:3%"><svg viewBox="0 0 92 60"><circle cx="24" cy="38" r="9" fill="currentColor"/><path d="M24 20V6M16 12l8-8 8 8M68 12v36M56 36l12 12 12-12"/></svg>Тап — прыжок, свайп вниз — ползком</div></div>
   <div id="menu" hidden><h1>Таракан<span>на мяче</span></h1><div class="low"><button class="go" id="play">Бежать!</button><p id="mb"></p><p style="margin-bottom:-6px">Начать с мира:</p><div id="ws" role="group" aria-label="Начать с мира"></div></div></div>
   <div id="over" hidden><h2 id="oh"></h2><div class="big"><span id="od">0</span><small>м</small></div><p id="ob"></p><p id="on"></p><button class="go" id="again">Ещё раз</button><button id="home" style="font-size:17px;padding:10px 18px">В меню</button></div>

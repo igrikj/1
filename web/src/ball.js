@@ -54,7 +54,7 @@ void main(){                                  // тот же ворс, смаз�
   gl_FragColor = vec4(s, b, 0.0, 1.0);
 }`;
 
-function bake(renderer, size, fs) {
+export function bake(renderer, size, fs) {
   const rt = new THREE.WebGLCubeRenderTarget(size, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
   const s = new THREE.Scene();
   const m = new THREE.Mesh(new THREE.SphereGeometry(5, 48, 32), new THREE.ShaderMaterial({ vertexShader: bakeVS, fragmentShader: fs, side: THREE.BackSide, depthTest: false }));

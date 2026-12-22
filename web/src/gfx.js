@@ -115,28 +115,40 @@ export class Gfx {
     this.upM = pass({ t: T, px: { value: new THREE.Vector2() }, k: { value: 1 } }, `varying vec2 vUv; uniform sampler2D t; uniform vec2 px; uniform float k;
       void main(){ vec3 c = vec3(0.0); for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) c += texture2D(t, vUv + vec2(i, j) * px).rgb * (i == 0 ? 2.0 : 1.0) * (j == 0 ? 2.0 : 1.0); gl_FragColor = vec4(c / 16.0 * k, 1.0); }`,
       { blending: THREE.AdditiveBlending, transparent: true });
-    this.compU = { tS: T, tV: { value: null }, tB: { value: null }, vp: { value: new THREE.Vector2() }, uTime: { value: 0 }, uFlash: { value: 0 }, uEdge: { value: new THREE.Vector2() }, uSat: { value: 1 }, uSpeed: { value: 0 }, uVC: { value: new THREE.Vector3(1.0, 0.9, 0.68) } };
+    this.compU = { tS: T, tV: { value: null }, tB: { value: null }, vp: { value: new THREE.Vector2() }, uTime: { value: 0 }, uFlash: { value: 0 }, uEdge: { value: new THREE.Vector2() }, uSat: { value: 1 }, uSpeed: { value: 0 }, uVC: { value: new THREE.Vector3(1.0, 0.9, 0.68) }, uMode: { value: 0 }, uTV: { value: 0 }, uStatic: { value: 0 }, uMir: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) } };
     this.compM = pass({ ...this.compU, tS: { value: null } }, `
-      precision highp float; varying vec2 vUv; uniform sampler2D tS, tV, tB; uniform vec2 vp, uEdge; uniform float uTime, uFlash, uSat, uSpeed; uniform vec3 uVC;
+      precision highp float; varying vec2 vUv; uniform sampler2D tS, tV, tB; uniform vec2 vp, uEdge; uniform float uTime, uFlash, uSat, uSpeed; uniform vec3 uVC; uniform int uMode; uniform float uTV, uStatic, uMir; uniform vec2 uRes;
       vec3 neutral(vec3 c){ const float S = 0.72, d = 0.07; float x = min(c.r, min(c.g, c.b)); float o = x < 0.08 ? x - 6.25 * x * x : 0.04; c -= o;
         float p = max(c.r, max(c.g, c.b)); if (p < S) return c; float e = 1.0 - S; float np = 1.0 - e * e / (p + e - S); c *= np / p; float g = 1.0 - 1.0 / (d * (p - np) + 1.0); return mix(c, vec3(np), g); }
+      float h1(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       void main(){
-        vec2 q = vUv - 0.5; float e2 = dot(q, q);
-        vec4 S0 = texture2D(tS, vUv); vec3 c = S0.rgb;
-        if (uSpeed > 0.01) { vec2 o = q * e2 * 0.05 * uSpeed; c = (c + texture2D(tS, vUv - o).rgb + texture2D(tS, vUv - o * 2.0).rgb) / 3.0; }   // смаз по краям кадра
-        float v = 0.0; for (int i = 0; i < 4; i++) v += texture2D(tV, vUv + (vec2(i & 1, i >> 1) - 0.5) * vp * 1.6).r; v *= 0.25 * mix(1.0, 0.12, clamp(S0.a, 0.0, 1.0));       // луч проходит за предметами, а не поверх них
+        vec2 U = vUv; if (uMir > 0.5) U.x = 1.0 - U.x;
+        vec2 G = vec2(92.0, floor(92.0 * uRes.y / uRes.x)); if (uMode == 2) U = (floor(U * G) + 0.5) / G;                        // крупные пиксели
+        if (uMode == 1) U += vec2(h1(vec2(floor(uTime * 12.0), 1.0)) - 0.5, h1(vec2(floor(uTime * 12.0), 2.0)) - 0.5) * vec2(0.004, 0.007);
+        if (uStatic > 0.0) { float r = h1(vec2(floor(vUv.y * 60.0), floor(uTime * 40.0))); U.x += (r - 0.5) * 0.25 * uStatic * step(0.6, r); U.y = fract(U.y + uStatic * uStatic * 0.4 * sin(uTime * 9.0)); }
+        vec2 q = U - 0.5; float e2 = dot(q, q);
+        vec4 S0 = texture2D(tS, U); vec3 c = S0.rgb;
+        if (uSpeed > 0.01) { vec2 o = q * e2 * 0.05 * uSpeed; c = (c + texture2D(tS, U - o).rgb + texture2D(tS, U - o * 2.0).rgb) / 3.0; }   // смаз по краям кадра
+        float v = 0.0; for (int i = 0; i < 4; i++) v += texture2D(tV, U + (vec2(i & 1, i >> 1) - 0.5) * vp * 1.6).r; v *= 0.25 * mix(1.0, 0.12, clamp(S0.a, 0.0, 1.0));       // луч проходит за предметами, а не поверх них
         c = c * (1.0 - v * 0.25) + uVC * v;
-        c += texture2D(tB, vUv).rgb * 0.16;
+        c += texture2D(tB, U).rgb * 0.16;
         c *= 1.0 - 0.38 * smoothstep(0.18, 0.62, e2);
         c = neutral(c * 1.04);
         float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(vec3(l), c, uSat * 1.08);
-        float ed = uEdge.x * smoothstep(0.34, 0.0, vUv.x) + uEdge.y * smoothstep(0.66, 1.0, vUv.x);
+        float ed = uEdge.x * smoothstep(0.34, 0.0, U.x) + uEdge.y * smoothstep(0.66, 1.0, U.x);
         c = mix(c, vec3(1.0, 0.12, 0.02), clamp(ed, 0.0, 1.0) * 0.85 * (0.8 + 0.2 * sin(uTime * 14.0)));
         c = mix(c, vec3(1.0), uFlash);
         c = max(c, 0.0); c = mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
         c += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0;
+        float g0 = h1(gl_FragCoord.xy + fract(uTime) * 91.0);
+        if (uMode == 1) { float l = dot(c, vec3(0.35, 0.5, 0.15)); l = pow(smoothstep(0.02, 1.08, l), 1.12) * 1.02; l *= 0.90 + 0.10 * h1(vec2(floor(uTime * 14.0), 5.0)); l += (g0 - 0.5) * 0.16; float sx = h1(vec2(floor(uTime * 7.0), 3.0)); l += 0.25 * smoothstep(0.0022, 0.0, abs(vUv.x - sx)) * step(0.5, h1(vec2(floor(uTime * 7.0), 4.0))); float d = length((vUv - 0.5) * vec2(1.05, 1.15)); l *= smoothstep(0.80, 0.36, d); c = l * vec3(1.02, 0.95, 0.80); }
+        if (uMode == 2) { vec2 b = mod(floor(vUv * G), 4.0); float th = mod(b.x * 4.0 + b.y * 6.0 + b.x * b.y * 3.0, 16.0) / 16.0 - 0.47; float l = dot(c, vec3(0.3, 0.59, 0.11)); c = mix(vec3(l), c, 1.35); c = floor(clamp(c, 0.0, 1.0) * 4.0 + 0.5 + th * 0.5) / 4.0; }
+        if (uMode == 5) { float bar = floor((1.0 - vUv.x) * 7.0) + 1.0; vec3 k = vec3(mod(bar, 2.0), mod(floor(bar / 2.0), 2.0), mod(floor(bar / 4.0), 2.0)); float up = smoothstep(0.86, 0.88, vUv.y) + smoothstep(0.12, 0.10, vUv.y); c = mix(c, k * 0.85, clamp(up, 0.0, 1.0)); c = mix(c, vec3(dot(c, vec3(0.33))), 0.35); c += (g0 - 0.5) * 0.22; }
+        if (uTV > 0.0) { c *= 1.0 - uTV * 0.16 * (0.5 + 0.5 * sin(gl_FragCoord.y * 3.14159 * 0.66)); vec2 q2 = abs(vUv - 0.5) * 2.0; c *= 1.0 - uTV * (0.45 * pow(q2.x, 9.0) + 0.45 * pow(q2.y, 14.0)); c += uTV * 0.05 * smoothstep(0.10, 0.0, abs(fract(vUv.y - uTime * 0.13) - 0.5)); }
+        if (uStatic > 0.0) c = mix(c, vec3(g0 * (0.6 + 0.6 * h1(vec2(floor(vUv.y * 90.0), floor(uTime * 30.0))))), clamp(uStatic * 1.15, 0.0, 1.0));
         gl_FragColor = vec4(c, 1.0);
       }`);
+    this.plainM = pass({ t: { value: null } }, `varying vec2 vUv; uniform sampler2D t; void main(){ vec3 c = max(texture2D(t, vUv).rgb, 0.0); c = c / (1.0 + max(max(c.r, max(c.g, c.b)) - 0.8, 0.0)); c = mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); c += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0; gl_FragColor = vec4(c, 1.0); }`);
     // смаз движения фона: по карте расстояний восстанавливаем точку мира и смотрим, где она была кадр назад
     this.mbM = pass({ tS: { value: null }, uInv: { value: new THREE.Matrix4() }, uPrev: { value: new THREE.Matrix4() }, uCamW: { value: new THREE.Vector3() }, uK: { value: 1 } }, `
       varying vec2 vUv; uniform sampler2D tS; uniform mat4 uInv, uPrev; uniform vec3 uCamW; uniform float uK;
@@ -194,7 +206,11 @@ export class Gfx {
     this.mips.forEach((m, i) => { this.downM.uniforms.t.value = src.texture; this.downM.uniforms.px.value.set(1 / src.width, 1 / src.height); this.downM.uniforms.thr.value = i ? 0 : 0.95; this.fs(this.downM, m); src = m; });
     for (let i = this.mips.length - 1; i > 0; i--) { const s = this.mips[i]; this.upM.uniforms.t.value = s.texture; this.upM.uniforms.px.value.set(1 / s.width, 1 / s.height); this.upM.uniforms.k.value = 0.9; this.fs(this.upM, this.mips[i - 1]); }
     const c = this.compM.uniforms; c.tS.value = this.rtS.texture; c.tV.value = this.rtV.texture; c.tB.value = this.mips[0].texture; c.vp.value.set(1 / this.rtV.width, 1 / this.rtV.height); c.uTime.value = time;
-    this.fs(this.compM, null);
+    c.uRes.value.set(this.w, this.h);
+    if (!(this.room?.k > 0.002)) { this.fs(this.compM, null); return; }
+    // камера отъехала: кадр игры идёт на экран телевизора в комнате
+    if (!this.rtF || this.rtF.width !== this.w || this.rtF.height !== this.h) { this.rtF?.dispose(); this.rtF = new THREE.WebGLRenderTarget(this.w, this.h, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); }
+    this.fs(this.compM, this.rtF); this.room.u.t.value = this.rtF.texture; r.shadowMap.autoUpdate = false; r.setRenderTarget(this.rtS); r.clear(); r.render(this.room.scene, this.room.cam); r.shadowMap.autoUpdate = true; this.plainM.uniforms.t.value = this.rtS.texture; this.fs(this.plainM, null);
   }
 }
 const _m = new THREE.Matrix4();
