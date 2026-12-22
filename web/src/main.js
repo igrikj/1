@@ -1,0 +1,320 @@
+// Таракан на мяче — игра.
+// Геометрия: мяч радиуса R в нуле. al — угол впереди таракана (0 = верх мяча, растёт к камере),
+// phi — боковой угол. psi — куда повёрнута ось вращения (меняется после удара ракеткой).
+import * as THREE from 'three';
+import roachGlb from '../assets/roach.glb';
+import propsGlb from '../assets/props.glb';
+import { Gfx, SUN } from './gfx.js';
+import { Ball, R, PRESS } from './ball.js';
+import { Streams } from './streams.js';
+import { RoachView, SCALE } from './roach.js';
+import { Props, makeRacket } from './props.js';
+import { Fx } from './fx.js';
+import { roachU } from './roach_mat.js';
+import { loadGLB } from './load.js';
+import { audio } from './audio.js';
+
+const $ = (i) => document.getElementById(i), M = THREE.MathUtils, V3 = THREE.Vector3;
+const BAND = 0.80, WARN = 0.50, SPAWN = 2.62, GONE = -0.75;
+const W0 = 1.2, W1 = 2.45, JT = 0.76, JH = 1.42, DUCK = 0.62;
+const HW = 0.075, HD = 0.075, TALL = 2.95, LOW = 1.55;
+const KIND = {                    // полуширина, полудлина (рад), низ, верх
+  pebble: [0.13, 0.10, 0, 0.42], twig: [0.40, 0.045, 0, 0.3], bug: [0.13, 0.13, 0, 0.45], fly: [0.17, 0.13, 1.75, 2.9],
+  gum: [0.17, 0.15, 0, 0], water: [0.17, 0.15, 0, 0], crumb: [0.13, 0.10, 0, 0],
+};
+const WHY = { pebble: 'Камень оказался крепче', twig: 'Споткнулся о ветку', bug: 'Божья коровка не уступила', fly: 'Муха прямо в лоб', fall: 'Не удержался на мяче' };
+const qs = new URLSearchParams(location.search), TEST = window.__TEST || qs.has('test');
+
+const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('roach.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('roach.' + k, JSON.stringify(v)); } catch {} } };
+
+const TIERS = [
+  { dpr: 2, msaa: 4, steps: 20, volDiv: 3, shells: 22 }, { dpr: 1.6, msaa: 4, steps: 16, volDiv: 3, shells: 18 },
+  { dpr: 1.35, msaa: 2, steps: 13, volDiv: 4, shells: 14 }, { dpr: 1.05, msaa: 0, steps: 10, volDiv: 4, shells: 11 }, { dpr: 0.8, msaa: 0, steps: 8, volDiv: 5, shells: 8 },
+];
+
+let gfx, ball, streams, roach, props, fx, racket, tier = 0;
+const G = window.__G = { state: 'load', auto: false };
+const axis = new V3(1, 0, 0), frameQ = new THREE.Quaternion(), YA = new V3(0, 1, 0);
+let obs = [], t = 0, scale = 1;
+
+function reset() {
+  for (const o of obs) if (o.m) { props.free(o.m); } obs = [];
+  Object.assign(G, { phi: 0, vis: 0, h: 0, vy: 0, g: 0, air: false, om: 0, omT: W0, dist: 0, crumbs: 0, time: 0, duck: 0, gum: 0, wet: 0, steer: 0, streak: 0, streakT: 0, gap: 0.9,
+    wind: 0, windT: 0, windC: 5, rk: null, rkIn: M.randFloat(17, 24), shake: 0, landT: 0, flip: false, dieT: 0, flash: 0, tumble: 0, dead: null, buzzT: 0, wPhase: Math.random() * 9 });
+}
+
+// ---------------------------------------------------------------- размещение на мяче
+const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _v = new V3(), _w = new V3(), XA = new V3(1, 0, 0), ZA = new V3(0, 0, 1);
+function place(o, al, phi, h, k = 1) {
+  o.quaternion.copy(frameQ).multiply(_q.setFromAxisAngle(XA, al)).multiply(_q2.setFromAxisAngle(ZA, -phi));
+  o.position.set(0, 1, 0).applyQuaternion(o.quaternion).multiplyScalar(R + h);
+  o.scale.setScalar(k);
+}
+
+// ---------------------------------------------------------------- появление препятствий
+function spawn(kind, phi, da = 0, h = 0, extra = {}) {
+  const k = KIND[kind], o = { kind, al: SPAWN + da, phi: M.clamp(phi, -0.72, 0.72), h, hw: k[0], hd: k[1], lo: k[2], hi: k[3], own: 0, used: false, seed: Math.random() * 9, s: 1, ...extra };
+  if (kind === 'fly') o.h = 2.3;
+  if (kind === 'bug') o.own = 0.35;
+  if (kind === 'twig') { o.s = extra.s || M.randFloat(0.72, 1.05); o.hw *= o.s; }
+  if (kind !== 'crumb') { o.m = props.make(kind); gfx.scene.add(o.m); if (kind === 'pebble') { o.s = M.randFloat(0.9, 1.15); o.m.children[0].rotation.y = Math.random() * 6.28; } }
+  obs.push(o); return o;
+}
+const rp = (k = 0.62) => M.randFloat(-k, k);
+function crumbLine(phi, n = 5, da = 0, arc = false, dphi = 0) { for (let i = 0; i < n; i++) spawn('crumb', phi + dphi * i, da + i * 0.19, arc ? 0.4 + Math.sin((i + 0.5) / n * Math.PI) * 1.15 : 0.32); }
+function pattern(d) {
+  const T = G.time, r = Math.random(), a = rp();
+  if (T < 5) { spawn('pebble', a); crumbLine(-Math.sign(a || 1) * 0.35, 5); return 1.15; }
+  if (r < 0.16) { spawn('pebble', a); if (d > 0.25) spawn('pebble', a > 0 ? a - 0.55 : a + 0.55, 0.12); else crumbLine(-a, 4); return 0.95; }
+  if (r < 0.34) { const p = rp(0.3); spawn('twig', p, 0, 0, { s: 1.05 }); crumbLine(p, 5, -0.27, true); return 1.05; }
+  if (r < 0.42 && d > 0.2) { spawn('twig', -0.4, 0, 0, { s: 1 }); spawn('twig', 0.4, 0.03, 0, { s: 1 }); crumbLine(rp(0.4), 5, -0.27, true); return 1.2; }
+  if (r < 0.56 && T > 8) { spawn('bug', a); if (d > 0.45) spawn('bug', a > 0 ? a - 0.5 : a + 0.5, 0.3); return 1.0; }
+  if (r < 0.70 && T > 11) { const p = rp(0.45); spawn('fly', p); if (d > 0.3) spawn('fly', p > 0 ? p - 0.42 : p + 0.42, 0.05); crumbLine(p, 5, -0.2); hint('fly', 'Муха! Свайп вниз справа'); return 1.1; }
+  if (r < 0.79) { spawn('gum', a); if (d > 0.3) spawn('pebble', -a, 0.1); return 0.85; }
+  if (r < 0.88) { spawn('water', a); crumbLine(a, 4, 0.35); return 0.85; }
+  crumbLine(rp(0.5), 9, 0, false, (Math.random() < 0.5 ? 1 : -1) * 0.055); return 1.15;
+}
+
+// ---------------------------------------------------------------- интерфейс
+let sayTo; const seen = store.get('seen', {});
+function say(s) { const e = $('say'); e.textContent = s; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); }
+function hint(k, s) { if (seen[k] > 1) return; seen[k] = (seen[k] || 0) + 1; store.set('seen', seen); say(s); }
+function bam(s) { $('bamt').textContent = s; const e = $('bam'); e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); }
+const show = (id, v) => { $(id).hidden = !v; };
+
+function toMenu() { reset(); G.state = 'menu'; roach.play('idle', 0); roach.face = 'grin'; show('menu', true); show('hud', false); show('over', false); const b = store.get('best', 0); $('mb').textContent = b ? `Рекорд ${b} м · крошек ${store.get('crumbs', 0)}` : 'Держи баланс и не врезайся'; G.waveT = 2.5; }
+function start() {
+  audio.init(); const from = G.state; reset(); G.state = 'play'; show('menu', false); show('over', false); show('hud', true); $('best').textContent = store.get('best', 0) ? `рекорд ${store.get('best', 0)}` : '';
+  roach.obj.visible = true; roach.pivot.rotation.set(0, 0, 0); roach.play('run', from === 'menu' ? 0.25 : 0.1); roach.face = 'grin'; roach.bump(-3);
+  if ((seen.how || 0) < 2) { seen.how = (seen.how || 0) + 1; store.set('seen', seen); $('how').classList.add('on'); clearTimeout(sayTo); sayTo = setTimeout(() => $('how').classList.remove('on'), 5200); }
+}
+function setPause(p) { if (G.state !== 'play' && p) return; G.paused = p; show('pause', p); if (p) audio.wind(0, 0); }
+
+// ---------------------------------------------------------------- действия
+function jump() { if (G.state !== 'play' || G.air || G.rk?.hit) return; const k = G.gum > 0 ? 0.62 : 1; G.g = 8 * JH / (JT * JT); G.vy = 4 * JH / JT * Math.sqrt(k); G.air = true; G.h = 0.001; G.duck = 0; roach.play('jump', 0.05, { once: true, speed: 0.75 / (JT * Math.sqrt(k)) }); roach.bump(4); roach.face = 'focus'; roach.blinkT = 1.2; audio.jump(); puff(5); }
+function duck() { if (G.state !== 'play' || G.rk?.hit) return; if (G.air) { G.vy = Math.min(G.vy, -9); G.duckBuf = true; return; } G.duck = DUCK; roach.play('duck', 0.07, { speed: 1 + G.om * 0.2 }); roach.face = 'strain'; roach.bump(-2.5); audio.duck(); }
+function steer(d) { if (G.state === 'play') G.steer += d * (G.gum > 0 ? 0.42 : 1); }
+
+const FUZZ = [[0.35, 0.72, 0.02], [0.55, 0.9, 0.06], [0.75, 1, 0.25]];
+const footP = [new V3(), new V3()];
+function puff(n, big = 1) { for (const p of footP) fx.burst(n, 0, p, 1.6 * big, { size: 0.16, color: FUZZ, up: 1.2, life: 0.7 }); }
+
+function die(kind) {
+  G.state = 'die'; G.dieT = 0; G.dead = kind; G.duck = 0; $('how').classList.remove('on');
+  G.from = roach.obj.position.clone(); G.fromQ = roach.obj.quaternion.clone();
+  if (kind === 'fall') {
+    roach.play('fall', 0.1); roach.face = 'scream'; audio.fall();
+    const s = Math.sign(G.phi); _v.set(s * 0.42, 0.62, 0.5).applyQuaternion(frameQ); G.fv = _v.clone().multiplyScalar(5.2); G.fs = s;
+  } else { roach.play('hit', 0.03, { once: true }); roach.face = 'scream'; G.shake = 0.55; G.stop = 0.09; bam(kind === 'fly' ? 'БЗЗ!' : 'БУМ!'); audio.bonk(); G.flash = 0.35; fx.burst(12, 1, roach.obj.position.clone().addScaledVector(YA, 1), 4, { size: 0.55, color: [1.6, 1.2, 0.4], g: 2 }); }
+}
+function gameOver() {
+  G.state = 'over'; const d = Math.floor(G.dist), b = store.get('best', 0), rec = d > b; if (rec) store.set('best', d); store.set('crumbs', store.get('crumbs', 0) + G.crumbs);
+  $('oh').textContent = rec && b ? 'Новый рекорд!' : WHY[G.dead]; $('od').textContent = d; $('ob').textContent = `${!b ? 'Первый результат записан' : rec ? `Было ${b} м` : `Рекорд ${b} м`} · крошек +${G.crumbs}`;
+  show('hud', false); show('over', true); $('wind').style.opacity = 0;
+  for (const o of obs) if (o.m) props.free(o.m); obs = [];
+  G.rec = rec; G.phi = 0; G.h = 7; G.vy = 0; G.g = 16; G.air = true; G.om = Math.min(G.om, 0.5); G.omT = 0; G.back = 0; roach.obj.visible = true; roach.pivot.rotation.set(0, 0, 0); roach.play('fall', 0); roach.face = rec ? 'happy' : 'dizzy'; if (rec) audio.record();
+}
+
+// ---------------------------------------------------------------- удар ракеткой
+function racketUpdate(dt) {
+  if (!G.rk) { G.rkIn -= dt; if (G.rkIn < 0 && !G.air) { G.rk = { t: 0, hit: false, swing: -1 }; say('Ракетка!'); audio.warn(); } return; }
+  const k = G.rk; k.t += dt;
+  if (k.swing < 0 && k.t > 0.7 && !obs.some((o) => o.kind !== 'crumb' && o.al > -0.2) && !G.air) { k.swing = 0; racket.visible = true; }
+  if (k.t > 4 && k.swing < 0) { for (const o of obs) if (o.m) props.free(o.m); obs = []; }
+  if (k.swing >= 0) {
+    k.swing += dt; const T = 0.24, s = k.swing / T;
+    const a = s < 1 ? M.lerp(75, -38, s * s) : -38 - (k.swing - T) * 420 * Math.min(1, 0.4 + (k.swing - T) * 3);
+    const c = -38 * M.DEG2RAD, P = _v.set(16 * Math.sin(c), -16 * Math.cos(c) - 1.2, -4.4); racket.position.copy(P); racket.rotation.set(-0.12, 0.05, a * M.DEG2RAD);
+    if (s >= 1 && !k.hit) {
+      k.hit = true; G.flash = 0.75; G.shake = 1; G.stop = 0.1; G.flip = true; G.air = true; $('say').classList.remove('on'); G.h = 0.01; const FT = 0.98, FH = 2.9; G.g = 8 * FH / (FT * FT); G.vy = 4 * FH / FT; roach.play('flip', 0.04, { once: true, speed: 0.95 / FT }); roach.face = 'scream'; roach.bump(7);
+      G.tumbleAx = new V3(M.randFloatSpread(1), M.randFloatSpread(1.4), M.randFloatSpread(2)).normalize(); G.tumble = 15; let n; do n = M.randFloat(-0.5, 0.5); while (Math.abs(n - G.psiT) < 0.35); G.psiT = n;
+      G.omT = Math.min(W1, G.omT + 0.1); bam('БАМ!'); audio.racket(); for (const o of obs) if (o.m) props.free(o.m); obs = [];
+      for (let i = 0; i < 40; i++) { const a2 = Math.random() * 6.28, r = R * (0.9 + Math.random() * 0.2); fx.emit(0, { x: Math.cos(a2) * r, y: Math.sin(a2) * r, z: -0.5 }, { x: Math.cos(a2) * 6 * Math.random(), y: Math.sin(a2) * 6 * Math.random(), z: 2 }, { size: 0.24, life: 1.1, color: FUZZ[i % 3], g: 3 }); }
+    }
+    if (k.swing > 0.62) racket.visible = false;
+    if (k.hit && !G.air) { G.rk = null; G.rkIn = M.randFloat(20, 30); G.gap = 0.35; }
+  }
+}
+
+// ---------------------------------------------------------------- такт игры
+function play(dt) {
+  G.time += dt; const d = M.clamp(G.time / 100, 0, 1);
+  if (G.time > 0.1) G.omT = Math.min(W1, G.omT + dt * 0.0115);
+  G.om += (G.omT * (G.gum > 0 ? 0.62 : 1) - G.om) * (1 - Math.exp(-dt * (G.time < 1.2 ? 3.2 : 5)));
+  G.dist += G.om * dt * 2.6;
+  // баланс: склон, качка, ветер
+  G.windC -= dt;
+  if (G.windC < 0) { if (G.windT === 0 && G.time > 7) { G.windT = (Math.random() < 0.5 ? -1 : 1) * M.randFloat(0.17, 0.28) * (1 + d * 0.7); G.windC = M.randFloat(1.5, 2.6); } else { G.windT = 0; G.windC = M.randFloat(3.2, 6.5); } }
+  G.wind += M.clamp(G.windT - G.wind, -dt * 0.55, dt * 0.55);
+  const slope = (0.24 + 0.30 * d) * Math.sin(G.phi) / Math.sin(BAND), wob = (0.045 * Math.sin(G.time * 1.7 + G.wPhase) + 0.03 * Math.sin(G.time * 3.3)) * (1 + d);
+  let drift = slope + wob + G.wind; if (G.wet > 0) drift = drift * 1.9 + 0.16 * Math.sin(G.time * 9); if (G.air) drift *= 0.5; if (G.flip) drift *= 0.1;
+  if (G.auto) autopilot(dt);
+  const mv = G.steer * (1 - Math.exp(-dt * 26)); G.steer -= mv; const p0 = G.phi; G.phi += mv + drift * dt; if (G.flip) G.phi = M.clamp(G.phi, -0.6, 0.6);
+  G.vis += ((G.phi - p0) / dt - G.vis) * (1 - Math.exp(-dt * 14));
+  G.gum = Math.max(0, G.gum - dt); G.wet = Math.max(0, G.wet - dt); G.duck = Math.max(0, G.duck - dt); G.landT = Math.max(0, G.landT - dt);
+  if (G.air) {
+    G.vy -= G.g * dt; G.h += G.vy * dt;
+    if (G.h <= 0 && G.vy < 0) { G.h = 0; G.air = false; const hard = G.flip; G.flip = false; roach.bump(hard ? -7 : -4.5); G.landT = 0.2; roach.play('land', 0.04, { once: true, speed: 1.3 }); audio.land(); puff(hard ? 14 : 6, hard ? 1.6 : 1); if (hard) G.shake = Math.max(G.shake, 0.25); if (G.duckBuf) { G.duckBuf = false; duck(); } }
+  }
+  racketUpdate(dt);
+  // появление
+  if (!G.rk) { G.gap -= G.om * dt; if (G.gap < 0) G.gap = Math.max(pattern(d) * M.lerp(1, 0.85, d) + G.om * 0.12, G.om * M.lerp(1.12, 0.92, d)); }
+  // движение и столкновения
+  const tall = G.duck > 0 ? LOW : TALL;
+  for (const o of obs) {
+    o.al -= (G.om + o.own) * dt; if (o.used) continue;
+    const da = Math.abs(o.al), dp = Math.abs(o.phi - G.phi);
+    if (o.kind === 'crumb') { if (da < 0.16 && dp < 0.19 && Math.abs(o.h - G.h - 0.7) < 1.25) { o.used = o.gone = true; G.crumbs++; $('cn').textContent = G.crumbs; G.streak = G.streakT > 0 ? G.streak + 1 : 0; G.streakT = 0.6; audio.crumb(G.streak); wpos(o, _w); fx.burst(5, 1, _w, 1.6, { size: 0.34, color: [1.7, 1.15, 0.35], g: 1, life: 0.45 }); if (roach.face === 'grin') { roach.face = 'happy'; G.faceT = 0.7; } } continue; }
+    if (da > o.hd + HD || dp > o.hw + HW) continue;
+    if (o.kind === 'gum') { if (!G.air) { o.used = true; G.gum = 1.25; audio.gum(); hint('gum', 'Жвачка — липко!'); } continue; }
+    if (o.kind === 'water') { if (!G.air) { o.used = true; G.wet = 1.8; audio.water(); hint('wet', 'Скользко — держись!'); for (const p of footP) fx.burst(12, 3, p, 3, { size: 0.16, color: [0.5, 0.85, 1.1], up: 2.4, g: 11 }); } continue; }
+    if (G.h + tall > o.lo + 0.05 && G.h < o.hi - 0.04) { if (G.god) { o.used = true; G.hits = (G.hits || 0) + 1; G.log?.push([+G.time.toFixed(2), o.kind]); continue; } die(o.kind); return; }
+  }
+  G.streakT -= dt;
+  if (Math.abs(G.phi) > BAND) { if (G.god) G.phi = Math.sign(G.phi) * BAND * 0.98; else { die('fall'); return; } }
+  // анимация и мимика
+  const edge = M.clamp((Math.abs(G.phi) - WARN) / (BAND - WARN), 0, 1); G.edge = edge; G.faceT = (G.faceT || 0) - dt;
+  if (!G.air && G.landT <= 0) {
+    if (G.duck > 0) roach.play('duck', 0.07, { speed: 1 + G.om * 0.2 });
+    else if (G.gum > 0) { roach.play('sticky', 0.1); roach.face = 'strain'; }
+    else if (G.wet > 0) { roach.play('slip', 0.1, { speed: 1.2 }); roach.face = 'scared'; }
+    else if (edge > 0.25) { roach.play('teeter', 0.12, { speed: 1 + edge * 0.6 }); roach.face = edge > 0.65 ? 'scream' : 'scared'; }
+    else { const fast = G.om > 1.95; roach.play(fast ? 'sprint' : 'run', 0.18, { speed: fast ? 0.62 + G.om * 0.24 : 0.55 + G.om * 0.42 }); if (G.faceT <= 0) roach.face = G.wind && Math.abs(G.wind) > 0.12 ? 'strain' : 'grin'; }
+  }
+  if (!obs.length || G.time % 0.2 < dt) { $('dn').textContent = Math.floor(G.dist); }
+  const ws = Math.abs(G.wind) / 0.25; const we = $('wind'); we.style.opacity = Math.min(1, ws * 1.2 - 0.15); if (ws > 0.1) we.classList.toggle('l', G.wind < 0);
+}
+function wpos(o, v) { return v.set(0, 1, 0).applyQuaternion(_q.setFromAxisAngle(ZA, -o.phi)).applyQuaternion(_q.setFromAxisAngle(XA, o.al)).applyQuaternion(frameQ).multiplyScalar(R + o.h); }
+
+function autopilot(dt) {
+  let tgt = 0, act = null;
+  for (const o of obs) { if (o.used || o.al < -0.1 || o.al > 1.3 || o.kind === 'crumb') continue; const w = o.hw + HW + 0.05; if (Math.abs(o.phi - G.phi) < w) { const tt = (o.al - o.hd - HD) / (G.om + o.own); if (o.kind === 'fly') { if (tt < 0.12) act = 'duck'; } else if (o.kind === 'twig') { if (tt < 0.1) act = 'jump'; } else { tgt = o.phi + (G.phi > o.phi ? 1 : -1) * (w + 0.08); if (Math.abs(tgt) > 0.6) tgt = o.phi - (G.phi > o.phi ? 1 : -1) * (w + 0.08); if (tt < 0.1) act = 'jump'; } break; } }
+  if (act === 'jump') jump(); if (act === 'duck' && G.duck < 0.15) duck();
+  G.phi += M.clamp((tgt - G.phi) * 5, -1.5, 1.5) * dt;
+}
+
+function dying(dt) {
+  G.dieT += dt; const T = G.dieT, o = roach.obj; G.om += (0.35 - G.om) * (1 - Math.exp(-dt * 2)); for (const x of obs) x.al -= (G.om + x.own) * dt; $('wind').style.opacity = 0;
+  if (G.dead === 'fall') {
+    G.fv.y -= 15 * dt; o.position.addScaledVector(G.fv, dt); _q.setFromAxisAngle(_w.set(0.3, 0.2, -G.fs).normalize(), dt * 4.2); o.quaternion.premultiply(_q);
+    if (T > 1.35) gameOver(); return;
+  }
+  // врезался — летит прямо в «стекло» экрана, сплющивается и сползает
+  const c = gfx.cam, F = 0.5; _v.set(0, 0, -1).applyQuaternion(c.quaternion); const up = _w.set(0, 1, 0).applyQuaternion(c.quaternion);
+  const D = 6.1, tx = c.position.clone().addScaledVector(_v, D).addScaledVector(up, -1.55), face = c.quaternion.clone();
+  if (T < F) { const s = T / F, e = s * s * (3 - 2 * s); o.position.lerpVectors(G.from, tx, e); o.position.y += Math.sin(s * Math.PI) * 1.2; o.quaternion.slerpQuaternions(G.fromQ, face, e); _q.setFromAxisAngle(_v.set(1, 0, 0), -Math.PI * 2 * e); o.quaternion.multiply(_q); }
+  else {
+    if (!G.splat) { G.splat = true; G.shake = 0.8; audio.splat(); roach.face = 'dizzy'; G.sqz = 0.25; setTimeout(() => audio.squeak(), 250); }
+    G.sqz += (0.62 - G.sqz) * (1 - Math.exp(-dt * 7)); const s = T - F, sl = Math.max(0, s - 0.35); o.position.copy(tx).addScaledVector(up, -sl * sl * 2.6); o.quaternion.copy(face); o.scale.set(1.08, 1.0, G.sqz);
+    if (s > 1.35) { G.splat = false; gameOver(); }
+  }
+}
+
+function idle(dt) {                 // меню и экран проигрыша
+  G.om += (G.omT * (G.state === 'over' ? 1 : 0) - G.om) * (1 - Math.exp(-dt * 3)); G.wind *= 0.95; G.vis *= 0.9; G.edge = 0;
+  if (G.state === 'menu') { G.waveT -= dt; if (roach.cur === 'wave' && G.waveT < 5.2) { roach.play('idle', 0.25); roach.face = 'grin'; } if (G.waveT < 0) { G.waveT = 7; roach.play('wave', 0.2, { once: true }); roach.face = 'happy'; } }
+  if (G.state === 'over' && G.air) { G.vy -= G.g * dt; G.h += G.vy * dt; if (G.h < 0) { G.h = 0; G.air = false; roach.bump(-6); puff(12, 1.4); audio.land(); roach.play(G.rec ? 'dance' : 'tired', 0.12); roach.face = G.rec ? 'happy' : 'tired'; } }
+}
+
+// ---------------------------------------------------------------- кадр
+const look = new THREE.Vector2(), camP = new V3(), dummy = new THREE.Object3D();
+let camK = 1;
+function step(dt) {
+  if (G.stop > 0) { G.stop -= dt; dt *= 0.06; }
+  t += dt;
+  if (G.state === 'play') play(dt); else if (G.state === 'die') dying(dt); else idle(dt);
+  // мяч
+  G.psi += (G.psiT - G.psi) * (1 - Math.exp(-dt * 4)); frameQ.setFromAxisAngle(YA, G.psi); axis.set(1, 0, 0).applyQuaternion(frameQ);
+  const rock = G.state === 'menu' ? Math.cos(t * 0.8) * 0.02 : 0; ball.rotate(axis, -G.om * dt - rock * dt);
+  if (G.tumble > 0.05) { ball.rotate(G.tumbleAx, G.tumble * dt, false); G.tumble *= Math.exp(-dt * 3.4); }
+  // таракан
+  const o = roach.obj;
+  if (G.state !== 'die') { place(o, 0, G.phi, G.h - 0.02); const y = M.clamp(G.vis * 0.35, -0.6, 0.6); roach.pivot.rotation.set(0, y, M.clamp(-G.vis * 0.16, -0.32, 0.32) - (G.wind || 0) * 0.35 * (G.air ? 0 : -1) * 0.6); }
+  let near = null; for (const x of obs) if (!x.used && x.kind !== 'crumb' && x.al > 0.25 && x.al < 1.7 && (!near || x.al < near.al)) near = x;
+  if (near) look.set(M.clamp((near.phi - G.phi) * 0.9, -0.38, 0.38), -0.2); else look.set(M.clamp(G.vis * 0.35, -0.35, 0.35) + Math.sin(t * 0.6) * 0.1, -0.02);
+  roach.update(dt, { wind: (G.wind || 0) / 0.25, vx: G.vis, vy: G.air ? G.vy : 0, speed: G.om, look });
+  o.updateMatrixWorld(true);
+  // следы ног
+  const fu = ball.u.uFoot.value; ['footL', 'footR'].forEach((n, i) => { roach.b[n].getWorldPosition(footP[i]); const l = footP[i].length(), k = G.state === 'die' ? 0 : M.clamp(1 - (l - R - 0.09) / 0.16, 0, 1); fu[i].set(footP[i].x / l, footP[i].y / l, footP[i].z / l, k); if (k > 0.7 && !(G.fk?.[i] > 0.7) && G.state === 'play' && G.om > 0.5) { audio.step(i); fx.burst(2, 0, footP[i], 1.1, { size: 0.13, color: FUZZ, up: 0.8, life: 0.5 }); } (G.fk ||= [0, 0])[i] = k; });
+  // препятствия
+  const pr = ball.u.uPress.value; let pi = 0, ci = 0;
+  for (const x of obs) {
+    if (x.kind === 'crumb') { if (!x.gone && ci < 40) { place(dummy, x.al, x.phi, x.h + Math.sin(t * 4 + x.seed) * 0.05, M.clamp((2.5 - x.al) * 5, 0, 1) * 1.1); dummy.rotateY(t * 2.6 + x.seed); dummy.updateMatrix(); props.crumbs.setMatrixAt(ci++, dummy.matrix); } continue; }
+    place(x.m, x.al, x.phi, x.kind === 'fly' ? 0 : -0.03, x.s * M.clamp((2.66 - x.al) * 7, 0.01, 1)); x.m.userData.anim?.(t, x);
+    if (pi < PRESS && x.kind !== 'fly' && x.al < 2.4) { const p = x.m.position, l = p.length(); pr[pi++].set(p.x / l, p.y / l, p.z / l, x.kind === 'twig' ? 0.12 : x.hw * 1.15); }
+    if (x.kind === 'fly' && x.al < 1.5 && !x.bz) { x.bz = true; audio.buzz(); }
+  }
+  for (; pi < PRESS; pi++) pr[pi].w = 0;
+  props.crumbs.count = ci; props.crumbs.instanceMatrix.needsUpdate = true;
+  for (const x of obs) if ((x.al < GONE || x.gone) && x.m) { props.free(x.m); x.m = null; } obs = obs.filter((x) => x.al >= GONE && !x.gone);
+  // камера
+  camera(dt);
+  // свет для материалов
+  const vi = gfx.cam.matrixWorldInverse; roachU.uSunV.value.copy(SUN).transformDirection(vi); roachU.uUpV.value.set(0, 1, 0).transformDirection(vi); roachU.uSunC.value.copy(gfx.sun.color).multiplyScalar(gfx.sun.intensity / Math.PI);
+  const sp = gfx.volU.uSph.value; const far = G.state === 'die' ? 0.01 : 1; _v.set(0, 0.37, 0).applyMatrix4(roach.b.head.matrixWorld); sp[1].set(_v.x, _v.y, _v.z, 0.66 * far); roach.b.spine.getWorldPosition(_v); sp[2].set(_v.x, _v.y, _v.z, 0.3 * far);
+  const fl = 0.10 + G.om * 0.13; gfx.skyU.uScroll.value.x += dt * fl * 0.35 * (1 + (G.wind || 0)); gfx.skyU.uScroll.value.y += dt * fl * 0.12; gfx.volU.uDrift.value.addScalar(dt * (0.18 + G.om * 0.3));
+  ball.update(axis, M.clamp((G.om - 0.15) * 0.42 + G.tumble * 0.05, 0, 0.95), t);
+  streams.update(dt, G.om, (G.wind || 0) / 0.28); fx.update(dt);
+  audio.wind(G.paused ? 0 : G.om, Math.abs(G.wind || 0));
+  G.flash = Math.max(0, G.flash - dt * 3.2); const C = gfx.compM.uniforms; C.uFlash.value = G.flash * G.flash; C.uSpeed.value = M.clamp((G.om - 1.4) * 0.7, 0, 1) + G.shake;
+  const side = Math.sign(G.phi || 1), e = G.state === 'play' ? G.edge || 0 : 0; C.uEdge.value.set(side < 0 ? e : 0, side > 0 ? e : 0); C.uSat.value = 1;
+}
+
+function camera(dt) {
+  const c = gfx.cam, asp = c.aspect, menu = G.state === 'menu', over = G.state === 'over';
+  const D = 15.5, el = 0.36, wide = asp >= 1, half = Math.max(3.28 / asp, wide ? 6.4 : 5.9);
+  camK += ((menu ? 1 : over ? 2 : 0) - camK) * (1 - Math.exp(-dt * 3.5));
+  const k1 = Math.max(0, 1 - Math.abs(camK - 1)), k2 = Math.max(0, camK - 1), low = asp > 0.75 ? 0 : 1;
+  G.camX = (G.camX || 0) + ((G.state === 'play' || G.state === 'die' ? 2.35 * Math.sin(G.phi || 0) * (wide ? 0.5 : 1) : 0) - (G.camX || 0)) * (1 - Math.exp(-dt * 7));   // следим за тараканом у края
+  const cx = G.camX + (wide ? -(k1 * 0.40 + k2 * 0.42) * half * Math.min(asp, 1.8) : 0), cy = (wide ? 2.75 : 2.05) + k1 * (0.75 * low) - k2 * 1.0 * low, zoom = 1 + (G.om > 0 ? Math.min(0.05, (G.om - 1) * 0.03) : 0) - k1 * 0.03;
+  c.fov = 2 * Math.atan(half * zoom / D) * M.RAD2DEG; c.updateProjectionMatrix();
+  G.shake = Math.max(0, G.shake - dt * 1.9); const s = G.shake * G.shake * 0.55;
+  const az = Math.sin(t * 0.35) * 0.03 + (G.phi || 0) * 0.06;
+  camP.set(Math.sin(az) * Math.cos(el) * D, Math.sin(el) * D + cy + Math.sin(t * 0.9) * 0.05, Math.cos(az) * Math.cos(el) * D);
+  camP.x += cx; c.position.copy(camP); c.lookAt(cx, cy, 0); c.position.x += M.randFloatSpread(2) * s; c.position.y += M.randFloatSpread(2) * s; c.rotateZ(M.randFloatSpread(1) * s * 0.06 - (G.vis || 0) * 0.006); c.updateMatrixWorld();
+}
+
+// ---------------------------------------------------------------- ввод
+const P = {};
+function bindInput() {
+  const cv = $('c'), th = $('thumb');
+  cv.addEventListener('pointerdown', (e) => { e.preventDefault(); audio.init(); if (G.state === 'menu') { if (G.waveT < 6) G.waveT = 0; return; } const left = e.clientX < innerWidth * 0.5; P[e.pointerId] = { left, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), done: false }; try { cv.setPointerCapture(e.pointerId); } catch {} if (left && G.state === 'play') { th.style.opacity = 0.75; th.style.translate = `${e.clientX}px ${e.clientY}px`; } });
+  cv.addEventListener('pointermove', (e) => { const p = P[e.pointerId]; if (!p) return; if (p.left) { steer((e.clientX - p.x) * (2 * BAND) / Math.min(innerWidth * 0.46, 230)); th.style.translate = `${e.clientX}px ${p.sy}px`; } else if (!p.done) { const dy = e.clientY - p.sy; if (dy > 26) { p.done = true; duck(); } else if (dy < -26) { p.done = true; jump(); } } p.x = e.clientX; });
+  const up = (e) => { const p = P[e.pointerId]; if (!p) return; delete P[e.pointerId]; if (p.left) th.style.opacity = 0; else if (!p.done && e.type === 'pointerup') jump(); };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  for (const n of ['touchstart', 'touchmove', 'gesturestart', 'contextmenu']) document.addEventListener(n, (e) => { if (!e.target.closest?.('button')) e.preventDefault(); }, { passive: false });
+  const K = G.keys = {};
+  addEventListener('keydown', (e) => { K[e.code] = 1; if (e.repeat) return; if (['Space', 'ArrowUp', 'KeyW'].includes(e.code)) { e.preventDefault(); if (G.state === 'play') jump(); else if (G.state === 'menu' || G.state === 'over') start(); } if (['ArrowDown', 'KeyS'].includes(e.code)) { e.preventDefault(); duck(); } if (e.code === 'Escape' || e.code === 'KeyP') setPause(!G.paused); });
+  addEventListener('keyup', (e) => { K[e.code] = 0; });
+  $('play').onclick = start; $('again').onclick = start; $('bp').onclick = () => setPause(true); $('res').onclick = () => setPause(false);
+  const mu = () => { $('mute').textContent = audio.on ? 'Звук: включён' : 'Звук: выключен'; }; audio.on = !store.get('mute', false); mu(); $('mute').onclick = () => { audio.mute(audio.on); store.set('mute', !audio.on); mu(); };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) setPause(true); });
+}
+
+// ---------------------------------------------------------------- запуск
+function setTier(i) { tier = M.clamp(i, 0, TIERS.length - 1); const q = TIERS[tier]; gfx.setQuality({ ...q, dpr: Math.min(q.dpr, Math.max(1, devicePixelRatio || 1)) * (q.dpr < 1 ? q.dpr : 1) }); ball.setShells(q.shells); gfx.resize(innerWidth, innerHeight); }
+async function boot() {
+  try { gfx = new Gfx($('c')); } catch (e) { $('lp').textContent = 'Этому браузеру не хватает WebGL 2. Обновите браузер или откройте игру в другом.'; return; }
+  const [rg, pg] = await Promise.all([loadGLB(roachGlb), loadGLB(propsGlb)]);
+  await new Promise((r) => setTimeout(r, 30)); $('lp').textContent = 'Начёсываю ворс…'; await new Promise((r) => setTimeout(r, 30));
+  const mob = matchMedia('(pointer:coarse)').matches;
+  ball = new Ball(gfx.r, gfx.sun, TEST ? 512 : mob ? 768 : 1024); gfx.scene.add(ball.group);
+  roach = new RoachView(rg); gfx.scene.add(roach.obj); props = new Props(pg, roach.mats.membrane); gfx.scene.add(props.crumbs); streams = new Streams(gfx.scene); fx = new Fx(gfx.scene); racket = makeRacket(); gfx.scene.add(racket);
+  Object.assign(G, { gfx, ball, roach, props, psi: 0.22, psiT: 0.22, spawn, start, doJump: jump, doDuck: duck, step, die, setTier, THREE, get obs() { return obs; }, render: () => gfx.render(t), clear() { for (const o of obs) if (o.m) props.free(o.m); obs = []; } });
+  G.psi = G.psiT = 0.22; toMenu(); bindInput(); setTier(TEST ? +(qs.get('tier') ?? 1) : mob ? 1 : 0);
+  addEventListener('resize', () => gfx.resize(innerWidth, innerHeight));
+  // прогрев шейдеров: показываем всё по разу, чтобы не дёргалось в забеге
+  const warm = ['pebble', 'twig', 'bug', 'fly', 'gum', 'water'].map((k) => { const m = props.make(k); place(m, 0.5, 0, 0); gfx.scene.add(m); return m; }); racket.visible = true; props.crumbs.count = 1; roach.b.hindL.scale.setScalar(1);
+  gfx.render(0); step(0.016); gfx.render(0.016); warm.forEach((m) => props.free(m)); racket.visible = false;
+  $('load').style.opacity = 0; setTimeout(() => show('load', false), 500); G.ready = true;
+  if (TEST) return;
+  let last = performance.now(), avg = 16, slow = 0, frames = 0;
+  const loop = (now) => {
+    requestAnimationFrame(loop); const raw = now - last; last = now; const dt = Math.min(0.05, raw / 1000);
+    if (G.keys?.ArrowLeft || G.keys?.KeyA) steer(-1.5 * dt); if (G.keys?.ArrowRight || G.keys?.KeyD) steer(1.5 * dt);
+    if (!G.paused) step(dt); gfx.render(t);
+    if (raw < 200 && ++frames > 40) { avg += (raw - avg) * 0.05; if (avg > 21.5) { if (++slow > 45 && tier < TIERS.length - 1) { setTier(tier + 1); slow = 0; avg = 16; frames = 0; } } else slow = Math.max(0, slow - 2); }
+  };
+  requestAnimationFrame(loop);
+}
+boot();

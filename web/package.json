@@ -1,0 +1,16 @@
+{
+  "name": "roach-on-ball",
+  "private": true,
+  "version": "2.0.0",
+  "type": "module",
+  "scripts": {
+    "models": "python3 models/build.py",
+    "build": "node build.mjs",
+    "shot": "node tools/shot.mjs"
+  },
+  "devDependencies": {
+    "@fontsource/rubik": "^5.1.0",
+    "esbuild": "^0.24.0",
+    "three": "^0.170.0"
+  }
+}
