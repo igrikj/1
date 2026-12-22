@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Таракан на мяче</title>
-<meta name="claude:search" content="Трёхмерная игра-раннер для телефона: испуганный таракан с поднятыми лапами бежит по огромному ворсистому теннисному мячу, пока тот летает через корт между двумя ракетками. Игрок ведёт его левым пальцем, правым прыгает и прогибается под мухами, держит баланс, собирает крошки и бьёт рекорд. Cockroach runner on a tennis ball, endless runner, WebGL.">
+<meta name="claude:search" content="Трёхмерная игра-раннер для телефона: испуганный таракан с поднятыми лапами бежит по огромному ворсистому теннисному мячу, пока тот летает через корт между двумя ракетками. По пути миры меняются: апельсин, ёж, диско-шар, пасть собаки, стиральная машина, космос, а между ними фальшивые титры и другие подлянки. Левый палец ведёт, правый прыгает и пригибается. Cockroach runner on a tennis ball, endless runner, WebGL.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#a9d2f7">
 <style>
@@ -42,7 +42,7 @@ h1,.big{font:italic 900 1em/0.86 Rubik,sans-serif;letter-spacing:-.035em}
 #bam b{position:relative;font:italic 900 clamp(60px,21vw,104px)/1 Rubik,sans-serif;color:#fff;letter-spacing:-.05em;transform:rotate(-7deg)}
 #bam.on{visibility:visible;animation:bam .85s both}
 @keyframes bam{0%{transform:scale(.2) rotate(18deg);opacity:0}14%{transform:scale(1.15) rotate(-3deg);opacity:1}24%{transform:none}75%{transform:none;opacity:1}100%{transform:scale(1.1);opacity:0}}
-#menu{inset:0;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:calc(var(--t) + 30px) 20px calc(var(--b) + 34px);text-align:center}
+#menu{inset:0;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:calc(var(--t) + 30px) 20px calc(var(--b) + 22px);text-align:center}
 #menu h1{font-size:clamp(52px,17.5vw,104px);text-transform:uppercase}
 #menu h1 span{display:block;font-size:.62em;margin-top:.1em}
 #menu .low{display:grid;gap:14px;justify-items:center}
@@ -65,11 +65,40 @@ h1,.big{font:italic 900 1em/0.86 Rubik,sans-serif;letter-spacing:-.035em}
 #load{color:#0b3563;text-shadow:none;inset:0;display:grid;place-content:center;text-align:center;background:#a9d2f7;transition:opacity .5s;z-index:9}
 #load .big{font-size:clamp(44px,14vw,80px)}
 #load p{margin-top:16px}
+#title{left:0;right:0;top:calc(var(--t) + 17%);text-align:center;opacity:0;padding:0 14px}
+#title b{display:block;font:700 19px/1.2 Rubik,sans-serif;min-height:1.2em}
+#title span{display:block;font:italic 900 clamp(38px,12.4vw,66px)/.92 Rubik,sans-serif;letter-spacing:-.035em;text-wrap:balance}
+#title.on{animation:ttl 2.3s both}
+@keyframes ttl{0%{opacity:0;transform:translateX(60%) skewX(-18deg)}14%{opacity:1;transform:none}78%{opacity:1;transform:none}100%{opacity:0;transform:translateX(-60%) skewX(18deg)}}
+#fin{inset:0;background:#05060c;display:grid;place-content:center;justify-items:center;gap:18px;text-shadow:none;color:#fff;opacity:0;visibility:hidden}
+#fin div{display:flex;font:italic 900 clamp(64px,22vw,130px)/1 Rubik,sans-serif;letter-spacing:-.04em}
+#fin p{color:#9fb0d8}
+#fin.a{visibility:visible;animation:finin .5s both}
+#fin.b{visibility:visible;opacity:1;background:#05060c00;transition:background .9s}
+#fin.b i{animation:drop .8s cubic-bezier(.5,0,.9,.5) both;animation-delay:calc(var(--i)*70ms)}
+#fin.b p{opacity:0;transition:opacity .3s}
+#fin i{font-style:inherit;display:inline-block}
+@keyframes finin{from{opacity:0}to{opacity:1}}
+@keyframes drop{18%{transform:translateY(-12px) rotate(6deg)}100%{transform:translateY(70vh) rotate(-50deg);opacity:0}}
+#dn i{font-style:inherit;display:inline-block}
+#dn.shake i{animation:shk .12s linear infinite alternate}
+#dn.fall i{animation:drop .8s cubic-bezier(.5,0,.9,.5) both;animation-delay:calc(var(--i)*80ms)}
+@keyframes shk{from{transform:rotate(-7deg) translateY(-2px)}to{transform:rotate(7deg) translateY(2px)}}
+#dist.pop{animation:popn .45s both}
+@keyframes popn{0%{transform:scale(.2)}60%{transform:scale(1.25)}100%{transform:none}}
+#thief{left:0;top:calc(var(--t) + 6px);width:58px;height:46px;visibility:hidden}
+#thief.on{visibility:visible;animation:thf 2.6s both}
+@keyframes thf{0%{transform:translate(-80px,60px) rotate(20deg)}38%{transform:translate(20px,0)}46%{transform:translate(20px,4px)}52%{transform:translate(20px,-4px)}100%{transform:translate(110vw,-60px) rotate(-14deg)}}
+#thief .ck{opacity:0}#thief.has .ck{opacity:1}
+#crumbs.gone svg{visibility:hidden}
+#ws{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:360px}
+#ws button{font-size:15px;padding:11px 14px;border-radius:12px;background:#0a2550a8;color:#fff}
+#ws button:active{background:var(--ora);color:var(--cocoa);text-shadow:none}
 [hidden]{display:none!important}
 @media (min-width:700px){#how div{width:30%}}
 @media (min-aspect-ratio:1/1){
 #menu{align-items:flex-start;justify-content:center;gap:min(6vh,44px);text-align:left;padding-left:max(7vw,24px)}
-#menu h1{font-size:min(8.6vw,19vh)}#menu .low{justify-items:start}
+#menu h1{font-size:min(8.6vw,19vh)}#menu .low{justify-items:start}#ws{justify-content:flex-start}
 #over{right:auto;top:0;width:52%;align-content:center;justify-items:start;text-align:left;padding-left:max(7vw,24px);background:none}
 #hud{grid-template-columns:auto 1fr}#hud>:nth-child(2){grid-area:1/1;justify-self:start}#dist,#best{text-align:left}#dist{font-size:min(9vw,17vh)}#crumbs{grid-area:2/1}#btns{grid-area:1/2}
 #bam{left:26%;top:34%;width:min(40vw,60vh);margin-left:calc(min(40vw,60vh)/-2)}#bam b{font-size:min(10vw,16vh)}
@@ -90,9 +119,12 @@ h1,.big{font:italic 900 1em/0.86 Rubik,sans-serif;letter-spacing:-.035em}
   <div id="wind"><i></i><i></i><span>ветер</span><i></i><i></i></div>
   <div id="say" role="status"></div>
   <div id="bam"><svg viewBox="0 0 250 200"><path fill="#ff8a12" stroke="#3a1602" stroke-width="5" stroke-linejoin="round" d="M125 8l19 38 40-28-7 45 62-8-42 36 46 21-50 11 27 45-53-22-6 44-34-34-35 39-3-46-57 19 32-43-52-12 48-20-38-40 58 11-4-49 38 33z"/></svg><b id="bamt">БАМ!</b></div>
+  <div id="title"><b></b><span></span></div>
+  <div id="thief"><svg viewBox="0 0 58 46" width="58" height="46"><g class="ck"><circle cx="30" cy="36" r="9" fill="#e8a03c"/><circle cx="27" cy="34" r="2" fill="#5a2608"/><circle cx="33" cy="38" r="2" fill="#5a2608"/></g><ellipse cx="18" cy="8" rx="12" ry="5" fill="#dff1ffcc" transform="rotate(-20 18 8)"/><ellipse cx="38" cy="8" rx="12" ry="5" fill="#dff1ffcc" transform="rotate(20 38 8)"/><ellipse cx="29" cy="19" rx="13" ry="9" fill="#1c2b3f"/><circle cx="40" cy="17" r="6.5" fill="#d9200f"/><circle cx="36" cy="20" r="6" fill="#ff4a26"/></svg></div>
+  <div id="fin"><div></div><p>Спасибо за игру</p></div>
   <div id="how"><div style="left:3%"><svg viewBox="0 0 92 60"><path d="M10 30h72M22 18L10 30l12 12M70 18l12 12-12 12"/><circle cx="46" cy="30" r="9" fill="currentColor"/></svg>Веди пальцем влево и вправо</div><div style="right:3%"><svg viewBox="0 0 92 60"><circle cx="24" cy="38" r="9" fill="currentColor"/><path d="M24 20V6M16 12l8-8 8 8M68 12v36M56 36l12 12 12-12"/></svg>Тап — прыжок, свайп вниз — ползком</div></div>
-  <div id="menu" hidden><h1>Таракан<span>на мяче</span></h1><div class="low"><button class="go" id="play">Бежать!</button><p id="mb"></p></div></div>
-  <div id="over" hidden><h2 id="oh"></h2><div class="big"><span id="od">0</span><small>м</small></div><p id="ob"></p><button class="go" id="again">Ещё раз</button></div>
+  <div id="menu" hidden><h1>Таракан<span>на мяче</span></h1><div class="low"><button class="go" id="play">Бежать!</button><p id="mb"></p><p style="margin-bottom:-6px">Начать с мира:</p><div id="ws" role="group" aria-label="Начать с мира"></div></div></div>
+  <div id="over" hidden><h2 id="oh"></h2><div class="big"><span id="od">0</span><small>м</small></div><p id="ob"></p><p id="on"></p><button class="go" id="again">Ещё раз</button><button id="home" style="font-size:17px;padding:10px 18px">В меню</button></div>
   <div id="pause" hidden><div class="big">Пауза</div><button class="go" id="res">Дальше</button><button id="mute" style="font-size:18px;padding:12px">Звук: включён</button></div>
   <div id="load"><div class="big">Таракан<br>разминается</div><p id="lp">Загружаю модели…</p></div>
 </div>

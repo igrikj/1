@@ -78,13 +78,14 @@ export class Ball {
       uShadow: { value: null }, uShadowM: { value: new THREE.Matrix4() }, uShadowTexel: { value: 1 / 1024 },
       uFoot: { value: [new THREE.Vector4(0, 1, 0, 0), new THREE.Vector4(0, 1, 0, 0)] },
       uPress: { value: Array.from({ length: PRESS }, () => new THREE.Vector4(0, 1, 0, 0)) },
-      uShells: { value: 1 }, uSq: { value: 1 },
+      uShells: { value: 1 }, uSq: { value: 1 }, uPos: { value: new THREE.Vector3() }, uSeamOn: { value: 1 },
+      uRA: { value: new THREE.Vector3() }, uRB: { value: new THREE.Vector3() }, uTA: { value: new THREE.Vector3() }, uTB: { value: new THREE.Vector3() }, uHi: { value: new THREE.Vector3() }, uTr: { value: new THREE.Vector3() },
     };
     this.mat = new THREE.ShaderMaterial({
       uniforms: u,
       vertexShader: `
         attribute float layer; varying float vL; varying vec3 vN, vW; varying float vPress; varying vec4 vS;
-        uniform float uFur, uSq; uniform mat4 uShadowM; uniform vec4 uPress[${PRESS}];
+        uniform float uFur, uSq; uniform vec3 uPos; uniform mat4 uShadowM; uniform vec4 uPress[${PRESS}];
         void main(){
           vL = layer; vN = normalize(position);
           float ao = 0.0;
@@ -92,13 +93,13 @@ export class Ball {
           vPress = ao;
           vW = vN * (${R.toFixed(1)} + uFur * (layer - 0.36));
           float sx = 1.0 / sqrt(uSq); vW *= vec3(sx, uSq, sx);                       // сплющивание при ударе
-          vS = uShadowM * vec4(vW + vN * 0.03, 1.0);
+          vW += uPos; vS = uShadowM * vec4(vW + vN * 0.03, 1.0);
           gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0);
         }`,
       fragmentShader: `
         varying float vL; varying vec3 vN, vW; varying float vPress; varying vec4 vS;
         uniform samplerCube uFelt, uStreak; uniform mat3 uObj, uSpinM; uniform vec3 uVel, uAxis, uSun, uSunC, uSkyC, uGndC;
-        uniform float uBlur, uTime, uShadowTexel; uniform sampler2D uShadow; uniform vec4 uFoot[2];
+        uniform float uBlur, uTime, uShadowTexel, uSeamOn; uniform vec3 uRA, uRB, uTA, uTB, uHi, uTr; uniform sampler2D uShadow; uniform vec4 uFoot[2];
         #include <packing>
         float sh(vec2 uv, float z){ return step(z, unpackRGBAToDepth(texture2D(uShadow, uv))); }
         void main(){
@@ -112,7 +113,7 @@ export class Ball {
           // смаз шва: несколько выборок вдоль движения
           vec3 off = uObj * (vel * (0.012 + 0.05 * uBlur));
           float s1 = f.b;
-          float groove = smoothstep(0.03, 0.0, abs(s1 * 0.3 - 0.066));
+          float groove = smoothstep(0.03, 0.0, abs(s1 * 0.3 - 0.066)) * uSeamOn;
           float blurK = clamp(uBlur * (0.62 + 0.5 * smoothstep(0.35, 0.8, abs(dot(n, uAxis)))), 0.0, 0.72);
           float fib = mix(f.r, st.r * 0.8, blurK);
           float hgt = fib * (0.74 + 0.42 * f.g) * (1.0 - 0.5 * groove);
@@ -122,7 +123,7 @@ export class Ball {
           if (vL > 0.001 && hgt < vL * 0.93) discard;                      // дальше считаем только видимые волокна
           vec3 sd = vec3(s1, textureCube(uFelt, dO + off).b, textureCube(uFelt, dO - off).b) * 0.3;
           vec3 inS = smoothstep(vec3(0.062), vec3(0.047), sd + (f.r - 0.5) * 0.012);
-          float seam = dot(inS, vec3(0.4, 0.3, 0.3));
+          float seam = dot(inS, vec3(0.4, 0.3, 0.3)) * uSeamOn;
           // тень: выборка дрожит от волокна к волокну — получается мягкой бесплатно
           vec3 sc = vS.xyz / vS.w; float shd = 1.0;
           if (abs(sc.x - 0.5) < 0.495 && abs(sc.y - 0.5) < 0.495 && sc.z < 1.0) {
@@ -133,9 +134,9 @@ export class Ball {
           vec3 V = normalize(cameraPosition - vW);
           float ndl = dot(n, uSun), ndv = clamp(dot(n, V), 0.0, 1.0);
           float tip = vL;
-          vec3 root = mix(vec3(0.045, 0.12, 0.0), vec3(0.09, 0.20, 0.0), f.g);
-          vec3 top = mix(vec3(0.22, 0.45, 0.002), vec3(0.52, 0.72, 0.035), clamp(f.g * 0.7 + (f.a - 0.5) * 0.9 + 0.12, 0.0, 1.0));
-          top = mix(top, vec3(0.66, 0.88, 0.22), smoothstep(0.55, 0.80, st.g) * blurK);          // световые росчерки скорости
+          vec3 root = mix(uRA, uRB, f.g);
+          vec3 top = mix(uTA, uTB, clamp(f.g * 0.7 + (f.a - 0.5) * 0.9 + 0.12, 0.0, 1.0));
+          top = mix(top, uHi, smoothstep(0.55, 0.80, st.g) * blurK);          // световые росчерки скорости
           vec3 wroot = vec3(0.34, 0.31, 0.34), wtop = vec3(0.80, 0.76, 0.79) * (0.85 + 0.3 * f.a);
           vec3 alb = mix(mix(root, top, smoothstep(0.02, 0.62, tip)), mix(wroot, wtop, smoothstep(0.0, 0.6, tip)), seam);
           alb *= mix(1.0, 0.45, groove * (1.0 - tip * 0.6)) * (1.0 - 0.55 * press);
@@ -147,13 +148,19 @@ export class Ball {
           vec3 col = alb * (sun * mix(0.55, 1.0, occ) + amb * occ);
           // свет сквозь кончики волокон на силуэте
           float rim = pow(1.0 - ndv, 2.6);
-          vec3 trans = mix(vec3(0.62, 0.86, 0.16), vec3(0.85), seam);
+          vec3 trans = mix(uTr, vec3(0.85), seam);
           col += trans * rim * tip * (uSunC * (0.10 + 0.55 * clamp(ndl * 0.6 + 0.55, 0.0, 1.0)) * mix(0.4, 1.0, shd) + uSkyC * 0.35);
           gl_FragColor = vec4(col, 1.0);
         }`,
     });
-    this.group = new THREE.Group();
+    this.group = new THREE.Group(); this.palette('tennis');
     this.setShells(18);
+  }
+
+  /** Окрас ворса: теннисный мяч или пушистый цыплёнок. */
+  palette(n) {
+    const u = this.u, P = { tennis: [[0.045, 0.12, 0], [0.09, 0.20, 0], [0.22, 0.45, 0.002], [0.52, 0.72, 0.035], [0.66, 0.88, 0.22], [0.62, 0.86, 0.16], FUR, 1], chick: [[0.42, 0.19, 0.0], [0.60, 0.30, 0.0], [0.86, 0.52, 0.005], [1.0, 0.76, 0.06], [1.0, 0.86, 0.3], [1.0, 0.78, 0.2], 0.46, 0] }[n];
+    ['uRA', 'uRB', 'uTA', 'uTB', 'uHi', 'uTr'].forEach((k, i) => u[k].value.fromArray(P[i])); u.uFur.value = P[6]; u.uSeamOn.value = P[7];
   }
 
   setShells(n) {

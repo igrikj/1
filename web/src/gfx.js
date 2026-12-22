@@ -54,7 +54,7 @@ export class Gfx {
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
     this.half = r.extensions.has('EXT_color_buffer_float') || r.extensions.has('EXT_color_buffer_half_float');
     this.scene = new THREE.Scene();
-    this.cam = new THREE.PerspectiveCamera(40, 1, 1, 120);
+    this.cam = new THREE.PerspectiveCamera(40, 1, 1, 240);
     this.noise = noiseTex();
     // --- солнце, небо, отражения
     const sun = this.sun = new THREE.DirectionalLight(new THREE.Color(1.0, 0.91, 0.76), 3.9);
@@ -68,16 +68,17 @@ export class Gfx {
       uniforms: { tBg: { value: null } }, depthTest: false, depthWrite: false,
       vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = vec4(position.xy, 1.0, 1.0); }',
       fragmentShader: 'varying vec2 vU; uniform sampler2D tBg; void main(){ gl_FragColor = vec4(texture2D(tBg, vU).rgb, 0.0); }' }));      // альфа 0 = фон
-    this.court = new Court(this.noise, SKY);
+    this.court = new Court(this.noise, SKY); this.bg = this.court;
     sky.frustumCulled = false; sky.renderOrder = -1000; this.sky = sky; this.scene.add(sky);
     const es = new THREE.Scene();
-    es.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: { S: { value: SUN } },
+    es.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: { S: { value: SUN }, G: { value: new THREE.Vector3(0.30, 0.52, 0.05) } },
       vertexShader: 'varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `varying vec3 p; uniform vec3 S; void main(){ vec3 d = normalize(p);
-        vec3 c = mix(vec3(0.30, 0.52, 0.05), vec3(0.55, 0.78, 1.05), smoothstep(-0.35, 0.1, d.y));
+      fragmentShader: `varying vec3 p; uniform vec3 S, G; void main(){ vec3 d = normalize(p);
+        vec3 c = mix(G, vec3(0.55, 0.78, 1.05), smoothstep(-0.35, 0.1, d.y));
         c += vec3(7.0, 5.6, 3.6) * smoothstep(0.90, 0.97, dot(d, S));
         c += vec3(1.1, 1.6, 2.4) * smoothstep(0.7, 0.95, dot(d, normalize(vec3(0.85, 0.35, -0.5)))); gl_FragColor = vec4(c, 1.0); }` })));
-    const pm = new THREE.PMREMGenerator(r); this.scene.environment = pm.fromScene(es, 0.02).texture; pm.dispose();
+    // отражения: снизу либо зелёный мяч, либо нейтральный пол
+    const pm = new THREE.PMREMGenerator(r), eg = es.children[0].material.uniforms.G.value; this.envs = { green: pm.fromScene(es, 0.02).texture }; eg.set(0.34, 0.33, 0.36); this.envs.plain = pm.fromScene(es, 0.02).texture; pm.dispose(); this.scene.environment = this.envs.green;
     this.scene.environmentIntensity = 0.5;
     const rim = new THREE.DirectionalLight(new THREE.Color(0.55, 0.78, 1.0), 1.5); rim.position.set(6, 5, -7); this.scene.add(rim);
 
@@ -114,9 +115,9 @@ export class Gfx {
     this.upM = pass({ t: T, px: { value: new THREE.Vector2() }, k: { value: 1 } }, `varying vec2 vUv; uniform sampler2D t; uniform vec2 px; uniform float k;
       void main(){ vec3 c = vec3(0.0); for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) c += texture2D(t, vUv + vec2(i, j) * px).rgb * (i == 0 ? 2.0 : 1.0) * (j == 0 ? 2.0 : 1.0); gl_FragColor = vec4(c / 16.0 * k, 1.0); }`,
       { blending: THREE.AdditiveBlending, transparent: true });
-    this.compU = { tS: T, tV: { value: null }, tB: { value: null }, vp: { value: new THREE.Vector2() }, uTime: { value: 0 }, uFlash: { value: 0 }, uEdge: { value: new THREE.Vector2() }, uSat: { value: 1 }, uSpeed: { value: 0 } };
+    this.compU = { tS: T, tV: { value: null }, tB: { value: null }, vp: { value: new THREE.Vector2() }, uTime: { value: 0 }, uFlash: { value: 0 }, uEdge: { value: new THREE.Vector2() }, uSat: { value: 1 }, uSpeed: { value: 0 }, uVC: { value: new THREE.Vector3(1.0, 0.9, 0.68) } };
     this.compM = pass({ ...this.compU, tS: { value: null } }, `
-      precision highp float; varying vec2 vUv; uniform sampler2D tS, tV, tB; uniform vec2 vp, uEdge; uniform float uTime, uFlash, uSat, uSpeed;
+      precision highp float; varying vec2 vUv; uniform sampler2D tS, tV, tB; uniform vec2 vp, uEdge; uniform float uTime, uFlash, uSat, uSpeed; uniform vec3 uVC;
       vec3 neutral(vec3 c){ const float S = 0.72, d = 0.07; float x = min(c.r, min(c.g, c.b)); float o = x < 0.08 ? x - 6.25 * x * x : 0.04; c -= o;
         float p = max(c.r, max(c.g, c.b)); if (p < S) return c; float e = 1.0 - S; float np = 1.0 - e * e / (p + e - S); c *= np / p; float g = 1.0 - 1.0 / (d * (p - np) + 1.0); return mix(c, vec3(np), g); }
       void main(){
@@ -124,7 +125,7 @@ export class Gfx {
         vec4 S0 = texture2D(tS, vUv); vec3 c = S0.rgb;
         if (uSpeed > 0.01) { vec2 o = q * e2 * 0.05 * uSpeed; c = (c + texture2D(tS, vUv - o).rgb + texture2D(tS, vUv - o * 2.0).rgb) / 3.0; }   // смаз по краям кадра
         float v = 0.0; for (int i = 0; i < 4; i++) v += texture2D(tV, vUv + (vec2(i & 1, i >> 1) - 0.5) * vp * 1.6).r; v *= 0.25 * mix(1.0, 0.12, clamp(S0.a, 0.0, 1.0));       // луч проходит за предметами, а не поверх них
-        c = c * (1.0 - v * 0.25) + vec3(1.0, 0.90, 0.68) * v;
+        c = c * (1.0 - v * 0.25) + uVC * v;
         c += texture2D(tB, vUv).rgb * 0.16;
         c *= 1.0 - 0.38 * smoothstep(0.18, 0.62, e2);
         c = neutral(c * 1.04);
@@ -148,7 +149,18 @@ export class Gfx {
     this.q = { dpr: 1.5, msaa: 4, steps: 18, volDiv: 3 };
   }
 
+  /** Плавно перейти к свету мира. now — сразу. */
+  look(l, now) { this.L = l; if (now || !this.C) this.C = { sun: [...l.sun], si: l.si, env: l.env, vc: l.vc.map((x) => x * l.vk), blur: l.blur }; }
+  tickLook(dt) {
+    const c = this.C, l = this.L; if (!l) return; const k = 1 - Math.exp(-dt * 6), m = (a, b) => a + (b - a) * k; for (let i = 0; i < 3; i++) { c.sun[i] = m(c.sun[i], l.sun[i]); c.vc[i] = m(c.vc[i], l.vc[i] * l.vk); } c.si = m(c.si, l.si); c.env = m(c.env, l.env); c.blur = m(c.blur, l.blur);
+    this.sun.color.setRGB(...c.sun); this.sun.intensity = c.si; this.scene.environmentIntensity = c.env; this.compM.uniforms.uVC.value.fromArray(c.vc); this.defocus = c.blur;
+  }
+
   setQuality(q) { Object.assign(this.q, q); this.volM.defines.STEPS = this.q.steps; this.volM.needsUpdate = true; this.w = 0; }
+
+  /** Фон рисуем мельче основного кадра; для космоса и титров — почти в полный размер. */
+  bgTargets() { for (const t of [this.bgA, this.bgB, this.bgC]) t?.dispose(); const k = (this.bgFine ? 1.25 : 2.4) * (this.q.bg || 1), bw = Math.ceil(this.w / k), bh = Math.ceil(this.h / k), type = this.half ? THREE.HalfFloatType : THREE.UnsignedByteType, o = { type, depthBuffer: false }; this.bgA = new THREE.WebGLRenderTarget(bw, bh, { type }); this.bgB = new THREE.WebGLRenderTarget(bw, bh, o); this.bgC = new THREE.WebGLRenderTarget(bw, bh, o); }
+  fine(v) { if (!!v !== !!this.bgFine) { this.bgFine = !!v; if (this.w) this.bgTargets(); } }
 
   resize(w, h) {
     const W = Math.max(2, Math.round(w * this.q.dpr)), H = Math.max(2, Math.round(h * this.q.dpr));
@@ -160,8 +172,7 @@ export class Gfx {
     this.rtV = new THREE.WebGLRenderTarget(Math.ceil(W / this.q.volDiv), Math.ceil(H / this.q.volDiv), { depthBuffer: false });
     this.mips = []; let a = W, b = H;
     for (let i = 0; i < 5; i++) { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); this.mips.push(new THREE.WebGLRenderTarget(a, b, o)); }
-    const bw = Math.ceil(W / 2.4 / (this.q.bg || 1)), bh = Math.ceil(H / 2.4 / (this.q.bg || 1)); this.bgA = new THREE.WebGLRenderTarget(bw, bh, { type }); this.bgB = new THREE.WebGLRenderTarget(bw, bh, o); this.bgC = new THREE.WebGLRenderTarget(bw, bh, o);
-    this.rts = [this.rtS, this.rtV, this.bgA, this.bgB, this.bgC, ...this.mips];
+    this.bgTargets(); this.rts = [this.rtS, this.rtV, ...this.mips];
     this.cam.aspect = w / h;
   }
 
@@ -172,10 +183,11 @@ export class Gfx {
     cam.updateMatrixWorld(); const inv = _m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).invert();
     this.volU.uInv.value.copy(inv); this.volU.uCam.value.copy(cam.position); this.volU.uTime.value = time;
     // --- фон: корт отдельным проходом, потом смаз и расфокус
-    const ct = this.court; r.shadowMap.autoUpdate = false; r.setRenderTarget(this.bgA); r.clear(); r.render(ct.scene, ct.cam); r.shadowMap.autoUpdate = true;
+    const ct = this.bg; this.sky.visible = !!ct; if (ct) {
+    r.shadowMap.autoUpdate = false; r.setRenderTarget(this.bgA); r.clear(); r.render(ct.scene, ct.cam); r.shadowMap.autoUpdate = true;
     const mu = this.mbM.uniforms; mu.tS.value = this.bgA.texture; mu.uInv.value.copy(ct.inv); mu.uPrev.value.copy(ct.prev); mu.uCamW.value.copy(ct.cam.position); mu.uK.value = this.shutter ?? 1; this.fs(this.mbM, this.bgB);
     const bl = this.bgA.width * (this.defocus ?? 0.0125); this.gaM.uniforms.tS.value = this.bgB.texture; this.gaM.uniforms.d.value.set(bl / 2.2 / this.bgA.width, 0); this.fs(this.gaM, this.bgC);
-    this.gaM.uniforms.tS.value = this.bgC.texture; this.gaM.uniforms.d.value.set(0, bl / 2.2 / this.bgA.height); this.fs(this.gaM, this.bgB); this.sky.material.uniforms.tBg.value = this.bgB.texture;
+    this.gaM.uniforms.tS.value = this.bgC.texture; this.gaM.uniforms.d.value.set(0, bl / 2.2 / this.bgA.height); this.fs(this.gaM, this.bgB); this.sky.material.uniforms.tBg.value = this.bgB.texture; }
     r.setRenderTarget(this.rtS); r.clear(); r.render(this.scene, cam);
     this.fs(this.volM, this.rtV);
     let src = this.rtS;

@@ -1,0 +1,154 @@
+// Сценарий путешествия: миры, подлянки между ними, порядок и правила.
+// Мир — это набор: на чём бежим (geo + skin), что вокруг (bg + set), свет (look), поправки к правилам (mod) и свои препятствия.
+import * as THREE from 'three';
+import { R } from './ball.js';
+
+export const LOOKS = {
+  day:   { sun: [1.0, 0.91, 0.76], si: 3.9, env: 0.5, vc: [1.0, 0.90, 0.68], vk: 1.0, blur: 0.0125 },
+  disco: { sun: [0.85, 0.72, 1.0], si: 2.9, env: 0.42, vc: [0.9, 0.4, 1.0], vk: 1.5, blur: 0.0125 },
+  void:  { sun: [1.0, 0.95, 0.85], si: 4.0, env: 0.22, vc: [0.75, 0.8, 1.0], vk: 0.55, blur: 0.0022 },
+  mouth: { sun: [1.0, 0.86, 0.76], si: 3.7, env: 0.5, vc: [1.0, 0.72, 0.6], vk: 0.35, blur: 0.0125 },
+  drum:  { sun: [0.92, 0.96, 1.0], si: 3.6, env: 0.85, vc: [0.75, 0.92, 1.0], vk: 0.35, blur: 0.01 },
+  space: { sun: [1.0, 0.97, 0.9], si: 4.6, env: 0.24, vc: [0.5, 0.65, 1.0], vk: 0.10, blur: 0.0022 },
+};
+const MOD = { jt: 0.76, jh: 1.42, slip: 0, drift: 1, wind: true, speed: 1, spin: 1, edge: true, zoom: 0, run: 1, blow: 1 };
+const CREDITS = [['ТАРАКАН НА МЯЧЕ', 1], ['', 0], ['в главной роли', 0], ['ТАРАКАН', 1], ['дублёр таракана', 0], ['ДРУГОЙ ТАРАКАН', 1], ['мяч', 0], ['№ 7 ИЗ КОРОБКИ', 1], ['ворс расчёсан', 0], ['ВРУЧНУЮ', 1], ['крошки', 0], ['ИЗ-ПОД ДИВАНА', 1], ['ни одна муха', 0], ['НЕ ПОСТРАДАЛА', 1], ['(почти)', 0], ['', 0], ['а почему ты', 0], ['ЕЩЁ БЕЖИШЬ?', 1], ['', 0], ['всё уже закончилось', 0], ['ИДИ ДОМОЙ', 1], ['', 0], ['погоди-ка...', 0], ['ЭТО ЧТО, СОБАКА?', 1]];
+export const CREDIT_LINES = CREDITS;
+
+export function makeWorlds(A) {
+  const { G, rally } = A, M = THREE.MathUtils, rnd = Math.random, pick = (a) => a[(rnd() * a.length) | 0], shuf = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = (rnd() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const W = { cur: null, t: 0, leg: 0, lap: 0, queue: [], tweens: [], roll: 0, rollT: 0, drift: 0 };
+  const put = (k, phi, da = 0, h = 0, x = {}) => A.spawn(k, phi / 0.70, da / 0.667, h, x);          // углы в радианах большого мяча
+  const crumbs = (phi, n, da = 0, h = null, dp = 0, step = 0.127) => { for (let i = 0; i < n; i++) put('crumb', phi + dp * i, da + i * step, h === null ? 0.32 : typeof h === 'function' ? h((i + 0.5) / n) : h); };
+  const arc = (k) => (u) => 0.4 + Math.sin(u * Math.PI) * k, rp = (k = 0.42) => M.randFloat(-k, k), other = (p, d = 0.36) => (p > 0 ? p - d : p + d);
+  const tween = (T, f, end) => W.tweens.push({ t: 0, T, f, end });
+  const path = (y, v, x = 0) => { const s = { z: -1500, y, v, x }; return (p, vel, dt) => { s.z += s.v * dt; if (s.z > 1500) s.z = -1500; p.set(s.x + Math.sin(s.z * 0.002) * 160, typeof s.y === 'function' ? s.y() : s.y, s.z); vel.set(0, 0, s.v); }; };
+  const near = (ta, te, a, b) => ta > te - a && ta < te + b;
+
+  // -------------------------------------------------------------- миры
+  const S = {
+    court: { num: 1, name: 'Корт', rally: true, legs: 2, look: 'day', skin: 'tennis',
+      enter() { this.broke = false; }, update() { if (!this.broke && rally.live && W.leg === (W.lap ? 0 : 1) && rally.t > 1.7 && (W.lap === 0 || rnd() < 0.006)) { this.broke = true; hudBreak(); } } },
+
+    orange: { num: 2, name: 'Это не мяч', rally: true, legs: 1, look: 'day', skin: 'orange', juice: [1.0, 0.45, 0.03],
+      pattern(d) { const r = rnd(), a = rp();
+        if (r < 0.30) { put('jet', a); crumbs(a, 6, -0.42, arc(2.5), 0, 0.15); return 1.15; }
+        if (r < 0.52) { put('seed', a); put('seed', other(a), 0.1); return 0.95; }
+        if (r < 0.72) { const p = rp(0.2); put('twig', p, 0, 0, { s: 1.05 }); crumbs(p, 5, -0.18, arc(1.15)); return 1.05; }
+        if (r < 0.88) { const p = rp(0.3); put('fly', p); put('fly', other(p, 0.3), 0.04); crumbs(p, 5, -0.14); return 1.1; }
+        crumbs(rp(0.3), 8, 0, null, pick([1, -1]) * 0.04); return 1.0; } },
+
+    hedgehog: { name: 'И это не мяч', rally: true, legs: 1, look: 'day', skin: 'hedgehog',
+      pattern(d) { const r = rnd();
+        if (r < 0.55) { const k = [-0.4, 0, 0.4], safe = (rnd() * 3) | 0; k.forEach((p, i) => put('spikes', p, 0, 0, { fin: i !== safe, ph: i })); crumbs(k[safe], 4, -0.1); A.hint('spikes', 'Иголки! Беги где легли'); return 1.15; }
+        const a = rp(); put(pick(['apple', 'mushroom']), a); if (rnd() < 0.6) put(pick(['apple', 'mushroom']), other(a), 0.12); else crumbs(other(a), 4); return 0.95; } },
+
+    disco: { name: 'Да вы издеваетесь', rally: true, legs: 1, look: 'disco', skin: 'disco', mod: { slip: 1, drift: 0.7 },
+      enter() { A.audio.beat(true); A.gfx.court.u.uDisco.value = 1; A.hint('disco', 'Скользко! Красное бьёт током'); }, leave() { A.audio.beat(false); A.gfx.court.u.uDisco.value = 0; },
+      pattern(d) { if (rnd() < 0.75) { const s = [-0.42, -0.14, 0.14, 0.42], a = (rnd() * 3) | 0; s.forEach((p, i) => put('tile', p, 0, 0, { fin: i !== a && i !== a + 1, ph: i })); crumbs((s[a] + s[a + 1]) / 2, 4, -0.1); return 1.1; } const p = rp(0.3); crumbs(p, 7, 0, arc(1.2)); return 0.8; } },
+
+    credits: { time: 15.5, look: 'void', skin: 'tennis', bg: 'credits', mod: { wind: false, drift: 0.6 },
+      enter() { A.show('hud', false); A.ui.fin(1); A.audio.sad(); this.st = 0; G.gap = 9; },
+      update() { if (this.st === 0 && W.t > 2.5) { this.st = 1; A.ui.fin(2); A.show('hud', true); word('КОНЕЦ', 1.75); G.gap = G.om * 1.5; A.audio.court(); } W.cred = Math.max(0, (W.t - 2.2) / 13); if (this.st === 1 && W.t > 14.3) { this.st = 2; A.audio.bark(); A.say('ГАВ!'); } },
+      pattern() { if (rnd() < 0.45) { word(pick(['ТИТРЫ', 'ФИНАЛ', 'СТОП', 'КОНЕЦ', 'УХОДИ', 'ХВАТИТ']), 2.15); return 1.35; } const a = rp(), L = 'АБВГДЖКМНПРСТФХЯ'; put('letter', a, 0, 0, { ch: pick(L), fall: true, face: rp(0.5) }); put('letter', other(a), 0.1, 0, { ch: pick(L), fall: true, face: rp(0.5) }); crumbs(rp(), 4, 0.25); return 0.95; } },
+
+    dog: { num: 3, name: 'Пасть собаки', time: 23, look: 'mouth', skin: 'tennis', set: 'dog', mod: { wind: false, drift: 0.8, zoom: 0.10 },
+      enter() { this.path = path(() => 95 + Math.abs(Math.sin(W.t * 6)) * 14, 300, 120); this.in = false; this.ch = [6.2, 10.6, 14.8, 18.6].map((t) => ({ t, g: (rnd() * 6) | 0, s: 0 })); this.toss = [8.4, 16.7]; this.open = 0.8; A.dog.root.position.z = -150; A.roach.play('peek', 0.1, { once: true }); A.roach.face = 'scream'; G.peekT = 1.2; G.gap = 9; A.audio.bark(); },
+      update(dt) {
+        const D = A.dog, t = W.t; let op = 0.34 + Math.sin(t * 6) * 0.012, gap = -1;
+        if (t < 1.35) { const k = t / 1.35; D.root.position.set(0, -8 * (1 - k) + Math.sin(k * 9) * 2 * (1 - k), -150 * (1 - k * k)); op = 0.62; }
+        else if (!this.in) { this.in = true; D.root.position.set(0, 0, 0); G.shake = 0.9; A.bam('ХВАТЬ!'); A.audio.chomp(); G.gap = G.om * 0.7; W.title(this); A.launch(0.8, 1.5); }
+        for (const c of this.ch) { const u = t - c.t; if (u > -1.7 && u < 0.7) { const cx = (c.g - 2.5) * 0.86 / R; gap = c.g; G.goal = u < 0.1 ? cx : null;
+            if (!c.s) { c.s = 1; A.say('Клац! Беги в щербину'); crumbs(cx, 5, Math.max(0, G.om * 1.15) - A.SPAWN); A.audio.growl(); }
+            A.mark(0, u < 0 ? cx : null, Math.min(1, (u + 1.7) * 2)); op = u < -0.12 ? M.lerp(0.34, 0.25, M.smoothstep(u, -1.7, -0.2)) + Math.sin(t * 40) * 0.004 : u < 0 ? M.lerp(0.25, 0.012, (u + 0.12) / 0.12) : u < 0.2 ? 0.012 : M.lerp(0.012, 0.34, Math.min(1, (u - 0.2) / 0.4));
+            if (u >= 0 && c.s === 1) { c.s = 2; A.mark(0, null); G.goal = null; G.shake = 0.7; A.audio.chomp(); if (Math.abs(G.phi - cx) > 0.175) { if (G.god) A.logHit('chomp'); else A.die('chomp'); } else { G.crumbs += 3; A.roach.face = 'happy'; G.faceT = 0.8; } } } }
+        this.open += (op - this.open) * (op < 0.03 ? 1 : 1 - Math.exp(-dt * 30)); D.update(dt, t, this.open, gap);
+        if (this.toss.length && t > this.toss[0]) { this.toss.shift(); A.launch(0.95, 2.1); G.shake = 0.35; A.audio.slurp(); }
+      },
+      leave() { G.goal = null; A.mark(0, null); const D = A.dog; A.audio.spit(); D.root.visible = true; tween(0.7, (k) => { D.root.position.set(0, -10 * k, -170 * k * k); D.update(0.016, k, 0.55, -1); }, () => { D.root.visible = false; }); },
+      blocked(ta) { return this.ch.some((c) => near(ta, c.t - W.t, 1.0, 0.6)) || this.toss.some((t) => near(ta, t - W.t, 0.3, 1.1)) || W.t + ta < 2.6; },
+      pattern(d) { const r = rnd(), a = rp();
+        if (r < 0.32) { put('bone', rp(0.2)); crumbs(rp(0.2), 5, -0.18, arc(1.15)); return 1.05; }
+        if (r < 0.62) { put('flea', a, 0, 0, { ph: rnd() * 6 }); if (rnd() < 0.5) put('flea', other(a), 0.18, 0, { ph: rnd() * 6 }); A.hint('flea', 'Блохи скачут!'); return 1.0; }
+        if (r < 0.8) { put('water', a); crumbs(a, 4, 0.2); return 0.85; } put('gum', a); crumbs(other(a), 4); return 0.85; } },
+
+    egg: { name: 'Яйцо?!', time: 18, look: 'day', skin: 'egg', mod: { drift: 1.1 },
+      enter() { this.path = path(() => (this.h ? 8 + Math.abs(Math.sin(W.t * 3.8)) * 9 : 190 + Math.sin(W.t) * 30), 420, -60); this.h = false; this.cr = 0; G.gap = G.om * 0.6; },
+      update(dt) {
+        if (!this.h) { this.cr = Math.max(this.cr, W.t / 8.6 * 1.0); A.skins.U.uCrack.value += (Math.min(1, this.cr) - A.skins.U.uCrack.value) * Math.min(1, dt * 6);
+          if (W.t > 8.6) { this.h = true; A.clear(); A.skins.set('chick'); A.bounce('chick'); A.bam('ЧИК!'); A.audio.crack(); A.audio.chick(); G.shake = 0.8; G.flash = 0.5; A.launch(0.9, 2.2); A.shards(); W.sub('Цып-цып', 'Держи равновесие'); Object.assign(G.mod, { spin: 0, wind: false, drift: 0.6 }); G.gap = G.om * 0.3; } }
+        else { const k = W.t - 8.6; W.drift = Math.sin(k * 1.9) * (0.24 + 0.022 * k) + Math.sin(k * 3.8) * 0.06; if (((k * 1.21) | 0) !== this.st) { this.st = (k * 1.21) | 0; A.audio.chick(); } } },
+      land() { this.cr += 0.13; if (!this.h) A.audio.crack(); },
+      blocked(ta) { return !this.h && ta + W.t > 7.9; },
+      pattern(d) { if (this.h) { crumbs(rp(0.34), 6, 0, null, rp(0.05)); return 0.75; } const r = rnd(), a = rp(); if (r < 0.4) { put('pebble', a); put('pebble', other(a), 0.1); return 1; } if (r < 0.7) { put('twig', rp(0.2), 0, 0, { s: 1.05 }); return 1.05; } put('bug', a); crumbs(other(a), 4); return 1; } },
+
+    wash: { num: 4, name: 'В стирку', time: 24.5, look: 'drum', skin: 'tennis', geo: 'drum', set: 'drum', bg: null, mod: { wind: false, drift: 0.5, edge: false, zoom: 0.06 },
+      enter() { this.fl = [6.8, 12.6, 18.6]; this.up = false; G.gap = G.om * 0.7; A.audio.hum(true); for (let i = 0; i < 40; i++) A.foamFx(); },
+      update(dt) { const t = W.t; A.drum.update(dt, G.om * dt * R, t); const z = -15 + Math.sin(t * 0.8) * 3, a = z / 44; A.ball.u.uPos.value.set(Math.sin(t * 0.63) * 3.4, R + 44 - 44 * Math.cos(a) + R - 0.1, z); if (rnd() < dt * 9) A.foamFx(true);
+        if (this.fl.length && t > this.fl[0]) { this.fl.shift(); this.up = !this.up; W.rollT = this.up ? Math.PI : 0; A.say(this.up ? 'ОТЖИМ! Вверх ногами' : 'Обратно!'); A.launch(1.15, 2.7, 'flip'); G.shake = 0.6; A.audio.spinUp(); } },
+      leave() { W.rollT = 0; A.audio.hum(false); A.ball.u.uPos.value.set(0, 0, 0); },
+      blocked(ta) { return this.fl.some((t) => near(ta, t - W.t, 0.35, 1.45)); },
+      pattern(d) { const r = rnd(), a = rp();
+        if (r < 0.24) { put('sock', a); if (rnd() < 0.5) put('sock', other(a, 0.5), 0.08); return 1.0; }
+        if (r < 0.46) { put('rib', 0); crumbs(rp(0.2), 5, -0.18, arc(1.15)); return 1.1; }
+        if (r < 0.66) { const s = pick([1, -1]); put('button', s * 0.5, 0, 0, { vx: -s * M.randFloat(0.28, 0.42) }); A.hint('button', 'Пуговица катится!'); return 1.0; }
+        if (r < 0.82) { put('foam', a); put('foam', other(a, 0.42), 0.06); if (rnd() < 0.5) put('sock', a, 0.32); else crumbs(a, 5, 0.12); return 1.05; }
+        put('bubble', a); crumbs(a, 9, 0.2, (u) => 2.6 + Math.sin(u * 9) * 0.3, rp(0.02), 0.16); A.hint('bubble', 'Лови пузырь!'); return 1.5; } },
+
+    dung: { name: 'Теперь твоя очередь', time: 13.5, look: 'day', skin: 'tennis', geo: 'flat', set: 'floor', mod: { wind: false, drift: 0, edge: false, spin: -1 },
+      enter() { this.path = path(-R, 70, -260); this.bx = 0.02; G.gap = G.om * 0.9; A.say('Кати мяч! Держись под серединой'); },
+      update(dt) { const g = Math.min(1, W.t / 2), d = this.bx - G.phi; this.bx += (d * 0.85 + 0.05 * Math.sin(W.t * 1.3) + 0.03 * Math.sin(W.t * 2.9)) * dt * g; this.bx = M.clamp(this.bx, -0.5, 0.5); G.edgeV = d; const k = Math.sin(W.t * 11) * 0.02; A.ball.u.uPos.value.set(this.bx * R, R * 2 + k, -4.05); A.floor.u.uS.value += G.om * dt * R; G.goal = this.bx + M.clamp(this.bx * 0.5, -0.05, 0.05);
+        if (Math.abs(d) > 0.36) { if (G.god) { A.logHit('rolled'); this.bx = G.phi; } else A.die('rolled'); } },
+      leave() { A.ball.u.uPos.value.set(0, 0, 0); G.goal = null; G.edgeV = null; },
+      pattern(d) { const r = rnd(), a = rp(0.4); if (r < 0.4) { put('twig', this.bx + rp(0.1), 0, 0, { s: 1 }); return 1.3; } if (r < 0.65) { put('pebble', this.bx + 0.33); put('pebble', this.bx - 0.33, 0.1); return 1.15; } crumbs(this.bx, 6, 0, null, rp(0.03)); return 1.0; } },
+
+    space: { num: 5, name: 'Слишком сильно', time: 27, look: 'space', skin: 'planet', bg: 'space', mod: { jt: 1.75, jh: 3.0, wind: false, drift: 0.45, zoom: 0.14, run: 0.62, blow: 0.12, speed: 0.92 },
+      enter() { G.gap = G.om * 0.9; this.hot = false; A.hint('space', 'Невесомость: прыжок длинный'); A.audio.space(true); },
+      update(dt) { const left = this.time - W.t; if (left < 2.6) { if (!this.hot) { this.hot = true; A.say('Падаем домой!'); A.audio.spinUp(); } const h = 1 - left / 2.6; A.skins.U.uHeat.value = h; G.shake = Math.max(G.shake, 0.25 * h); for (let i = 0; i < 3; i++) if (rnd() < h) A.fire(); } },
+      leave() { A.audio.space(false); },
+      blocked(ta) { return ta + W.t > this.time - 1.6; },
+      pattern(d) { const r = rnd(), a = rp();
+        if (r < 0.34) { put('crater', a); crumbs(a, 7, -0.42, arc(2.9), 0, 0.16); return 1.5; }
+        if (r < 0.62) { put('meteor', a, -0.25, 0, { fall: true }); if (rnd() < 0.6) put('meteor', other(a), 0.05, 0, { fall: true }); A.hint('meteor', 'Метеориты!'); return 1.2; }
+        if (r < 0.84) { put('sat', rp(0.12)); crumbs(rp(0.2), 5, -0.14); A.hint('sat', 'Спутник! Пригнись'); return 1.2; } crumbs(rp(0.3), 9, 0, arc(2.6), rp(0.03), 0.17); return 1.3; } },
+  };
+  for (const k in S) Object.assign(S[k], { id: k, geo: S[k].geo || 'ball', bg: S[k].bg === undefined ? 'court' : S[k].bg });
+
+  /** Слово из объёмных букв падает поперёк пути: перепрыгнуть или обежать с краю. */
+  function word(s, al) { const w = 0.182, n = s.length, k = Math.min(1, 6 / n) * (n > 5 ? 0.92 : 1), c = n > 4 ? 0 : rp(0.15); [...s].forEach((ch, i) => put('letter', c + (i - (n - 1) / 2) * w * k, al - A.SPAWN + Math.abs(i - (n - 1) / 2) * 0.012, 0, { ch, fall: true, d: i * 0.07, s: 1.02 * k, face: 0, big: true })); }
+
+  // -------------------------------------------------------------- подлянка: счётчик отваливается, муха тащит печеньку
+  function hudBreak() { const ds = A.ui.breakHud(); A.audio.crack(); setTimeout(() => { if (G.state !== 'play') return; ds.forEach((ch, i) => put('letter', (i - (ds.length - 1) / 2) * 0.24, 1.55 - A.SPAWN + i * 0.05, 0, { ch, fall: true, s: 1.15, face: rp(0.4), hud: true })); A.say('Счётчик отвалился!'); }, 620); W.fix = 8.5; }
+
+  // -------------------------------------------------------------- ход истории
+  const ORDER = ['court', 'orange', 'hedgehog', 'disco', 'credits', 'dog', 'egg', 'wash', 'dung', 'space'];
+  function lapQueue() { const nb = shuf(['orange', 'hedgehog', 'disco']).slice(0, 2), bl = shuf([nb, ['dog'], ['wash'], ['space']]), pr = shuf(['credits', 'egg', 'dung']), q = ['court']; bl.forEach((b, i) => { q.push(...b); if (pr[i]) q.push(pr[i]); }); return q; }
+
+  Object.assign(W, {
+    S, ORDER, worlds: ['court', 'orange', 'dog', 'wash', 'space'],
+    title(s) { A.ui.title(s.num ? `мир ${s.num}` : W.lap && s.id === 'court' ? `круг ${W.lap + 1}` : '', s.id === 'court' && W.lap ? 'Снова корт?' : s.name); if (s.num) A.seen(s.id); },
+    sub(a, b) { A.ui.title(b, a); },
+    /** Сбросить всё к корту (меню, проигрыш). */
+    reset() { if (W.cur?.leave) W.cur.leave(); W.tweens.forEach((t) => t.end?.()); W.tweens = []; W.cur = null; W.roll = W.rollT = W.drift = 0; W.fix = 0; W.lap = 0; W.leg = 0; view(S.court); A.dog.root.visible = false; A.ui.fin(0); A.ui.fixHud(); G.goal = null; G.edgeV = null; G.mod = { ...MOD }; },
+    begin(id) { W.lap = 0; W.queue = ORDER.slice(ORDER.indexOf(id)); W.enter(S[W.queue.shift()], true); },
+    next() { if (!W.queue.length) { W.lap++; W.queue = lapQueue(); } W.enter(S[W.queue.shift()]); },
+    enter(s, first) {
+      if (W.cur?.leave) W.cur.leave(); const was = W.cur; A.clear(); W.cur = s; W.t = 0; W.leg = 0; W.drift = 0; G.mod = { ...MOD, ...s.mod }; if (W.fix) { W.fix = 0; A.ui.fixHud(); } view(s); G.gap = 0.9;
+      if (s.rally) { if (!was?.rally) { rally.reset(); rally.yaw = rally.yaw0 = 0; rally.turnT = -1; rally.live = true; A.gfx.court.first = true; } } else { rally.live = false; rally.turnT = -1; rally.yaw = rally.yaw0 = 0; A.gfx.court.first = true; }
+      if (was && !s.rally && s.id !== 'credits' && s.id !== 'dog' && s.id !== 'space') { G.flash = Math.max(G.flash, 0.75); A.launch(0.95, 2.2, 'flip'); G.shake = 0.7; A.audio.whoosh(); }
+      if (was && s.id === 'space') A.strike(false); if (was && s.id === 'court' && !was.rally) { A.strike(false); G.omT = Math.min(1.95, G.omT + 0.08); }
+      s.enter?.(); if (s.id !== 'dog' && s.id !== 'credits' && !(first && s.id === 'court')) W.title(s);
+    },
+    onStrike() { W.leg++; const s = W.cur; if (s?.rally && W.leg >= (W.lap && s.id === 'court' ? 1 : s.legs)) W.next(); },
+    update(dt) {
+      const s = W.cur; for (const t of W.tweens) { t.t += dt; t.f(Math.min(1, t.t / t.T)); if (t.t >= t.T) { t.end?.(); t.dead = 1; } } W.tweens = W.tweens.filter((t) => !t.dead); W.roll += (W.rollT - W.roll) * (1 - Math.exp(-dt * 4.2)); if (!s || G.state !== 'play') return;
+      W.t += dt; W.beat = (W.beat || 0) + dt; s.update?.(dt); if (G.state !== 'play') return; if (W.fix) { W.fix -= dt; if (W.fix <= 0) { W.fix = 0; A.ui.fixHud(); A.audio.record(); } } if (s.time && W.t > s.time) W.next();
+    },
+    blocked(ta) { const s = W.cur; if (!s) return false; return !!s.blocked?.(ta) || (s.time && W.t + ta > s.time - 0.3); },
+    /** Сколько метров до следующего нумерованного мира и какой он. */
+    toNext() { const s = W.cur; if (!s) return null; let sec = s.rally ? (rally.T - rally.t) + Math.max(0, s.legs - W.leg - 1) * rally.T : Math.max(0, s.time - W.t), i = 0; while (i < W.queue.length && !S[W.queue[i]].num) { const q = S[W.queue[i++]]; sec += q.time || rally.T; } const n = W.queue[i] ? S[W.queue[i]] : null; return n ? { m: Math.max(5, Math.round(sec * G.om * 3.9)), id: n.id, name: n.name } : null; },
+  });
+
+  function view(s) { G.geo = s.geo; A.skins.set(s.skin); A.setBg(s.bg); A.dog.root.visible = s.set === 'dog'; A.drum.root.visible = s.set === 'drum'; A.floor.root.visible = s.set === 'floor'; A.look(LOOKS[s.look]); A.bounce(s.geo === 'ball' ? s.skin : s.geo); if (s.geo === 'ball') A.ball.u.uPos.value.set(0, 0, 0); }
+  return W;
+}

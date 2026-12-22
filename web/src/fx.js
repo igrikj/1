@@ -14,6 +14,7 @@ export class Fx {
           if (vT < 0.5) { float y = vU.y + (vU.x * vU.x - 0.4) * 0.7; a = smoothstep(0.16, 0.06, abs(y)) * smoothstep(1.0, 0.7, abs(vU.x)); }        // ворсинка
           else if (vT < 1.5) { float st = max(0.0, 1.0 - abs(vU.x) * 9.0) * (1.0 - abs(vU.y)) + max(0.0, 1.0 - abs(vU.y) * 9.0) * (1.0 - abs(vU.x)); a = clamp(st + smoothstep(0.5, 0.0, r) * 0.9, 0.0, 1.0); c *= 1.0 + 2.0 * smoothstep(0.35, 0.0, r); }   // искра
           else if (vT < 2.5) { a = smoothstep(1.0, 0.1, r) * 0.5; }                                                       // пыль
+          else if (vT > 3.5) { float e = max(abs(vU.x) * 0.9 + vU.y * 0.5, -vU.y); a = smoothstep(0.62, 0.56, e); c *= 0.75 + 0.4 * vU.y + 0.25; }                       // скорлупа
           else { a = smoothstep(1.0, 0.86, r); c = mix(c, vec3(2.4), smoothstep(0.4, 0.2, length(vU - vec2(-0.3, 0.35)))); }                    // брызги
           a *= vC.a; if (a < 0.01) discard; gl_FragColor = vec4(c, a); }` });
     this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 40; scene.add(this.mesh);

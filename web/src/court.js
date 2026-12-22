@@ -15,14 +15,15 @@ const COMMON_VS = `varying vec3 vP, vN; varying vec3 vC; varying vec2 vUv;
 #define COL vec3(1.0)
 #endif
 void main(){ vec4 p = modelMatrix * vec4(position, 1.0); vP = p.xyz; vN = mat3(modelMatrix) * normal; vC = COL; vUv = uv; gl_Position = projectionMatrix * viewMatrix * p; }`;
-const COMMON_FS = `varying vec3 vP, vN, vC; varying vec2 vUv; uniform vec3 uSunW; uniform float uTime; uniform sampler2D uNoise; ${GLSL_NOISE}
-  vec4 emit(vec3 c){ float d = distance(vP, cameraPosition); c = mix(c, vec3(0.50, 0.70, 0.95), 1.0 - exp(-d * 0.000085)); return vec4(c, d * 0.001); }
+const COMMON_FS = `varying vec3 vP, vN, vC; varying vec2 vUv; uniform vec3 uSunW; uniform float uTime, uDisco; uniform sampler2D uNoise; ${GLSL_NOISE}
+  vec4 emit(vec3 c){ float d = distance(vP, cameraPosition);
+    if (uDisco > 0.0) { vec3 k = vec3(0.0); for (int i = 0; i < 6; i++) { float a = float(i) * 1.7 + uTime * (0.8 + 0.2 * float(i)); vec3 q = vec3(sin(a) * 900.0, 500.0 * (0.5 + 0.5 * sin(a * 0.7)), cos(a * 0.8 + float(i)) * 1700.0); vec3 h = 0.5 + 0.5 * cos(vec3(0.0, 2.1, 4.2) + float(i) * 1.3 + uTime); k += h * h * smoothstep(620.0, 80.0, length((vP - q) * vec3(1.0, 0.6, 1.0))); } c = c * (vec3(0.10, 0.07, 0.20) + k * 1.5) + k * 0.05; d *= 1.0; vec3 fogc = vec3(0.06, 0.02, 0.14); return vec4(mix(c, fogc, 1.0 - exp(-d * 0.00012)), d * 0.001); } c = mix(c, vec3(0.50, 0.70, 0.95), 1.0 - exp(-d * 0.000085)); return vec4(c, d * 0.001); }
 `;                                               // альфа = расстояние / 1000
 
 export class Court {
   constructor(noise, skyGLSL) {
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(40, 1, 3, 12000);
-    const u = this.u = { uSunW: { value: new THREE.Vector3(-0.5, 0.75, 0.35).normalize() }, uTime: { value: 0 }, uNoise: { value: noise }, uBall: { value: new THREE.Vector4(0, 0, 10, 0) } };
+    const u = this.u = { uSunW: { value: new THREE.Vector3(-0.5, 0.75, 0.35).normalize() }, uTime: { value: 0 }, uNoise: { value: noise }, uBall: { value: new THREE.Vector4(0, 0, 10, 0) }, uDisco: { value: 0 } };
     const mat = (fs, o = {}) => new THREE.ShaderMaterial({ uniforms: u, vertexShader: COMMON_VS, fragmentShader: COMMON_FS + fs, ...o });
     const add = (g, m) => { const x = new THREE.Mesh(g, m); x.frustumCulled = false; this.scene.add(x); return x; };
 

@@ -343,6 +343,21 @@ def c_slip(t):
     return P
 
 
+def c_surf(t):
+    """Едет верхом: ноги враскоряку, лапы ловят баланс."""
+    P = Pose()
+    s, c = np.sin(pi2 * t), np.cos(pi2 * t)
+    P.t('hips', .05 * s, -.17 + .03 * np.cos(2 * pi2 * t), 0)
+    P.r('hips', -6, 18, 7 * s)
+    P.r('spine', 4 + 3 * c, 0, -8 * s)
+    P.r('chest', 2, -8, -7 * s)
+    P.r('head', 0, -12 + 6 * c, 5 * s)
+    for n, o, k in SIDES:
+        P.foot(n, .34, .12, .06 * k, 0, 26, knee=.9)
+        P.arm(n, 128 + 24 * np.sin(pi2 * t + (0 if k > 0 else np.pi)), 12 + 10 * c, 14 * c * k, 8)
+    return P
+
+
 def c_dance(t):
     """Победный танец: лапы вверх, попа виляет."""
     P = Pose()
@@ -381,7 +396,7 @@ def c_tired(t):
 
 CLIPS = [('run', c_run, .5, 1), ('sprint', c_sprint, .4, 1), ('idle', c_idle, 2.6, 1), ('peek', c_peek, 1.1, 0), ('jump', c_jump, .75, 0),
          ('land', c_land, .3, 0), ('flip', c_flip, .95, 0), ('duck', c_duck, .36, 1), ('teeter', c_teeter, .7, 1), ('hit', c_hit, .9, 0),
-         ('fall', c_fall, .55, 1), ('sticky', c_sticky, .8, 1), ('slip', c_slip, .5, 1), ('dance', c_dance, 1.0, 1), ('tired', c_tired, 1.6, 1)]
+         ('fall', c_fall, .55, 1), ('sticky', c_sticky, .8, 1), ('slip', c_slip, .5, 1), ('surf', c_surf, 1.2, 1), ('dance', c_dance, 1.0, 1), ('tired', c_tired, 1.6, 1)]
 
 
 def add(g, idx):
