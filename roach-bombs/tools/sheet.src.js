@@ -1,0 +1,11 @@
+import * as THREE from 'three';
+import glb from '../client/assets/roach.glb'; import lods from '../client/assets/roach-lods.bin';
+globalThis.__FILES = { 'roach.glb': glb, 'roach-lods.bin': lods };
+import { loadCrowd, CLIPS } from '../client/crowd.js';
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(innerWidth, innerHeight); document.body.style.margin = 0; document.body.append(r.domElement); r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = true;
+const s = new THREE.Scene(); s.background = new THREE.Color('#d9b98c'); const h = new THREE.HemisphereLight('#fff4e0', '#8a6a48', 1.5), sun = new THREE.DirectionalLight('#fff0d8', 3); sun.position.set(-6, 14, 8); sun.castShadow = true; Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20 }); sun.shadow.mapSize.set(2048, 2048); s.add(h, sun);
+const f = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({ color: '#c9b08c' })); f.rotation.x = -Math.PI / 2; f.receiveShadow = true; s.add(f);
+const cam = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.1, 200); cam.position.set(0, 9, 34); cam.lookAt(0, 2.5, 0); cam.updateMatrixWorld();
+const c = await loadCrowd(); s.add(c.obj); const v = new THREE.Vector3(), names = Object.keys(CLIPS);
+c.begin(); names.forEach((n, i) => { const L = c.clip[n].dur; [0.2, 0.55].forEach((k, q) => { const o = { x: (i - 4.5) * 3, y: 0, z: q * 6 - 4, yaw: q ? 0.5 : Math.PI + 0.5, a: { name: n, t: L * k }, b: { name: n, t: 0 }, mix: 0 }; c.add(o, q ? 0 : i % 3); const m = new THREE.Mesh(new THREE.SphereGeometry(0.32), new THREE.MeshStandardMaterial({ color: '#111' })); if (!q) { m.position.copy(c.back(o, v)); s.add(m); } }); }); c.end(cam, sun.position.clone().normalize(), sun);
+r.render(s, cam); window.ready = true;

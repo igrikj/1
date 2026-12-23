@@ -1,0 +1,17 @@
+{
+  "name": "roach-bombs",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "«Свои тараканы»: найди друзей в толпе и подорви их",
+  "scripts": {
+    "start": "node server/start.js",
+    "test": "node --test",
+    "build:lods": "node tools/lods.js",
+    "build:solo": "node tools/build-solo.js",
+    "build:windows": "node tools/build-windows.js"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": { "three": "0.170.0", "ws": "^8.23.4" },
+  "devDependencies": { "esbuild": "^0.28.2", "meshoptimizer": "^0.22.0" }
+}

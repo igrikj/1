@@ -1,0 +1,112 @@
+// Правила раунда. Ничего не знает о сети: этот же код работает и в одиночной пробе внутри браузера.
+import { CFG, ACT, BTN } from '../shared/config.js';
+import { HX, HZ, FOODS, free, near } from '../shared/map.js';
+import { newBody, stepBody } from '../shared/body.js';
+import { botBrain, fakeBrain, dist } from './brain.js';
+
+const rng = (a) => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const NONE = { mx: 0, mz: 0, btn: 0 };
+
+export class Game {
+  /** people: [{ id, name, fake }] */
+  constructor({ seed = 1, people = [], crowd = CFG.CROWD } = {}) {
+    this.rnd = rng(seed); this.t = CFG.ROUND; this.over = null; this.ev = [];
+    this.ents = []; const n = Math.max(crowd, people.length * 4);
+    for (let i = 0; i < n; i++) {
+      let x, z, k = 0; do { x = (this.rnd() * 2 - 1) * (HX - 2); z = (this.rnd() * 2 - 1) * (HZ - 2); } while (k++ < 200 && (!free(x, z, 1.2) || this.ents.some((e) => Math.hypot(e.b.x - x, e.b.z - z) < 2.2)));
+      // разная начальная задержка, чтобы толпа не стартовала по команде
+      this.ents.push({ i, b: newBody(x, z, this.rnd() * 6.283 - Math.PI), act: 0, actT: 0, emo: null, stun: 0, shame: 0, bomb: null, dead: false, pl: null, mind: { wait: this.rnd() * 2.5 } });
+    }
+    this.players = new Map(); const spots = [...this.ents].sort(() => this.rnd() - 0.5);
+    for (const p of people) {
+      const e = spots.pop(), pl = { id: p.id, name: p.name, fake: !!p.fake, e, q: [], last: NONE, miss: 0, ack: 0, cd: 3, eat: 0, list: [], pts: 0, kills: 0, bots: 0, ate: 0, by: null, ev: [] };
+      e.pl = pl; this.newList(pl); this.players.set(p.id, pl);
+    }
+    this.men = people.length;
+  }
+  newList(p) { const old = p.list0 || [], all = FOODS.map((_, i) => i).filter((i) => !old.includes(i)).sort(() => this.rnd() - 0.5); p.list0 = all.slice(0, CFG.LIST); p.list = [...p.list0]; }
+  alive() { return [...this.players.values()].filter((p) => !p.e.dead); }
+  nearest(e, max) { let o = null, d = max; for (const x of this.ents) if (x !== e && !x.dead && !x.bomb) { const q = dist(x, e); if (q < d) { d = q; o = x; } } return o; }
+
+  // --- действия игроков
+  input(id, list) {
+    const p = this.players.get(id); if (!p || !Array.isArray(list)) return;
+    for (const a of list.slice(0, 12)) { if (!Array.isArray(a) || !a.every(Number.isFinite) || a.length !== 4) continue; const [s, x, z, btn] = a; if (s > p.ack && !(p.q.length && s <= p.q[p.q.length - 1].s)) p.q.push({ s, mx: Math.max(-1, Math.min(1, x / 100)), mz: Math.max(-1, Math.min(1, z / 100)), btn: btn & 7 }); }
+    if (p.q.length > 15) p.q.splice(0, p.q.length - 6);
+  }
+  emote(e, name) { if (!e || e.dead || e.stun > 0 || e.shame > 0 || !['dance', 'peek'].includes(name)) return; e.emo = name; e.emoT = name === 'dance' ? 2.5 : 1.8; }
+  /** Прицепить свою бомбу или передать ту, что тикает на тебе. */
+  plant(e, i) {
+    const p = e.pl, o = this.ents[i]; if (!p || e.dead || !o || o === e || o.dead || e.stun > 0 || e.shame > 0 || dist(e, o) > CFG.REACH + 0.5) return false;
+    if (e.bomb && e.bomb.t <= CFG.TICK) return this.pass(e, o);
+    if (p.cd > 0) return false;
+    if (o.bomb) { p.ev.push({ k: 'busy' }); return false; }
+    o.bomb = { t: CFG.FUSE, own: p, passed: false }; p.cd = CFG.CD; p.ev.push({ k: 'planted', i }); return true;
+  }
+  pass(e, o) {
+    const b = e.bomb; if (!b || o.bomb || o.dead) return false;
+    e.bomb = null; o.bomb = b; b.t = Math.max(b.t, CFG.PASS); b.passed = true; if (e.pl) b.own = e.pl;
+    this.ev.push({ k: 'pass', i: e.i, o: o.i }); return true;
+  }
+  /** Игрок ушёл: его таракан незаметно становится обычным. */
+  leave(id) { const p = this.players.get(id); if (!p) return; p.e.pl = null; p.gone = true; this.players.delete(id); }
+
+  step() {
+    if (this.over) return; const dt = CFG.DT; this.t -= dt;
+    for (const e of this.ents) {
+      if (e.dead) continue; const p = e.pl; let i;
+      if (p && !p.fake) { // при потере связи последнее нажатие держится недолго
+        if (p.q.length > 5) { const s = p.q.shift(); p.ack = s.s; }
+        const c = p.q.shift(); if (c) { p.last = c; p.ack = c.s; p.miss = 0; } else if (++p.miss > 9) p.last = NONE; else if (p.last.btn & BTN.jump) p.last = { ...p.last, btn: p.last.btn & ~BTN.jump };
+        i = p.last;
+      } else i = e.stun > 0 || e.shame > 0 ? NONE : p ? fakeBrain(this, e, dt) : botBrain(this, e, dt);
+      if (e.dead) continue;
+      e.stun -= dt; e.shame -= dt; const held = e.stun > 0 || e.shame > 0, move = Math.hypot(i.mx, i.mz) > 0.1;
+      const food = !held && !move && i.btn & BTN.eat && e.b.y === 0 ? FOODS.findIndex((f) => near(f, e.b.x, e.b.z)) : -1;
+      if (e.emo) { e.emoT -= dt; if (move || held || i.btn & (BTN.jump | BTN.eat) || e.emoT <= 0) e.emo = null; }
+      stepBody(e.b, { mx: i.mx, mz: i.mz, run: i.btn & BTN.run, jump: i.btn & BTN.jump }, held, dt);
+      const v = Math.hypot(e.b.vx, e.b.vz), tick = e.bomb && e.bomb.t <= CFG.TICK;
+      e.act = e.stun > 0 ? ACT.hit : e.shame > 0 ? ACT.tired : e.b.y > 0 ? ACT.jump : v > 5 ? ACT.run : v > 0.6 ? ACT.walk : food >= 0 ? ACT.eat : e.emo ? ACT[e.emo] : tick ? ACT.bomb : ACT.idle;
+      if (p) {
+        p.cd = Math.max(0, p.cd - dt); const k = p.list.indexOf(food);
+        if (k >= 0) { p.eat += dt; if (p.eat >= CFG.EAT) { p.eat = 0; p.list.splice(k, 1); p.ate++; p.pts += CFG.PTS.food; const all = !p.list.length; if (all) { p.pts += CFG.PTS.list; this.newList(p); } p.ev.push({ k: 'ate', f: food, all }); } } else p.eat = 0;
+      }
+    }
+    for (const e of this.ents) if (e.bomb && !e.dead) { const b = e.bomb, was = b.t; b.t -= dt; if (was > CFG.TICK && b.t <= CFG.TICK && e.pl) e.pl.ev.push({ k: 'onme' }); if (b.t <= 0) this.boom(e); }
+    const live = this.alive();
+    if (this.t <= 0 || (this.men > 1 ? live.length <= 1 : !live.length)) this.finish(live);
+  }
+
+  boom(e) {
+    const b = e.bomb, own = b.own; e.bomb = null; e.dead = true;
+    if (e.pl) {
+      const p = e.pl; p.by = own === p ? null : own.name; p.ev.push({ k: 'dead', by: own === p ? 'своя же бомба' : '' });
+      if (own !== p) { own.pts += CFG.PTS.kill; own.kills++; own.ev.push({ k: 'kill', name: p.name }); }
+      this.ev.push({ k: 'boom', i: e.i, x: r2(e.b.x), z: r2(e.b.z), who: p.name });
+    } else {
+      this.ev.push({ k: 'boom', i: e.i, x: r2(e.b.x), z: r2(e.b.z), who: null });
+      if (!b.passed) { own.pts += CFG.PTS.bot; own.bots++; own.cd = CFG.CD_MISS; own.ev.push({ k: 'miss' }); if (!own.e.dead && !own.gone) { own.e.shame = CFG.SHAME; own.e.emo = null; } }
+    }
+    for (const o of this.ents) {
+      if (o.dead) continue; const d = dist(o, e), ux = (o.b.x - e.b.x) / (d || 1), uz = (o.b.z - e.b.z) / (d || 1);
+      if (d < CFG.BLAST) { o.stun = CFG.STUN; o.b.vx += ux * 9; o.b.vz += uz * 9; }
+      if (d < CFG.FLEE && (!o.pl || o.pl.fake) && this.rnd() < 0.75) { const a = Math.atan2(ux, uz) + (this.rnd() - 0.5) * 1.4; Object.assign(o.mind, { flee: 0.6 + this.rnd() * 1.6, fx: Math.sin(a), fz: Math.cos(a), wait: 0 }); }
+    }
+  }
+  finish(live) {
+    const last = this.men > 1; for (const p of live) if (last) { p.pts += CFG.PTS.alive; }
+    this.over = { why: this.t <= 0 ? 'time' : 'last', rows: [...this.players.values()].map((p) => ({ id: p.id, name: p.name, i: p.e.i, pts: p.pts, kills: p.kills, bots: p.bots, ate: p.ate, alive: !p.e.dead, by: p.by })).sort((a, b) => b.pts - a.pts) };
+  }
+
+  // --- что видно по сети
+  /** Общая картина: пять чисел на таракана, без намёка на то, кто из них человек. */
+  common() {
+    const e = []; for (const o of this.ents) { if (o.dead) { e.push(0, 0, 0, 0, -1); continue; } e.push(Math.round(o.b.x * 50), Math.round(o.b.z * 50), Math.round(o.b.yaw * 100), Math.round(o.b.y * 50), o.act + (o.bomb && o.bomb.t <= CFG.TICK ? 16 : 0)); }
+    return { left: Math.max(0, Math.ceil(this.t)), men: this.alive().length, all: this.men, e };
+  }
+  personal(p) {
+    const b = p.e.b; return { i: p.e.i, dead: p.e.dead, ack: p.ack, b: [b.x, b.z, b.yaw, b.vx, b.vz, b.y, b.vy, b.jump].map((v) => Math.round(v * 1000) / 1000), lock: p.e.stun > 0 || p.e.shame > 0, cd: r2(p.cd), eat: r2(p.eat / CFG.EAT), list: p.list, done: p.list0.filter((x) => !p.list.includes(x)), pts: p.pts, fuse: p.e.bomb && p.e.bomb.t <= CFG.TICK ? r2(p.e.bomb.t) : 0 };
+  }
+  who() { return [...this.players.values()].map((p) => [p.e.i, p.name]); }
+}
+const r2 = (v) => Math.round(v * 100) / 100;
