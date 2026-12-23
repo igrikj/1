@@ -13,7 +13,7 @@ export async function startApp({ connect, solo = false }) {
   const world = new World($('#c')), mic = new Mic();
   const A = window.app = { world, last: null, id: null, lobby: null, play: false, solo };
   const hud = A.hud = new Hud(A);
-  const touch = matchMedia('(pointer: coarse)').matches;
+  const touch = matchMedia('(pointer: coarse)').matches; document.body.classList.toggle('touch', touch);
   const q = new URLSearchParams(location.search); if (q.get('q')) { world.auto = false; world.quality({ high: 0, mid: 1, low: 3 }[q.get('q')] ?? 1); }
   let net = null, seq = 0, acc = 0, pend = [], final = null, stage = 0, gHold = 0, micSent = false;
   const pos = { x: 14.5, z: -2.6 }, prev = { x: 14.5, z: -2.6 }, err = { x: 0, z: 0 };

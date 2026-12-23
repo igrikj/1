@@ -4,8 +4,7 @@ import { CFG, TRAITS, TRAIT_OPEN, BOWS, ORDERS } from '../shared/config.js';
 import { L } from '../shared/lines.js';
 import {
   DOORS, SEATS, COUPLE_SEATS, SOFA_SEATS, MIC, DJ, DANCE, PHOTO_ZONE, PHOTO_CAM, TAXI, COLD, CLOAK,
-  SHELF, BAR, SPAWN, DRINK_SPOTS, inRect, moveStep, canSee, forward, yawTo, angDiff,
-} from '../shared/map.js';
+  SHELF, BAR, SPAWN, DRINK_SPOTS, inRect, moveStep, canSee, forward, yawTo, angDiff, isFree } from '../shared/map.js';
 import { KINDS, KIND_IDS, FOOD_SPOTS, CHAIR_SPOTS, CAKE_PIECES } from '../shared/props.js';
 import { Physics, pull, tether, pack } from './ragdoll.js';
 import { findPath, nearest } from './nav.js';
@@ -710,7 +709,16 @@ export class Game {
     return heard;
   }
 
+  /** Встал из-за стола: шаг вбок, чтобы не стоять сквозь стул. */
+  stepAside(n) {
+    const c = Math.cos(n.home.yaw), s = Math.sin(n.home.yaw);
+    for (const d of [0.62, -0.62]) {
+      const x = n.home.x + c * d + s * 0.15, z = n.home.z - s * d + c * 0.15;
+      if (isFree(x, z, 0.25)) { n.x = x; n.z = z; return; }
+    }
+  }
   watchful(n) {
+    if (this.t < (n.groggy || 0)) return false; // только проснулся и ничего не соображает
     return !n.gone && !n.body && !n.seated && !n.listen && !n.fight && !(n.blind > 0) && this.gorkoT <= 0 && !(n.grabbed > 0)
       && (COUNTED.has(n.key) || (n.cand !== undefined && n !== this.chosen && !n.sofa));
   }
@@ -851,7 +859,11 @@ export class Game {
 
     for (const p of this.players.values()) this.stepPlayer(p, dt);
     this.stepDoors();
-    for (const n of this.npcs) this.stepNpc(n, dt);
+    for (const n of this.npcs) {
+      const sat = n.anim === 's' || n.anim === 'sc';
+      this.stepNpc(n, dt);
+      if (sat && n.anim !== 's' && n.anim !== 'sc' && n.anim !== 'h' && !n.body && !n.gone && n.home?.table && dist(n, n.home) < 0.3) this.stepAside(n);
+    }
     this.stepBodies(dt);
     for (const o of [...this.npcs, ...this.players.values()]) this.phys.moveKin(o.kin, o.x, o.z, !o.body && !o.gone && !o.seated, !!(o.player && o.runT > 0));
     this.kins = [...this.npcs, ...this.players.values()].map((o) => o.kin);
@@ -981,7 +993,11 @@ export class Game {
         if (n.seen.has(b.sleepId)) continue;
         n.seen.add(b.sleepId);
         const mil = n.key === 'mil';
-        this.addSus(b.player ? 3 : mil ? CFG.SEE_FIRST_MIL : CFG.SEE_FIRST);
+        // куча тел с одного взгляда: полный испуг только от первого
+        const again = this.t - (n.gaspT ?? -99) < 6;
+        n.gaspT = this.t;
+        this.addSus(b.player || again ? 3 : mil ? CFG.SEE_FIRST_MIL : CFG.SEE_FIRST);
+        if (again) continue;
         this.say(n, this.pick(mil ? L.seenMil : L.seen));
         this.snd('gasp', n);
         for (const h of b.holders) if (!b.player && !(h.caughtT > this.t)) { h.caughtT = this.t + 20; this.tip(h, -15, 'Поймали с телом'); }
@@ -1138,6 +1154,7 @@ export class Game {
   }
 
   wake(n) {
+    n.groggy = this.t + CFG.GROGGY;
     const known = n.known;
     n.sleep = 0; n.ask = null;
     if (n.body) { [...n.holders].forEach((h) => this.tell(h, `${n.name} проснулся у вас в руках!`, 'bad')); this.unbody(n); }

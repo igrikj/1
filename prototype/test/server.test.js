@@ -12,17 +12,20 @@ function client(port, name, room) {
   return c;
 }
 
+/** Ждёт условие, а не время: под нагрузкой фиксированные паузы врут. */
+const until = async (f, what) => { const end = Date.now() + 8000; while (Date.now() < end) { try { if (f()) return; } catch { /* ещё не пришло */ } await wait(15); } throw new Error('не дождались: ' + what); };
+
 test('трое заходят в комнату, начинают игру, один выходит', async () => {
   const s = await startServer({ seed: 5 });
   try {
     const a = client(s.port, 'Аня', 'TEST'), b = client(s.port, 'Боря', 'test');
-    await a.ready; await b.ready; await wait(80);
-    const c = client(s.port, 'Боря', 'TEST'); await c.ready; await wait(80);
+    await a.ready; await b.ready; await until(() => a.last.lobby.players.length === 2, 'двое в лобби');
+    const c = client(s.port, 'Боря', 'TEST'); await c.ready; await until(() => a.last.lobby.players.length === 3, 'трое в лобби');
     assert.equal(a.last.lobby.players.length, 3);
     assert.equal(new Set(a.last.lobby.players.map((p) => p.name)).size, 3, 'имена не повторяются');
     b.send({ t: 'start' }); await wait(60);
     assert.equal(a.last.lobby.phase, 'lobby', 'начинает только хозяин');
-    a.send({ t: 'start' }); await wait(500);
+    a.send({ t: 'start' }); await until(() => b.last.begin && b.last.s?.p.length === 3, 'начало игры');
     assert.ok(b.last.begin && b.last.s);
     assert.equal(b.last.s.p.length, 3);
     assert.equal(b.last.begin.real, -1, 'честному игроку не присылают ответ');
@@ -30,14 +33,14 @@ test('трое заходят в комнату, начинают игру, од
     const x = b.last.s.me.x;
     let seq = 1;
     for (let i = 0; i < 20; i++) { b.send({ t: 'in', s: [[seq++, 0, 1, 0, 0, 0]] }); await wait(33); }
-    await wait(100);
+    await until(() => b.last.s.me.ack >= 18, 'подтверждение ввода');
     assert.ok(b.last.s.me.ack >= 18, 'ввод подтверждён');
     assert.ok(Math.abs(b.last.s.me.x - x) < 0.6);
     // мусор не роняет сервер
     b.ws.send('{{{'); b.send({ t: 'in', s: 'x' }); b.send({ t: 'in', s: [[1, 'a']] }); b.send({ t: 'k' }); b.send(null); b.send({ t: 'bet', n: 'q' });
-    c.ws.close(); await wait(200);
+    c.ws.close(); await until(() => a.last.s.p.length === 2 && a.last.roster.p.length === 2, 'уход третьего');
     assert.equal(a.last.s.p.length, 2);
-    const d = client(s.port, 'Вася', 'TEST'); await d.ready; await wait(200);
+    const d = client(s.port, 'Вася', 'TEST'); await d.ready; await until(() => d.last.begin && a.last.roster.p.length === 3, 'вход опоздавшего');
     assert.ok(d.last.begin, 'опоздавший сразу в игре');
     a.ws.close(); b.ws.close(); d.ws.close();
   } finally { await s.close(); }

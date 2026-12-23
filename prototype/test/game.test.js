@@ -294,3 +294,15 @@ test('гости не застревают и предметы не копятс
   assert.ok(g.props.size <= 85, `предметов ${g.props.size}`);
   for (const n of g.npcs) assert.ok(Number.isFinite(n.x) && n.x > -17 && n.x < 27 && Math.abs(n.z) < 10, n.name);
 });
+
+test('гость, который встал из-за стола, не стоит внутри стула', () => {
+  const { g } = make();
+  run(g, 0.6);
+  const n = g.N.pasha;
+  assert.equal(n.anim, 's');
+  g.startFight(n, g.N.gena);
+  run(g, 0.3);
+  assert.notEqual(n.anim, 's');
+  assert.ok(Math.hypot(n.x - n.home.x, n.z - n.home.z) > 0.5);
+  assert.ok(isFree(n.x, n.z, 0.25));
+});

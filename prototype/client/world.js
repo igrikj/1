@@ -17,7 +17,7 @@ export class World {
     const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.08;
     this.scene = new THREE.Scene();
-    this.scene.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture; this.scene.environmentIntensity = 0.42;
+    this.scene.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture; this.scene.environmentIntensity = 0.32;
     this.cam = new THREE.PerspectiveCamera(72, 1, 0.06, 150); this.scene.add(this.cam);
     this.hall = buildHall(this.scene);
     this.npc = []; this.pl = new Map(); this.props = new Map(); this.snaps = []; this.off = null;

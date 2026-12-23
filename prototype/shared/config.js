@@ -23,6 +23,7 @@ export const CFG = {
   HUG_TIME: 2.0,
   SLEEP: 100,
   SNORE: 25,
+  GROGGY: 8, // проснувшийся гость ещё не замечает тела вокруг
   PLAYER_SLEEP: 7,
   DROPS_DELAY: 12,
   TRAY_NOISE: 9,

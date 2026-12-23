@@ -35,7 +35,7 @@ export class Room {
     const c = this.conns.get(id);
     if (!c) return;
     this.conns.delete(id);
-    if (this.game && this.phase === 'play') { this.game.feed(`${c.name} ушёл.`); this.game.removePlayer(id); }
+    if (this.game && this.phase === 'play') { this.game.feed(`${c.name} ушёл.`); this.game.removePlayer(id); this.roster(); }
     if (this.host === id) this.host = this.conns.keys().next().value;
     if (!this.conns.size) this.emptyAt = Date.now();
     this.lobby();

@@ -170,9 +170,9 @@ export function buildHall(scene) {
   for (const [x0, z0, x1, z1, c] of [[-12, -9, 12, 9, '#f7f0e2'], [12, -9, 20, 0, '#e9eeea'], [20, -9, 25, -4, '#cfdbe1'], [-16, 3, -12, 9, '#d9d2c0']]) {
     const q = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), std({ color: c, roughness: 1, emissive: c, emissiveIntensity: 0.32 })); q.rotation.x = Math.PI / 2; q.position.set((x0 + x1) / 2, H, (z0 + z1) / 2); S.add(q);
   }
-  for (const x of [-8, -4, 0, 4, 8]) m.add(box(0.22, 0.16, 18, 0.02), '#6b4226', [x, H - 0.08, 0]);
+  for (const x of [-8, -4, 0, 4, 8]) tm.add(box(0.22, 0.16, 18, 0.02), '#6b4226', [x, H - 0.08, 0]);
   // крыша снаружи
-  m.add(box(24.6, 0.25, 18.6), '#4a2f2a', [0, H + 0.2, 0]).add(box(8.4, 0.25, 9.4), '#4a2f2a', [16.1, H + 0.2, -4.5]).add(box(5.4, 0.25, 5.4), '#4a2f2a', [22.6, H + 0.2, -6.5]);
+  tm.add(box(24.6, 0.25, 18.6), '#4a2f2a', [0, H + 0.2, 0]).add(box(8.4, 0.25, 9.4), '#4a2f2a', [16.1, H + 0.2, -4.5]).add(box(5.4, 0.25, 5.4), '#4a2f2a', [22.6, H + 0.2, -6.5]);
 
   // ---- окна с закатом и шторы ----
   const sky = canvasTex(256, 256, (x) => { const g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, '#20284f'); g.addColorStop(0.45, '#7a4a78'); g.addColorStop(0.75, '#f08a5d'); g.addColorStop(1, '#ffd08a'); x.fillStyle = g; x.fillRect(0, 0, 256, 256); x.fillStyle = '#1d2233'; for (let i = 0; i < 9; i++) { x.beginPath(); x.ellipse(i * 34, 262, 28, 34 + (i * 37) % 30, 0, 0, 7); x.fill(); } x.fillStyle = '#fff'; for (let i = 0; i < 16; i++) x.fillRect((i * 53) % 256, (i * 29) % 90, 1.6, 1.6); });
@@ -368,10 +368,10 @@ export function buildHall(scene) {
   const gm = gl.mesh(glass, false); gm.receiveShadow = false; S.add(gm);
 
   // ---- свет ----
-  const hemi = new THREE.HemisphereLight('#fff2dc', '#6b4a36', 0.75); scene.add(hemi);
+  const hemi = new THREE.HemisphereLight('#fff2dc', '#7a5540', 0.5); scene.add(hemi);
   const sun = new THREE.DirectionalLight('#ffe3b8', 1.65); sun.position.set(4 - 7, 17, 0.5 + 6); sun.target.position.set(4.5, 0, 0); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -21.5, right: 21.5, top: 12.5, bottom: -12.5, near: 1, far: 40 }); sun.shadow.normalBias = 0.035; sun.shadow.bias = -0.0004; scene.add(sun, sun.target);
   const lamp = (c, i, d, x, y, z) => { const l = new THREE.PointLight(c, i, d, 1.6); l.position.set(x, y, z); scene.add(l); return l; };
-  const L = { stage: lamp('#ffb0c8', 6, 7, 0, 2.7, -6.4), kitchen: lamp('#f2fbff', 8, 9, 16, 2.7, -5), cold: lamp('#9fd6ff', 6, 6, 22.5, 2.6, -6.5), yard: lamp('#ffce8a', 9, 14, 19, 3, 4.5), dance: lamp('#ffd9a0', 5, 8, 0, 2.6, -1.6) };
+  const L = { stage: lamp('#ffb0c8', 6, 7, 0, 2.7, -6.4), kitchen: lamp('#f2fbff', 8, 9, 16, 2.7, -5), cold: lamp('#9fd6ff', 2.5, 6, 22.5, 2.6, -6.5), yard: lamp('#ffce8a', 9, 14, 19, 3, 4.5), dance: lamp('#ffd9a0', 5, 8, 0, 2.6, -1.6) };
 
   // ---- торт ----
   const cake = buildCake(); put(cake.g, 8.6, 0.805, -7.2);
@@ -385,7 +385,7 @@ export function buildHall(scene) {
       const p = mood.party ? 1 : 0;
       if (p) { const h = (t * 0.35) % 1; L.dance.color.setHSL(h, 0.85, 0.6); L.stage.color.setHSL((h + 0.4) % 1, 0.85, 0.65); L.dance.intensity = 14 + Math.sin(t * 9) * 5; dance.material.emissive.setHSL(h, 0.7, 0.5); dance.material.emissiveIntensity = 0.35 + 0.2 * Math.sin(t * 9); }
       else { L.dance.color.set('#ffd9a0'); L.stage.color.set('#ffb0c8'); L.dance.intensity = 5; dance.material.emissiveIntensity = 0; }
-      hemi.intensity = mood.party ? 0.45 : 0.75; sun.intensity = mood.party ? 0.9 : 1.65;
+      hemi.intensity = mood.party ? 0.35 : 0.5; sun.intensity = mood.party ? 1 : 2.3;
     },
   };
 }
