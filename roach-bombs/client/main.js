@@ -63,7 +63,7 @@ export async function startApp({ connect, solo = false }) {
   }
   const at = (i) => { const e = S.ents[i]; return e ? vol(e.x, e.z) : 0; }, vol = (x, z) => 1 / (1 + (Math.hypot(x - eye.x, z - eye.z) / 11) ** 2), eye = new THREE.Vector3();
   function event(v) {
-    if (v.k === 'boom') { const k = vol(v.x, v.z); shock(v.x, v.z, k); fx.boom(v.x, v.z); sfx.boom(Math.min(1, k * 1.4)); S.shake = Math.max(S.shake, k * 0.9); if (S.ents[v.i]) S.ents[v.i].gone = true; if (S.phase === 'play') feed(v.who ? `Взорвали игрока: ${v.who}` : 'Погиб невиновный таракан'); }
+    if (v.k === 'boom') { const k = vol(v.x, v.z); shock(v.x, v.z, k); fx.boom(v.x, v.z); sfx.boom(Math.min(1, k * 1.4)); S.shake = Math.max(S.shake, k * 0.9); if (S.ents[v.i]) S.ents[v.i].gone = S.ents[v.i].dead = true; if (S.phase === 'play') feed(v.who ? `Взорвали игрока: ${v.who}` : 'Погиб невиновный таракан'); }
     if (v.k === 'pass' && (v.i === S.i || at(v.i) > 0.3)) sfx.pass();
     if (v.k === 'planted') { sfx.plant(); say('Бомба на месте. Уходи'); }
     if (v.k === 'busy') { sfx.no(); say('На нём уже есть бомба'); }
@@ -142,7 +142,7 @@ export async function startApp({ connect, solo = false }) {
   function remote(now) {
     const T = now - DELAY, q = S.snaps; let a = q[0], b = q[q.length - 1]; for (let i = 1; i < q.length; i++) if (q[i].at >= T) { a = q[i - 1]; b = q[i]; break; } else a = q[i];
     const k = a === b ? 1 : Math.max(0, Math.min(1, (T - a.at) / (b.at - a.at)));
-    S.ents.forEach((e, i) => { const o = i * 5, A = a.e, B = b.e, code = (k < 0.5 ? A : B)[o + 4]; e.gone = B[o + 4] < 0; if (e.gone || A[o + 4] < 0) return; e.x = (A[o] + (B[o] - A[o]) * k) / 50; e.z = (A[o + 1] + (B[o + 1] - A[o + 1]) * k) / 50; e.yaw = A[o + 2] / 100 + wrap((B[o + 2] - A[o + 2]) / 100) * k; e.y = (A[o + 3] + (B[o + 3] - A[o + 3]) * k) / 50; e.act = code & 15; e.bomb = !!(code & 16); });
+    S.ents.forEach((e, i) => { const o = i * 5, A = a.e, B = b.e, code = (k < 0.5 ? A : B)[o + 4]; e.gone = e.dead || B[o + 4] < 0; if (e.gone || A[o + 4] < 0) return; e.x = (A[o] + (B[o] - A[o]) * k) / 50; e.z = (A[o + 1] + (B[o + 1] - A[o + 1]) * k) / 50; e.yaw = A[o + 2] / 100 + wrap((B[o + 2] - A[o + 2]) / 100) * k; e.y = (A[o + 3] + (B[o + 3] - A[o + 3]) * k) / 50; e.act = code & 15; e.bomb = !!(code & 16); });
   }
   function own(dt) {
     const e = S.ents[S.i]; if (!e || !S.body || S.dead) return;
@@ -179,7 +179,7 @@ export async function startApp({ connect, solo = false }) {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches; const SHOTS = [{ t: 13, a: [6, 2.7, -14], b: [0, 3, -13], c: [-18, 2.4, -14.5], m: [-7, -12] }, { t: 10, a: [-8, 2.2, 21], b: [-13, 2.8, 19], c: [-27, 2.2, 9], m: [-20, 12] }, { t: 11, a: [31, 11, 17], b: [27, 13, 19], c: [20, 0, -3], m: [21, 1] }, { t: 10, a: [29, 2.4, 4], b: [26, 3, 1], c: [14, 1.8, -13], m: [19, -5] }]; Object.assign(S, { shot: 0, shotT: 0, mx: 0, my: 0 });
   function attract() { S.sim = new Game({ seed: Math.random() * 1e9 | 0, people: Array.from({ length: 6 }, (_, i) => ({ id: i + 1, name: '', fake: true })) }); S.sim.men = 0; S.ents = Array.from({ length: S.sim.ents.length }, mkEnt); S.snaps = []; S.simA = 0.3; S.simN = 0; S.next = 2.5; S.vic = -1; S.who = null; fx.clear(); gather(); }
   // на склейке часть толпы оказывается в новом кадре: зритель этого не видит
-  function gather() { for (const e of S.sim.ents) if (e.dead) { e.dead = false; e.bomb = null; e.stun = 0; } const [mx, mz] = SHOTS[S.shot].m, l = S.sim.ents.filter((e) => !e.dead && Math.hypot(e.b.x - mx, e.b.z - mz) > 8).slice(0, 15), put = []; for (const e of l) for (let k = 0; k < 40; k++) { const a = Math.random() * 6.283, r = 2 + Math.random() * 7, x = mx + Math.sin(a) * r, z = mz + Math.cos(a) * r; if (!free(x, z, 1) || put.some(([u, v]) => Math.hypot(u - x, v - z) < 1.8)) continue; put.push([x, z]); Object.assign(e.b, { x, z, vx: 0, vz: 0, yaw: Math.random() * 6 - 3 }); e.mind = { wait: Math.random() * 3 }; break; } S.snaps = []; S.simA = Math.max(S.simA, CFG.DT); S.vic = -1; }
+  function gather() { for (const e of S.sim.ents) if (e.dead) { e.dead = false; e.bomb = null; e.stun = 0; S.ents[e.i].dead = false; } const [mx, mz] = SHOTS[S.shot].m, l = S.sim.ents.filter((e) => !e.dead && Math.hypot(e.b.x - mx, e.b.z - mz) > 8).slice(0, 15), put = []; for (const e of l) for (let k = 0; k < 40; k++) { const a = Math.random() * 6.283, r = 2 + Math.random() * 7, x = mx + Math.sin(a) * r, z = mz + Math.cos(a) * r; if (!free(x, z, 1) || put.some(([u, v]) => Math.hypot(u - x, v - z) < 1.8)) continue; put.push([x, z]); Object.assign(e.b, { x, z, vx: 0, vz: 0, yaw: Math.random() * 6 - 3 }); e.mind = { wait: Math.random() * 3 }; break; } S.snaps = []; S.simA = Math.max(S.simA, CFG.DT); S.vic = -1; }
   const arm = (e, t, keep = false) => { if (!e || e.dead || (e.bomb && (!keep || e.bomb.keep))) return; e.bomb = { t, own: [...S.sim.players.values()].find((p) => p.e !== e), passed: true, keep }; };
   function live(dt) {
     if (!S.sim || S.sim.over || (S.sim.t < 60 && S.vic < 0)) attract(); S.simA += dt; S.next -= dt;
