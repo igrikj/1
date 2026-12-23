@@ -35,14 +35,14 @@ export class Crowd {
     const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl)).trim()), all = new Uint32Array(buf, 4 + hl);
     const mats = makeRoachMaterials(); mats.lips = mats.skin.clone(); mats.lips.onBeforeCompile = mats.skin.onBeforeCompile;
     this.lod = [0, 1, 2].map((l) => {
-      const inst = { n: 0, pos: iattr(4), anim: iattr(4), morph: iattr(4), meshes: [] };
+      const inst = { n: 0, pos: iattr(4), tilt: iattr(3), anim: iattr(4), morph: iattr(4), meshes: [] };
       for (const [name, src] of Object.entries(parts)) {
         const [o, n] = l ? head[name][l - 1] : [0, 1]; if (!n) continue;
         const g = new THREE.InstancedBufferGeometry(), s = src.geometry;
         for (const a of ['position', 'normal', 'color', 'uv', 'skinIndex', 'skinWeight']) if (s.attributes[a]) g.setAttribute(a, s.attributes[a]);
         const hasMorph = !!s.morphAttributes.position; if (hasMorph) s.morphAttributes.position.forEach((a, i) => g.setAttribute('mph' + i, a));
         g.setIndex(l ? new THREE.BufferAttribute(all.slice(o, o + n), 1) : s.index);
-        g.setAttribute('iPos', inst.pos); g.setAttribute('iAnim', inst.anim); g.setAttribute('iMorph', inst.morph); g.instanceCount = 0;
+        g.setAttribute('iPos', inst.pos); g.setAttribute('iTilt', inst.tilt); g.setAttribute('iAnim', inst.anim); g.setAttribute('iMorph', inst.morph); g.instanceCount = 0;
         const m = new THREE.Mesh(g, this.material(mats[name], hasMorph, l)); m.frustumCulled = false;
         m.receiveShadow = name === 'skin' || name === 'shell' || name === 'lips';
         if (name === 'membrane') m.renderOrder = 20; if (name === 'sweat') m.renderOrder = 22;
@@ -51,13 +51,13 @@ export class Crowd {
       return inst;
     });
     // тень всем отбрасывает самая простая версия
-    this.shade = { n: 0, pos: iattr(4), anim: iattr(4), morph: iattr(4), meshes: [] };
+    this.shade = { n: 0, pos: iattr(4), tilt: iattr(3), anim: iattr(4), morph: iattr(4), meshes: [] };
     const none = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); none.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <project_vertex>', 'vec4 mvPosition = vec4(0.0); gl_Position = vec4(2.0, 2.0, 2.0, 1.0);'); };
     const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); this.hook(depth, false);
     for (const name of ['skin', 'shell']) {
       const g = new THREE.InstancedBufferGeometry(), s = parts[name].geometry, [o, n] = head[name][1];
       for (const a of ['position', 'skinIndex', 'skinWeight']) g.setAttribute(a, s.attributes[a]);
-      g.setIndex(new THREE.BufferAttribute(all.slice(o, o + n), 1)); g.setAttribute('iPos', this.shade.pos); g.setAttribute('iAnim', this.shade.anim); g.instanceCount = 0;
+      g.setIndex(new THREE.BufferAttribute(all.slice(o, o + n), 1)); g.setAttribute('iPos', this.shade.pos); g.setAttribute('iTilt', this.shade.tilt); g.setAttribute('iAnim', this.shade.anim); g.instanceCount = 0;
       const m = new THREE.Mesh(g, none); m.customDepthMaterial = depth; m.castShadow = true; m.frustumCulled = false; this.shade.meshes.push(m); this.obj.add(m);
     }
   }
@@ -87,14 +87,16 @@ export class Crowd {
     mat.onBeforeCompile = (s, r) => {
       prev?.call(mat, s, r); s.uniforms.tBones = { value: this.tex };
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-        attribute vec4 skinIndex, skinWeight, iPos, iAnim; ${morph ? 'attribute vec3 mph0, mph1, mph2, mph3; attribute vec4 iMorph;' : ''}
+        attribute vec4 skinIndex, skinWeight, iPos, iAnim; attribute vec3 iTilt; ${morph ? 'attribute vec3 mph0, mph1, mph2, mph3; attribute vec4 iMorph;' : ''}
         uniform sampler2D tBones; varying float vGap; mat4 crowdM; mat3 crowdR;
         mat4 crowdBone(float id, float row) { int x = int(id + 0.5) * 3, y = int(row + 0.5);
           return transpose(mat4(texelFetch(tBones, ivec2(x, y), 0), texelFetch(tBones, ivec2(x + 1, y), 0), texelFetch(tBones, ivec2(x + 2, y), 0), vec4(0.0, 0.0, 0.0, 1.0))); }
         mat4 crowdPose(float row) { mat4 m = crowdBone(skinIndex.x, row) * skinWeight.x;
           if (skinWeight.y > 0.0) m += crowdBone(skinIndex.y, row) * skinWeight.y; if (skinWeight.z > 0.0) m += crowdBone(skinIndex.z, row) * skinWeight.z; if (skinWeight.w > 0.0) m += crowdBone(skinIndex.w, row) * skinWeight.w; return m; }
         void crowdInit() { crowdM = crowdPose(iAnim.x); if (iAnim.z > 0.001) crowdM = crowdM * (1.0 - iAnim.z) + crowdPose(iAnim.y) * iAnim.z;
-          float c = cos(iPos.w), s = sin(iPos.w); crowdM = mat4(c, 0.0, -s, 0.0, 0.0, 1.0, 0.0, 0.0, s, 0.0, c, 0.0, iPos.xyz, 1.0) * crowdM; crowdR = mat3(crowdM); vGap = iAnim.w; }`)
+          float c = cos(iPos.w), s = sin(iPos.w); crowdM = mat4(c, 0.0, -s, 0.0, 0.0, 1.0, 0.0, 0.0, s, 0.0, c, 0.0, iPos.xyz, 1.0) * crowdM;
+          if (iTilt.z != 0.0) { vec3 k = vec3(iTilt.x, 0.0, iTilt.y), pv = iPos.xyz + vec3(0.0, 1.35, 0.0); float a = cos(iTilt.z), b = sin(iTilt.z), o = 1.0 - a; mat3 T = mat3(a + k.x * k.x * o, k.z * b, k.x * k.z * o, -k.z * b, a, k.x * b, k.x * k.z * o, -k.x * b, a + k.z * k.z * o); crowdM = mat4(vec4(T[0], 0.0), vec4(T[1], 0.0), vec4(T[2], 0.0), vec4(pv - T * pv - vec3(0.0, 0.55 * abs(b), 0.0), 1.0)) * crowdM; }
+          crowdR = mat3(crowdM); vGap = iAnim.w; }`)
         .replace('void main() {', 'void main() { crowdInit();')
         .replace('#include <skinnormal_vertex>', 'objectNormal = crowdR * objectNormal;')
         .replace('#include <skinning_vertex>', `${morph ? 'transformed += mph0 * iMorph.x + mph1 * iMorph.y + mph2 * iMorph.z + mph3 * iMorph.w;' : ''} transformed = (crowdM * vec4(transformed, 1.0)).xyz;`);
@@ -109,20 +111,20 @@ export class Crowd {
   add(r, lod, shadow = true) {
     const A = this.clip[r.a.name], B = this.clip[r.b.name], fa = frame(A, r.a.t), fb = frame(B, r.b.t), k = r.mix, ma = A.morph, mb = B.morph;
     const put = (l) => { const i = l.n * 4; if (l.n >= MAX) return; l.n++;
-      l.pos.array.set([r.x, r.y, r.z, r.yaw], i); l.anim.array.set([fa, fb, k, ma[4] + (mb[4] - ma[4]) * k], i); for (let q = 0; q < 4; q++) l.morph.array[i + q] = ma[q] + (mb[q] - ma[q]) * k; };
+      l.pos.array.set([r.x, r.y, r.z, r.yaw], i); l.tilt.array.set([r.tx || 0, r.tz || 0, r.ta || 0], i / 4 * 3); l.anim.array.set([fa, fb, k, ma[4] + (mb[4] - ma[4]) * k], i); for (let q = 0; q < 4; q++) l.morph.array[i + q] = ma[q] + (mb[q] - ma[q]) * k; };
     if (lod >= 0) put(this.lod[lod]); if (shadow) put(this.shade);
   }
   end(cam, sunDir, sun) {
-    for (const l of [...this.lod, this.shade]) { l.pos.needsUpdate = l.anim.needsUpdate = l.morph.needsUpdate = true; for (const m of l.meshes) { m.geometry.instanceCount = l.n; m.visible = l.n > 0; } }
+    for (const l of [...this.lod, this.shade]) { l.pos.needsUpdate = l.tilt.needsUpdate = l.anim.needsUpdate = l.morph.needsUpdate = true; for (const m of l.meshes) { m.geometry.instanceCount = l.n; m.visible = l.n > 0; } }
     const vi = cam.matrixWorldInverse; roachU.uSunV.value.copy(sunDir).transformDirection(vi); roachU.uUpV.value.set(0, 1, 0).transformDirection(vi); roachU.uSunC.value.copy(sun.color).multiplyScalar(sun.intensity / Math.PI);
   }
   /** Точка на спине, где сидит бомба. */
   back(r, out) {
     const o = (frame(this.clip[r.a.name], r.a.t) * this.nb + this.chest) * 12, d = this.data, x = 0, y = 1.6, z = -0.5;
     out.set(d[o] * x + d[o + 1] * y + d[o + 2] * z + d[o + 3], d[o + 4] * x + d[o + 5] * y + d[o + 6] * z + d[o + 7], d[o + 8] * x + d[o + 9] * y + d[o + 10] * z + d[o + 11]);
-    return out.applyAxisAngle(UP, r.yaw).add({ x: r.x, y: r.y, z: r.z });
+    out.applyAxisAngle(UP, r.yaw); if (r.ta) { out.y -= 1.35; out.applyAxisAngle(AX.set(r.tx, 0, r.tz), r.ta); out.y += 1.35 - 0.55 * Math.abs(Math.sin(r.ta)); } return out.add({ x: r.x, y: r.y, z: r.z });
   }
 }
-const UP = new THREE.Vector3(0, 1, 0);
+const UP = new THREE.Vector3(0, 1, 0), AX = new THREE.Vector3();
 const iattr = (n) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(MAX * n), n); a.setUsage(THREE.DynamicDrawUsage); return a; };
 const frame = (c, t) => { const f = Math.floor(t * FPS); return c.at + (c.loop ? ((f % c.n) + c.n) % c.n : Math.max(0, Math.min(c.n - 1, f))); };

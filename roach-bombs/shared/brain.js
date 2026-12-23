@@ -1,21 +1,22 @@
 // Мозги: обычные тараканы толпы и подсадные, которые играют как люди.
 import { CFG, BTN } from './config.js';
-import { HX, HZ, FOODS, clear, free, near, R } from './map.js';
+import { HX, HZ, clear, free, near, R } from './map.js';
 
-const NODES = [];
-for (let x = -HX + 3; x < HX - 1; x += 4) for (let z = -HZ + 3; z < HZ - 1; z += 4) if (free(x, z, R + 0.5)) NODES.push([x, z]);
+/** Точки, через которые можно обходить препятствия; пересчитываются, когда взрыв всё раскидал. */
+export function nodes(S) { const l = []; for (let x = -HX + 3; x < HX - 1; x += 4) for (let z = -HZ + 3; z < HZ - 1; z += 4) if (free(x, z, R + 0.5, S)) l.push([x, z]); return l; }
 const stop = { mx: 0, mz: 0, btn: 0 };
 
 /** Ведёт к точке; если прямой дороги нет, через промежуточную. Возвращает расстояние. */
-function go(m, b, r, dt) {
+function go(g, m, b, r, dt) {
+  const S = g.props.solids;
   const d = Math.hypot(m.tx - b.x, m.tz - b.z);
   m.think = (m.think || 0) - dt;
   if (m.think <= 0) {
     m.think = 0.5 + r() * 0.4;
-    if (clear(b.x, b.z, m.tx, m.tz, R)) m.via = null;
-    else if (!m.via || !clear(b.x, b.z, m.via[0], m.via[1], R) || Math.hypot(m.via[0] - b.x, m.via[1] - b.z) < 1) {
+    if (clear(b.x, b.z, m.tx, m.tz, R, S)) m.via = null;
+    else if (!m.via || !clear(b.x, b.z, m.via[0], m.via[1], R, S) || Math.hypot(m.via[0] - b.x, m.via[1] - b.z) < 1) {
       let best = null, bd = 1e9;
-      for (const n of NODES) if (clear(b.x, b.z, n[0], n[1], R)) { const q = Math.hypot(n[0] - b.x, n[1] - b.z) + Math.hypot(n[0] - m.tx, n[1] - m.tz) + (clear(n[0], n[1], m.tx, m.tz, R) ? 0 : 14) + r() * 5; if (q < bd) { bd = q; best = n; } }
+      for (const n of g.nodes) if (clear(b.x, b.z, n[0], n[1], R, S)) { const q = Math.hypot(n[0] - b.x, n[1] - b.z) + Math.hypot(n[0] - m.tx, n[1] - m.tz) + (clear(n[0], n[1], m.tx, m.tz, R, S) ? 0 : 14) + r() * 5; if (q < bd) { bd = q; best = n; } }
       m.via = best;
     }
   }
@@ -23,12 +24,12 @@ function go(m, b, r, dt) {
   m.out = { mx: Math.sin(a), mz: Math.cos(a), btn: m.run ? BTN.run : 0 };
   return d;
 }
-const foodSpot = (m, f, r) => { for (let i = 0; i < 12; i++) { const a = r() * 6.283, x = f.x + Math.sin(a) * (f.r + 1.3), z = f.z + Math.cos(a) * (f.r + 1.3); if (free(x, z)) { m.tx = x; m.tz = z; return; } } };
+const foodSpot = (g, m, f, r) => { m.tx = f.x; m.tz = f.z; for (let i = 0; i < 12; i++) { const a = r() * 6.283, x = f.x + Math.sin(a) * (f.r + 1.3), z = f.z + Math.cos(a) * (f.r + 1.3); if (free(x, z, R, g.props.solids)) { m.tx = x; m.tz = z; return; } } };
 
-function plan(m, r) {
+function plan(g, m, r) {
   const k = r(); m.run = r() < 0.3; m.via = null; m.think = 0; m.hold = 0; m.wob = 0;
-  if (k < 0.4) { m.do = 'food'; m.food = FOODS[Math.floor(r() * FOODS.length)]; foodSpot(m, m.food, r); }
-  else if (k < 0.78) { m.do = 'walk'; const n = NODES[Math.floor(r() * NODES.length)]; m.tx = n[0] + (r() - 0.5) * 3; m.tz = n[1] + (r() - 0.5) * 3; }
+  if (k < 0.4) { m.do = 'food'; m.food = g.foods[Math.floor(r() * g.foods.length)]; foodSpot(g, m, m.food, r); }
+  else if (k < 0.78) { m.do = 'walk'; const n = g.nodes[Math.floor(r() * g.nodes.length)] || [0, 0]; m.tx = n[0] + (r() - 0.5) * 3; m.tz = n[1] + (r() - 0.5) * 3; }
   else { m.do = 'stand'; m.t = 0.6 + r() * 3.2; m.emo = r() < 0.4 ? (r() < 0.5 ? 'dance' : 'peek') : null; if (r() < 0.15) m.t += 4; }
 }
 
@@ -42,21 +43,21 @@ export function botBrain(g, e, dt) {
     return { mx: Math.sin(m.pa), mz: Math.cos(m.pa), btn: BTN.run };
   }
   m.gift = undefined;
-  if (m.flee > 0) { m.flee -= dt; if (m.flee <= 0) plan(m, r); return { mx: m.fx, mz: m.fz, btn: BTN.run }; }
+  if (m.flee > 0) { m.flee -= dt; if (m.flee <= 0) plan(g, m, r); return { mx: m.fx, mz: m.fz, btn: BTN.run }; }
   if (m.wait > 0) { m.wait -= dt; return stop; }
-  if (!m.do) plan(m, r);
-  if (m.do === 'stand') { if (m.emo) { g.emote(e, m.emo); m.emo = null; } m.t -= dt; if (m.t <= 0) plan(m, r); return stop; }
-  if (m.do === 'eat') { m.t -= dt; if (m.t <= 0) plan(m, r); return { mx: 0, mz: 0, btn: BTN.eat }; }
-  const d = go(m, b, r, dt);
+  if (!m.do) plan(g, m, r);
+  if (m.do === 'stand') { if (m.emo) { g.emote(e, m.emo); m.emo = null; } m.t -= dt; if (m.t <= 0) plan(g, m, r); return stop; }
+  if (m.do === 'eat') { m.t -= dt; if (m.t <= 0) plan(g, m, r); return { mx: 0, mz: 0, btn: BTN.eat }; }
+  const d = go(g, m, b, r, dt);
   m.age = (m.age || 0) + dt;
   if (d < (m.do === 'food' ? 0.7 : 1.4) || m.age > 14) {
     m.age = 0;
-    if (m.do === 'food' && near(m.food, b.x, b.z)) { m.do = 'eat'; m.t = r() < 0.6 ? CFG.EAT + r() * 0.5 : 0.8 + r() * 4; } else plan(m, r);
+    if (m.do === 'food' && near(m.food, b.x, b.z)) { m.do = 'eat'; m.t = r() < 0.6 ? CFG.EAT + r() * 0.5 : 0.8 + r() * 4; } else plan(g, m, r);
     return stop;
   }
   // люди водят неровно: виляют, останавливаются, передумывают, прыгают
   m.fid = (m.fid ?? 1) - dt;
-  if (m.fid <= 0) { m.fid = 0.5 + r() * 2; const k = r(); m.wob = k < 0.5 ? 0 : (r() - 0.5) * 1.1; if (k > 0.86) m.wait = 0.15 + r() * 0.9; if (k > 0.955) plan(m, r); if (r() < 0.14) m.run = !m.run; if (r() < 0.05) m.hop = true; }
+  if (m.fid <= 0) { m.fid = 0.5 + r() * 2; const k = r(); m.wob = k < 0.5 ? 0 : (r() - 0.5) * 1.1; if (k > 0.86) m.wait = 0.15 + r() * 0.9; if (k > 0.955) plan(g, m, r); if (r() < 0.14) m.run = !m.run; if (r() < 0.05) m.hop = true; }
   const o = m.out; if (m.hop) { m.hop = false; o.btn |= BTN.jump; }
   return o;
 }
@@ -68,7 +69,7 @@ export function fakeBrain(g, e, dt) {
     m.lag = (m.lag ?? 0.5 + r() * 0.9) - dt; const o = g.nearest(e, 40);
     if (!o || m.lag > 0) return m.out || stop;
     if (Math.hypot(o.b.x - e.b.x, o.b.z - e.b.z) < CFG.REACH - 0.2) { g.pass(e, o); m.lag = undefined; return stop; }
-    m.tx = o.b.x; m.tz = o.b.z; m.run = true; m.via = null; go(m, e.b, r, dt); return m.out;
+    m.tx = o.b.x; m.tz = o.b.z; m.run = true; m.via = null; go(g, m, e.b, r, dt); return m.out;
   }
   m.lag = undefined;
   if (m.flee > 0) return botBrain(g, e, dt);
@@ -79,9 +80,9 @@ export function fakeBrain(g, e, dt) {
     m.chase -= dt; m.tx = m.prey.b.x; m.tz = m.prey.b.z; m.run = dist(m.prey, e) > 7;
     if (dist(m.prey, e) < CFG.REACH - 0.3) { g.plant(e, m.prey.i); m.prey = null; m.hunt = 14 + r() * 16; m.do = null; return stop; }
     if (m.chase <= 0) { m.prey = null; m.hunt = 8; m.do = null; return stop; }
-    go(m, e.b, r, dt); return m.out;
+    go(g, m, e.b, r, dt); return m.out;
   }
-  if (!m.do && p.list.length && r() < 0.65) { const f = FOODS[p.list[Math.floor(r() * p.list.length)]]; plan(m, r); m.do = 'food'; m.food = f; foodSpot(m, f, r); }
+  if (!m.do && p.list.length && r() < 0.65) { const f = g.foods[p.list[Math.floor(r() * p.list.length)]]; plan(g, m, r); m.do = 'food'; m.food = f; foodSpot(g, m, f, r); }
   const was = m.do, o = botBrain(g, e, dt); if (was === 'eat' && m.do !== 'eat') m.do = null;
   return o;
 }

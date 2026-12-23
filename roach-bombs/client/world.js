@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { DOOR, SUN, SUN_I, SUN_C } from './light.js';
 import { GLSL_NOISE } from './glsl.js';
-import { HX, HZ, SOLID } from '../shared/map.js';
+import { HX, HZ, SOLID, FOODS, HOME, FLOOR0, footprint } from '../shared/map.js';
+import { Loose } from './loose.js';
 
 const M = (color, rough = 0.7, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, ...o });
 /** Живая поверхность: зерно по месту в мире. f – частота, c – разброс цвета, b – рельеф, pit – поры */
@@ -61,9 +62,10 @@ const FOOD = {
     const a = mesh(new THREE.CapsuleGeometry(0.62, 2.3, 10, 24), G(M('#a93a24', 0.3), 2.5, 0.35, 0.04, 0, [0.4, 1, 1]), 0, 0.62, 0); a.rotation.set(0, 0.5, Math.PI / 2); g.add(a); for (const s of [-1, 1]) { const t = mesh(new THREE.ConeGeometry(0.2, 0.35, 10), M('#8d2f1e', 0.5), Math.cos(0.5) * s * 1.88, 0.62, -Math.sin(0.5) * s * 1.88); t.rotation.z = s * 1.57; g.add(t); }
     const c = new THREE.CatmullRomCurve3(Array.from({ length: 14 }, (_, i) => { const u = -1.3 + i * 0.2; return new THREE.Vector3(u * Math.cos(0.5) + Math.sin(i * 1.8) * 0.12, 1.24, -u * Math.sin(0.5) + Math.sin(i * 1.8) * 0.22); })); g.add(new THREE.Mesh(new THREE.TubeGeometry(c, 60, 0.08, 8), M('#ffc21f', 0.25)));
   },
-  sugar(g, r) { const m = G(M('#f7f4ee', 0.6), 14, 0.12, 0.05), q = seed(4); for (const [x, y, z] of [[-0.75, 0, -0.5], [0.7, 0, -0.6], [0, 0, 0.75], [-0.05, 1.15, -0.1]]) { const o = box(1.12, 1.12, 1.12, m, 0.1); o.position.set(x, y + 0.57, z); o.rotation.y = q() * 1.5; g.add(o); } },
+  sugar(g) { const o = box(2.2, 2.2, 2.2, G(M('#f7f4ee', 0.6), 10, 0.12, 0.05), 0.16); o.position.y = 1.1; g.add(o); },
 };
 
+export const CRUMB = { pizza: '#d9973f', cheese: '#ffc53a', melon: '#e8353b', cookie: '#c98a45', donut: '#ff9cc0', egg: '#fffaf0', sausage: '#c4492e', sugar: '#fff' };
 const THING = {
   leg(g, s, W) { g.add(mesh(new THREE.CylinderGeometry(s.r * 1.15, s.r * 0.85, s.h, 32), W.oak, 0, s.h / 2, 0), mesh(new THREE.CylinderGeometry(s.r, s.r, 0.35, 32), M('#2b2320', 0.9), 0, 0.17, 0)); },
   chair(g, s, W) { g.add(mesh(new THREE.CylinderGeometry(s.r * 0.95, s.r * 0.75, s.h, 24), W.dark, 0, s.h / 2, 0), mesh(new THREE.CylinderGeometry(s.r, s.r, 0.3, 24), M('#ded3c0', 0.9), 0, 0.15, 0)); },
@@ -73,12 +75,13 @@ const THING = {
     const m = new THREE.Mesh(new THREE.BoxGeometry(s.hx * 2, s.h * 0.8, s.hz * 2), M('#fff', 0.5, { map: t })); m.position.y = s.h * 0.4 - 0.1; g.add(m); const roof = mesh(new THREE.CylinderGeometry(0.02, s.hx * 1.414, s.h * 0.2, 4, 1), M('#e8f0fc', 0.5), 0, s.h * 0.9, 0); roof.rotation.y = Math.PI / 4; g.add(roof); },
   mug(g, s) { const m = G(M('#2b9b8f', 0.18), 1.2, 0.2, 0.02); g.add(lathe([[0, 0.05], [s.r * 0.85, 0.05], [s.r * 0.93, 0.25], [s.r * 0.95, s.h], [s.r * 0.85, s.h], [s.r * 0.82, 0.4], [0, 0.4]], m, 48)); const h = mesh(new THREE.TorusGeometry(1.15, 0.27, 14, 32, Math.PI), m, s.r * 0.86, s.h * 0.5, 0); h.rotation.z = -Math.PI / 2; g.add(h); for (const y of [0.75, 0.88]) { const b = mesh(new THREE.TorusGeometry(s.r * 0.95, 0.07, 8, 48), M('#ffe9c2', 0.3), 0, s.h * y, 0); b.rotation.x = Math.PI / 2; g.add(b); } },
   matches(g, s) { const t = label(700, 380, '#c93524', (c, w, h) => { c.lineWidth = 12; c.strokeStyle = '#ffe2a8'; c.strokeRect(22, 22, w - 44, h - 44); txt(c, 'СПИЧКИ', w / 2, 165, 116, '#ffe2a8'); txt(c, 'не игрушка', w / 2, 270, 62, '#fff'); });
-    const a = M('#fff', 0.8, { map: t }), b = G(M('#4a2a1c', 1), 16, 0.9, 0.05), m = new THREE.Mesh(new THREE.BoxGeometry(s.hx * 2, s.h, s.hz * 2), [G(M('#d8b680', 0.95), 5, 0.5, 0.03, 0, [1, 0.3, 1]), G(M('#d8b680', 0.95), 5, 0.5, 0.03, 0, [1, 0.3, 1]), a, a, b, b]); m.position.y = s.h / 2 - 0.1; g.add(m); for (let i = 0; i < 3; i++) { const x = mesh(new THREE.BoxGeometry(0.16, 0.16, 3), G(M('#dcb97c', 0.9), 9, 0.6, 0.02, 0, [1, 1, 0.12]), 4 + i * 0.4, 0.1, 0.6 - i * 0.5); x.rotation.y = 0.5 + i * 0.7; const h = mesh(new THREE.SphereGeometry(0.17, 12, 8), M('#a3231a', 0.8), 0, 0, 1.5); h.scale.z = 1.5; x.add(h); g.add(x); } },
+    const a = M('#fff', 0.8, { map: t }), b = G(M('#4a2a1c', 1), 16, 0.9, 0.05), m = new THREE.Mesh(new THREE.BoxGeometry(s.hx * 2, s.h, s.hz * 2), [G(M('#d8b680', 0.95), 5, 0.5, 0.03, 0, [1, 0.3, 1]), G(M('#d8b680', 0.95), 5, 0.5, 0.03, 0, [1, 0.3, 1]), a, a, b, b]); m.position.y = s.h / 2 - 0.1; g.add(m); },
   can(g, s) { const t = label(1024, 512, '#d8382b', (c, w, h) => { c.fillStyle = '#fff3d6'; c.fillRect(0, 150, w, 210); for (const x of [w * 0.25, w * 0.75]) txt(c, 'ТОМАТЫ', x, 295, 104, '#b01e14'); }); g.add(mesh(new THREE.CylinderGeometry(s.r, s.r, s.h, 48, 1, true), M('#fff', 0.35, { map: t }), 0, s.h / 2, 0)); const m = M('#cfd3d6', 0.25, { metalness: 0.9 }); g.add(mesh(new THREE.CylinderGeometry(s.r * 0.95, s.r * 0.95, 0.1, 48), m, 0, s.h - 0.06, 0)); for (const y of [0.08, s.h]) { const q = mesh(new THREE.TorusGeometry(s.r, 0.1, 8, 48), m, 0, y, 0); q.rotation.x = Math.PI / 2; g.add(q); } },
   bottle(g, s) { const m = M('#3f8a3a', 0.08, { transparent: true, opacity: 0.82 }); g.add(lathe([[0, 0.05], [s.r * 0.9, 0.05], [s.r * 0.95, 0.4], [s.r * 0.95, s.h * 0.55], [s.r * 0.42, s.h * 0.75], [s.r * 0.4, s.h * 0.97], [0, s.h * 0.97]], m, 40)); const t = label(1024, 300, '#fff1cc', (c, w) => { for (const x of [w * 0.25, w * 0.75]) txt(c, 'МАСЛО', x, 190, 120, '#3b6b1f'); }); g.add(mesh(new THREE.CylinderGeometry(s.r * 0.97, s.r * 0.97, 2.4, 40, 1, true), M('#fff', 0.7, { map: t }), 0, 2.5, 0), mesh(new THREE.CylinderGeometry(s.r * 0.48, s.r * 0.48, 0.8, 24), M('#e8b21d', 0.4), 0, s.h, 0)); },
   cork(g, s) { g.add(mesh(new THREE.CylinderGeometry(s.r, s.r * 0.88, s.h, 28), G(M('#c08d55', 0.95), 5, 0.9, 0.05, 0.9), 0, s.h / 2, 0), mesh(new THREE.CylinderGeometry(s.r * 0.89, s.r * 0.885, 0.4, 28), M('#7d1f3c', 0.8), 0, 0.2, 0)); },
   onion(g, s) { g.add(lathe([[0, 0], [1.2, 0.1], [2.2, 1], [2.35, 1.9], [1.7, 3], [0.6, 3.7], [0.25, 4.6], [0, 4.7]], G(M('#c07a2a', 0.32), 2.2, 0.7, 0.05, 0, [1, 0.25, 1]), 40)); for (let i = 0; i < 9; i++) { const c = new THREE.CatmullRomCurve3([[0.9, 0.05], [2.22, 1], [2.38, 1.9], [1.73, 3], [0.62, 3.7]].map(([r, y]) => new THREE.Vector3(Math.cos(i * 0.698) * r, y, Math.sin(i * 0.698) * r))); g.add(new THREE.Mesh(new THREE.TubeGeometry(c, 24, 0.025, 5), M('#8f5418', 0.6))); } },
-  food(g, s) { FOOD[s.id](g, s.r); const q = seed(s.id.length * 77 + Math.round(s.x * 3)), m = M({ pizza: '#d9973f', cheese: '#ffc53a', melon: '#e8353b', cookie: '#c98a45', donut: '#ff9cc0', egg: '#fffaf0', sausage: '#c4492e', sugar: '#fff' }[s.id], 0.8), im = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.14), m, 60), o = new THREE.Object3D(); for (let i = 0; i < 60; i++) { const a = q() * 6.28, r = s.r + 0.2 + q() * q() * 2.4; o.position.set(Math.cos(a) * r, 0.07, Math.sin(a) * r); o.rotation.set(q() * 6, q() * 6, 0); o.scale.setScalar(0.4 + q() * 1.1); o.updateMatrix(); im.setMatrixAt(i, o.matrix); } g.add(im); },
+  food(g, s) { const f = new THREE.Group(); FOOD[s.id](f, FOODS.find((q) => q.id === s.id).r); if (['melon', 'sausage'].includes(s.id)) f.rotation.y = -s.yaw; g.add(f); },
+  lump(g, s) { const o = box(s.hx * 2, s.h, s.hz * 2, G(M('#f7f4ee', 0.6), 14, 0.12, 0.05), 0.1); o.position.y = s.h / 2; g.add(o); },
 };
 
 // Глазурованная плитка: рисунок, швы, фаска, царапины и потёртость считаются в шейдере, поэтому резкие вплотную.
@@ -120,7 +123,7 @@ const outside = () => canvas(512, 1024, (g, w, h) => { // размытый дв�
 /** bake: запечённый свет; без него мир годится только как геометрия для tools/bake.js */
 export function makeWorld(bake) {
   const scene = new THREE.Scene(); scene.background = new THREE.Color('#2a1a10');
-  const sun = new THREE.DirectionalLight(SUN_C, SUN_I), dir = SUN; sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 24, bottom: -24, near: 1, far: 120 }); sun.shadow.normalBias = 0.02; sun.shadow.bias = -0.0005; sun.shadow.radius = 2.2; scene.add(sun, sun.target);
+  const sun = new THREE.DirectionalLight(SUN_C, SUN_I), dir = SUN; sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 27, bottom: -27, near: 1, far: 120 }); sun.shadow.normalBias = 0.02; sun.shadow.bias = -0.0005; sun.shadow.radius = 2.2; scene.add(sun, sun.target);
   const flash = new THREE.PointLight('#ffa040', 0, 30, 1.7); scene.add(flash);
   const W = { oak: M('#fff', 0.42, { map: wood('#a8622f', '#5a2c11', [2, 6]) }), dark: M('#fff', 0.45, { map: wood('#5f7f86', '#2a434a', [1, 6]) }) };
 
@@ -147,12 +150,24 @@ export function makeWorld(bake) {
   const top = box(36, 2.4, 25, W.oak, 0.5); top.position.set(0, 61, 1.5); add(top); for (const [w, d, z] of [[24, 1.2, -5], [24, 1.2, 8]]) { const a = box(w, 5, d, W.oak, 0.2); a.position.set(0, 57, z); add(a); }
 
   const posts = [];
-  for (const s of SOLID) { const g = new THREE.Group(); g.position.set(s.x, 0, s.z); THING[s.kind](g, s, W); g.traverse((o) => { if (o.isMesh) { o.castShadow = !o.isInstancedMesh; o.receiveShadow = true; } }); scene.add(g);
-    if (s.h > 40) { const ms = []; g.traverse((o) => { if (o.isMesh) { const b = o.material; o.material = b.clone(); o.material.onBeforeCompile = b.onBeforeCompile; o.material.transparent = true; o.renderOrder = -1; ms.push(o.material); } }); posts.push({ s, ms, k: 1 }); } }
-  // мелочи на полу, сквозь них можно ходить
-  const q = seed(12), pea = new THREE.InstancedMesh(new THREE.SphereGeometry(0.2, 12, 8), M('#6da83a', 0.5), 26), rice = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.06, 0.26, 3, 8), M('#fff8e6', 0.5), 160), o = new THREE.Object3D();
-  for (const [im, n, y] of [[pea, 26, 0.2], [rice, 160, 0.06]]) { for (let i = 0; i < n; i++) { o.position.set((q() * 2 - 1) * (HX - 1), y, (q() * 2 - 1) * (HZ - 1)); o.rotation.set(1.57, 0, q() * 6); o.updateMatrix(); im.setMatrixAt(i, o.matrix); } im.castShadow = im.receiveShadow = true; scene.add(im); }
+  const things = []; SOLID.forEach((s, i) => { const g = new THREE.Group(); g.userData.move = s.h < 40; THING[s.kind](g, s, W); things.push(g); g.traverse((o) => { if (o.isMesh) { o.castShadow = !o.isInstancedMesh; o.receiveShadow = true; } }); scene.add(g);
+    if (s.h > 40) { const ms = []; g.traverse((o) => { if (o.isMesh) { const b = o.material; o.material = b.clone(); o.material.onBeforeCompile = b.onBeforeCompile; o.material.transparent = true; o.renderOrder = -1; ms.push(o.material); } }); posts.push({ s, ms, k: 1 }); } });
+  // Мягкая тень предмета там, куда не попадает солнце: предметы двигаются, поэтому в запечённый свет она не входит
+  const N = things.length, sg = new THREE.InstancedBufferGeometry(), sp = new THREE.PlaneGeometry(2, 2); sg.setIndex(sp.index); sg.setAttribute('position', sp.attributes.position); const [sa, sb] = [0, 1].map((k) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4); sg.setAttribute('s' + k, a); return a; }); sg.instanceCount = N;
+  const sm = new THREE.Mesh(sg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, vertexShader: 'attribute vec4 s0, s1; varying vec2 p; varying vec4 a, b; void main(){ a = s0; b = s1; p = position.xy * (s0.zw + 3.5); gl_Position = projectionMatrix * viewMatrix * vec4(s0.x + p.x * s1.x - p.y * s1.y, 0.008, s0.y + p.x * s1.y + p.y * s1.x, 1.0); if (s0.z <= 0.0) gl_Position = vec4(2.0); }',
+    fragmentShader: 'varying vec2 p; varying vec4 a, b; void main(){ vec2 q = abs(p) - a.zw; float d = b.w > 0.5 ? length(p) - a.z : length(max(q, 0.0)) + min(max(q.x, q.y), 0.0), k = 0.5 + b.z * 1.3; gl_FragColor = vec4(0.03, 0.015, 0.008, (0.5 * exp(-max(d, 0.0) * 1.6 / k) * smoothstep(3.4, 1.5, d)) / (1.0 + b.z * 1.4)); }' })); sm.material.side = THREE.DoubleSide; sm.frustumCulled = false; sm.renderOrder = 1; if (bake) scene.add(sm);
+  const pq = new THREE.Quaternion(), pv = new THREE.Vector3();
+  /** Ставит предмет: [x, y, z центра, кватернион] */
+  const place = (i, p) => { const s = SOLID[i], g = things[i]; pq.set(p[3], p[4], p[5], p[6]).normalize(); g.quaternion.copy(pq); g.position.copy(pv.set(0, -s.h / 2, 0).applyQuaternion(pq)).add(pv.set(p[0], p[1], p[2])); const f = footprint(i, p); sa.array.set([f.x, f.z, s.h > 40 ? 0 : f.r || f.hx, f.r || f.hz], i * 4); sb.array.set([f.c ?? 1, f.s ?? 0, Math.max(0, f.lo || 0), f.r ? 1 : 0], i * 4); sa.needsUpdate = sb.needsUpdate = true; };
+  HOME.forEach((p, i) => { if (SOLID[i].h > 40) things[i].position.set(p[0], 0, p[2]); else place(i, p); });
+  // мелочи на полу, сквозь них можно ходить, а взрыв их разбрасывает
+  const loose = new Loose(scene), q = seed(12), ZX = (a) => new THREE.Quaternion().setFromEuler(new THREE.Euler(1.5708, 0, a)), any = () => ({ x: (q() * 2 - 1) * (HX - 1), z: (q() * 2 - 1) * (HZ - 1), s: 1, q: ZX(q() * 6) });
+  if (bake) {
+    loose.add([[new THREE.SphereGeometry(0.2, 12, 8), M('#6da83a', 0.5)]], Array.from({ length: 34 }, any), 0.2); loose.add([[new THREE.CapsuleGeometry(0.06, 0.26, 3, 8), M('#fff8e6', 0.5)]], Array.from({ length: 220 }, any), 0.06, new THREE.Vector3(0, 1, 0), 1.1);
+    const hd = new THREE.SphereGeometry(0.17, 12, 8); hd.scale(1, 1, 1.5); hd.translate(0, 0, 1.5); loose.add([[new THREE.BoxGeometry(0.16, 0.16, 3), G(M('#dcb97c', 0.9), 9, 0.6, 0.02, 0, [1, 1, 0.12])], [hd, M('#a3231a', 0.8)]], Array.from({ length: 9 }, (_, i) => ({ x: 2 + (i < 5 ? 4 + i * 0.4 : -4.4 + i * 0.3), z: -7 + 0.6 - (i % 5) * 0.5, s: 1, q: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0.5 + i * 0.7) })), 0.1, new THREE.Vector3(0, 0, 1), 1.1);
+    for (const f of FOODS) loose.add([[new THREE.DodecahedronGeometry(0.14), M(CRUMB[f.id], 0.8)]], Array.from({ length: 70 }, () => { const a = q() * 6.28, r = f.r + 0.2 + q() * q() * 2.4; return { x: f.x + Math.cos(a) * r, z: f.z + Math.sin(a) * r, s: 0.4 + q() * 1.1, q: new THREE.Quaternion().setFromEuler(new THREE.Euler(q() * 6, q() * 6, 0)) }; }), 0.08, null, 1.15);
+  }
   // снимок комнаты для отражений: делается один раз, когда свет уже на месте
   const reflect = (renderer) => { const g = new THREE.PMREMGenerator(renderer), tiny = new THREE.Scene(); tiny.background = new THREE.Color(0.3, 0.2, 0.13); scene.environment = g.fromScene(tiny).texture; renderer.shadowMap.enabled = false; scene.position.y = -6; scene.updateMatrixWorld(true); const t = g.fromScene(scene, 0.008, 0.1, 300).texture; scene.position.y = 0; scene.updateMatrixWorld(true); scene.environment = t; renderer.shadowMap.enabled = true; };
-  return { scene, sun, dir, flash, posts, reflect };
+  return { scene, sun, dir, flash, posts, reflect, place, loose };
 }

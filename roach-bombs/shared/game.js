@@ -1,8 +1,9 @@
 // Правила раунда. Ничего не знает о сети: этот же код работает и в одиночной пробе внутри браузера.
 import { CFG, ACT, BTN } from './config.js';
-import { HX, HZ, FOODS, free, near } from './map.js';
+import { HX, HZ, FOODS, FOOD0, free, near } from './map.js';
+import { Props } from './props.js';
 import { newBody, stepBody } from './body.js';
-import { botBrain, fakeBrain, dist } from './brain.js';
+import { botBrain, fakeBrain, dist, nodes } from './brain.js';
 
 const rng = (a) => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const NONE = { mx: 0, mz: 0, btn: 0 };
@@ -10,7 +11,7 @@ const NONE = { mx: 0, mz: 0, btn: 0 };
 export class Game {
   /** people: [{ id, name, fake }] */
   constructor({ seed = 1, people = [], crowd = CFG.CROWD } = {}) {
-    this.rnd = rng(seed); this.t = CFG.ROUND; this.over = null; this.ev = [];
+    this.rnd = rng(seed); this.t = CFG.ROUND; this.over = null; this.ev = []; this.props = new Props(this.rnd); this.foods = FOODS.map((f) => ({ ...f })); this.nodes = nodes(this.props.solids); this.path = 0;
     this.ents = []; const n = Math.max(crowd, people.length * 4);
     for (let i = 0; i < n; i++) {
       let x, z, k = 0; do { x = (this.rnd() * 2 - 1) * (HX - 2); z = (this.rnd() * 2 - 1) * (HZ - 2); } while (k++ < 200 && (!free(x, z, 1.2) || this.ents.some((e) => Math.hypot(e.b.x - x, e.b.z - z) < 2.2)));
@@ -52,7 +53,7 @@ export class Game {
   leave(id) { const p = this.players.get(id); if (!p) return; p.e.pl = null; p.gone = true; this.players.delete(id); }
 
   step() {
-    if (this.over) return; const dt = CFG.DT; this.t -= dt;
+    const dt = CFG.DT; if (this.over) { this.settle(dt); return; } this.t -= dt; this.things(dt);
     for (const e of this.ents) {
       if (e.dead) continue; const p = e.pl; let i;
       if (p && !p.fake) { // при потере связи последнее нажатие держится недолго
@@ -62,9 +63,9 @@ export class Game {
       } else i = e.stun > 0 || e.shame > 0 ? NONE : p ? fakeBrain(this, e, dt) : botBrain(this, e, dt);
       if (e.dead) continue;
       e.stun -= dt; e.shame -= dt; const held = e.stun > 0 || e.shame > 0, move = Math.hypot(i.mx, i.mz) > 0.1;
-      const food = !held && !move && i.btn & BTN.eat && e.b.y === 0 ? FOODS.findIndex((f) => near(f, e.b.x, e.b.z)) : -1;
+      const food = !held && !move && i.btn & BTN.eat && e.b.y === 0 ? this.foods.findIndex((f) => near(f, e.b.x, e.b.z)) : -1;
       if (e.emo) { e.emoT -= dt; if (move || held || i.btn & (BTN.jump | BTN.eat) || e.emoT <= 0) e.emo = null; }
-      stepBody(e.b, { mx: i.mx, mz: i.mz, run: i.btn & BTN.run, jump: i.btn & BTN.jump }, held, dt);
+      stepBody(e.b, { mx: i.mx, mz: i.mz, run: i.btn & BTN.run, jump: i.btn & BTN.jump }, held, dt, this.props.solids);
       const v = Math.hypot(e.b.vx, e.b.vz), tick = e.bomb && e.bomb.t <= CFG.TICK;
       e.act = e.stun > 0 ? ACT.hit : e.shame > 0 ? ACT.tired : e.b.y > 0 ? ACT.jump : v > 5 ? ACT.run : v > 0.6 ? ACT.walk : food >= 0 ? ACT.eat : e.emo ? ACT[e.emo] : tick ? ACT.bomb : ACT.idle;
       if (p) {
@@ -77,6 +78,15 @@ export class Game {
     if (this.t <= 0 || (this.men > 1 ? live.length <= 1 : !live.length)) this.finish(live);
   }
 
+  /** Предметы летят, катятся и сбивают с ног тех, в кого попали. */
+  things(dt) {
+    if (!this.props.step(dt)) return; const S = this.props.solids; this.foods.forEach((f, i) => { f.x = S[FOOD0 + i].x; f.z = S[FOOD0 + i].z; });
+    for (const e of this.ents) if (!e.dead && e.stun <= 0) { const v = this.props.hit(e.b.x, e.b.z); if (v) { e.stun = CFG.STUN + 0.45; e.b.vx = v.x * 0.8; e.b.vz = v.z * 0.8; e.b.vy = 4.5; e.b.y ||= 0.01; } }
+    this.path -= dt; if (this.path <= 0 || !this.props.awake) { this.path = 0.4; this.nodes = nodes(S); }
+  }
+  /** Раунд окончен, но всё, что было в воздухе, должно упасть. */
+  settle(dt) { this.things(dt); for (const e of this.ents) if (!e.dead) { e.stun -= dt; stepBody(e.b, { mx: 0, mz: 0 }, e.stun > 0, dt, this.props.solids); e.act = e.stun > 0 ? ACT.hit : ACT.idle; } }
+
   boom(e) {
     const b = e.bomb, own = b.own; e.bomb = null; e.dead = true;
     if (e.pl) {
@@ -87,9 +97,10 @@ export class Game {
       this.ev.push({ k: 'boom', i: e.i, x: r2(e.b.x), z: r2(e.b.z), who: null });
       if (!b.passed) { own.pts += CFG.PTS.bot; own.bots++; own.cd = CFG.CD_MISS; own.ev.push({ k: 'miss' }); if (!own.e.dead && !own.gone) { own.e.shame = CFG.SHAME; own.e.emo = null; } }
     }
+    this.props.blast(e.b.x, e.b.z);
     for (const o of this.ents) {
       if (o.dead) continue; const d = dist(o, e), ux = (o.b.x - e.b.x) / (d || 1), uz = (o.b.z - e.b.z) / (d || 1);
-      if (d < CFG.BLAST) { o.stun = CFG.STUN; if (o.b.y === 0) { o.b.y = 0.01; o.b.vy = 4 + 5 * (1 - d / CFG.BLAST); } o.b.vx += ux * 9; o.b.vz += uz * 9; }
+      if (d < CFG.WAVE) { const k = 1 - d / CFG.WAVE, vy = 2.6 + 8.4 * k; o.stun = 2 * vy / CFG.GRAV + CFG.STUN * (0.5 + k); o.emo = null; o.b.y ||= 0.01; o.b.vy = vy; o.b.vx = ux * (4 + 15 * k); o.b.vz = uz * (4 + 15 * k); }
       if (d < CFG.FLEE && (!o.pl || o.pl.fake) && this.rnd() < 0.75) { const a = Math.atan2(ux, uz) + (this.rnd() - 0.5) * 1.4; Object.assign(o.mind, { flee: 0.6 + this.rnd() * 1.6, fx: Math.sin(a), fz: Math.cos(a), wait: 0 }); }
     }
   }
@@ -102,7 +113,7 @@ export class Game {
   /** Общая картина: пять чисел на таракана, без намёка на то, кто из них человек. */
   common() {
     const e = []; for (const o of this.ents) { if (o.dead) { e.push(0, 0, 0, 0, -1); continue; } e.push(Math.round(o.b.x * 50), Math.round(o.b.z * 50), Math.round(o.b.yaw * 100), Math.round(o.b.y * 50), o.act + (o.bomb && o.bomb.t <= CFG.TICK ? 16 : 0)); }
-    return { left: Math.max(0, Math.ceil(this.t)), men: this.alive().length, all: this.men, e };
+    return { left: Math.max(0, Math.ceil(this.t)), men: this.alive().length, all: this.men, e, p: this.props.changed() };
   }
   personal(p) {
     const b = p.e.b; return { i: p.e.i, dead: p.e.dead, ack: p.ack, b: [b.x, b.z, b.yaw, b.vx, b.vz, b.y, b.vy, b.jump].map((v) => Math.round(v * 1000) / 1000), lock: p.e.stun > 0 || p.e.shame > 0, cd: r2(p.cd), eat: r2(p.eat / CFG.EAT), list: p.list, done: p.list0.filter((x) => !p.list.includes(x)), pts: p.pts, fuse: p.e.bomb && p.e.bomb.t <= CFG.TICK ? r2(p.e.bomb.t) : 0 };

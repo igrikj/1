@@ -12,7 +12,16 @@
     "build:solo": "node tools/build-solo.js",
     "build:windows": "node tools/build-windows.js"
   },
-  "engines": { "node": ">=20" },
-  "dependencies": { "three": "0.170.0", "ws": "^8.23.4" },
-  "devDependencies": { "esbuild": "^0.28.2", "meshoptimizer": "^0.22.0" }
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "cannon-es": "0.20.0",
+    "three": "0.170.0",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "meshoptimizer": "^0.22.0"
+  }
 }

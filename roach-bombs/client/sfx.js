@@ -3,6 +3,7 @@ import { audio } from './audio.js';
 export { audio };
 export const sfx = {
   boom(v) { if (v < 0.03) return; audio.noise(700, 0.7, 0.9 * v, 0.5, 60); audio.tone(150, 32, 0.6, 0.9 * v); audio.noise(3000, 0.12, 0.4 * v, 0.6, 500); },
+  crash(v) { audio.noise(420, 0.16, 0.5 * v, 0.7, 120); audio.tone(120, 48, 0.18, 0.5 * v); audio.noise(900, 0.12, 0.3 * v, 0.8, 240, 0.16); audio.tone(90, 45, 0.14, 0.3 * v, 'sine', 0.2); },
   tick(v, hot) { if (v > 0.03) audio.tone(hot ? 1700 : 1150, hot ? 1650 : 1100, 0.045, 0.22 * v, 'square'); },
   plant() { audio.tone(300, 150, 0.09, 0.25, 'square'); audio.noise(1800, 0.05, 0.2, 2, 700); },
   pass() { audio.tone(420, 980, 0.13, 0.25, 'triangle'); },

@@ -9,7 +9,7 @@ import { lanAddresses } from './lan.js';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.png': 'image/png', '.glb': 'model/gltf-binary' };
 // Наружу отдаём только эти папки
-const PUBLIC = { '/shared/': 'shared', '/vendor/three/': 'node_modules/three/build', '/vendor/addons/': 'node_modules/three/examples/jsm', '/client/': 'client', '/': 'client' };
+const PUBLIC = { '/shared/': 'shared', '/vendor/three/': 'node_modules/three/build', '/vendor/cannon/': 'node_modules/cannon-es/dist', '/vendor/addons/': 'node_modules/three/examples/jsm', '/client/': 'client', '/': 'client' };
 
 export async function startServer({ port = 0, seed } = {}) {
   const rooms = new Map(), lan = await lanAddresses();

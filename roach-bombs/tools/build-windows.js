@@ -14,7 +14,7 @@ await rm(out, { recursive: true, force: true }); await mkdir(app, { recursive: t
 await cp(cache, app + '/node.exe'); await writeFile(app + '/node-LICENSE.txt', curl(`https://raw.githubusercontent.com/nodejs/node/${NODE}/LICENSE`));
 for (const d of ['server', 'shared', 'client']) await cp(d, `${app}/${d}`, { recursive: true, filter: (f) => !f.endsWith('solo.js') });
 await cp('package.json', app + '/package.json');
-for (const p of ['ws', 'three/package.json', 'three/LICENSE', 'three/build/three.module.js', 'three/examples/jsm/loaders/GLTFLoader.js', 'three/examples/jsm/utils/BufferGeometryUtils.js', 'three/examples/jsm/geometries/RoundedBoxGeometry.js']) await cp('node_modules/' + p, `${app}/node_modules/${p}`, { recursive: true });
+for (const p of ['ws', 'cannon-es/package.json', 'cannon-es/LICENSE', 'cannon-es/dist/cannon-es.js', 'cannon-es/dist/cannon-es.cjs.js', 'three/package.json', 'three/LICENSE', 'three/build/three.module.js', 'three/examples/jsm/loaders/GLTFLoader.js', 'three/examples/jsm/utils/BufferGeometryUtils.js', 'three/examples/jsm/geometries/RoundedBoxGeometry.js']) await cp('node_modules/' + p, `${app}/node_modules/${p}`, { recursive: true });
 const crlf = (s) => s.replace(/\n/g, '\r\n');
 await writeFile(out + '/PLAY.bat', crlf(`@echo off
 chcp 65001 >nul

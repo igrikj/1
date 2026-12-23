@@ -12,7 +12,7 @@ export class Room {
     while ([...this.conns.values()].some((c) => c.name === name)) name = name.slice(0, 11) + ' ' + id;
     this.conns.set(id, { conn, name }); if (!this.conns.has(this.host)) this.host = id;
     this.to(id, { t: 'welcome', id, room: this.code });
-    if (this.game && this.phase !== 'lobby') { this.to(id, { t: 'begin', n: this.game.ents.length, round: this.round, watch: true }); if (this.phase === 'final') this.to(id, this.fin); }
+    if (this.game && this.phase !== 'lobby') { this.to(id, { t: 'begin', n: this.game.ents.length, round: this.round, watch: true, p: this.game.props.full() }); if (this.phase === 'final') this.to(id, this.fin); }
     this.lobby(); return id;
   }
   leave(id) {
@@ -41,11 +41,12 @@ export class Room {
     for (const id of this.conns.keys()) this.to(id, { t: 'begin', n: this.game.ents.length, i: this.game.players.get(id).e.i, round: this.round });
   }
   tick(dt) {
-    if (this.phase !== 'play') return; const g = this.game; this.acc = Math.min(this.acc + dt, 0.25); let sent = false;
+    const g = this.game; if (this.phase === 'final' && this.tail > 0) { this.tail -= dt; this.acc = Math.min(this.acc + dt, 0.25); while (this.acc >= CFG.DT) { this.acc -= CFG.DT; this.snap += CFG.DT; g.step(); if (this.snap >= CFG.SNAP - 1e-6) { this.snap = 0; this.all({ t: 's', ...g.common() }); } } return; } // последние обломки ещё падают
+    if (this.phase !== 'play') return; this.acc = Math.min(this.acc + dt, 0.25); let sent = false;
     while (this.acc >= CFG.DT && !g.over) { this.acc -= CFG.DT; this.snap += CFG.DT; g.step(); if (this.snap >= CFG.SNAP - 1e-6 || g.over) { sent = true; this.snap = 0; this.send(); } }
     if (sent && g.over) {
       for (const r of g.over.rows) this.total.set(r.id, (this.total.get(r.id) || 0) + r.pts);
-      this.phase = 'final'; this.fin = { t: 'final', round: this.round, ...g.over, rows: g.over.rows.map((r) => ({ ...r, total: this.total.get(r.id) })) }; this.all(this.fin); this.lobby();
+      this.phase = 'final'; this.tail = CFG.REVEAL + 2; this.fin = { t: 'final', round: this.round, ...g.over, rows: g.over.rows.map((r) => ({ ...r, total: this.total.get(r.id) })) }; this.all(this.fin); this.lobby();
     }
   }
   send() {

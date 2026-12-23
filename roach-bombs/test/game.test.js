@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../shared/game.js';
 import { CFG, ACT, BTN } from '../shared/config.js';
-import { FOODS, free } from '../shared/map.js';
+import { FOODS, FOOD0, SOLID, HX, HZ, HOME, free, within } from '../shared/map.js';
 const mk = (n = 3, o = {}) => new Game({ seed: 7, people: Array.from({ length: n }, (_, i) => ({ id: i + 1, name: 'И' + (i + 1) })), ...o });
 const run = (g, s) => { for (let i = 0; i < s / CFG.DT; i++) g.step(); };
 const put = (e, x, z) => { e.b.x = x; e.b.z = z; e.b.vx = e.b.vz = 0; };
@@ -43,8 +43,22 @@ test('мусор во вводе не ломает раунд', () => { const g 
 test('целые раунды с подсадными: никто не застревает и не уходит за стены', () => {
   for (let seed = 1; seed < 7; seed++) {
     const g = new Game({ seed, people: Array.from({ length: 5 }, (_, i) => ({ id: -i - 1, name: 'П' + i, fake: true })) }); let sum = 0, n = 0, eat = 0, still = 0; const from = g.ents.map((e) => ({ ...e.b }));
-    for (let i = 0; i < CFG.ROUND / CFG.DT + 5 && !g.over; i++) { g.step(); for (const e of g.ents) if (!e.dead) { n++; sum += e.act === ACT.walk || e.act === ACT.run; eat += e.act === ACT.eat; still += e.act === ACT.idle; assert.ok(free(e.b.x, e.b.z, 0.6), `вне поля ${e.b.x} ${e.b.z}`); } }
+    for (let i = 0; i < CFG.ROUND / CFG.DT + 5 && !g.over; i++) { g.step(); for (const e of g.ents) if (!e.dead) { n++; sum += e.act === ACT.walk || e.act === ACT.run; eat += e.act === ACT.eat; still += e.act === ACT.idle; assert.ok(Math.abs(e.b.x) <= HX - 0.7 && Math.abs(e.b.z) <= HZ - 0.7, `вне поля ${e.b.x} ${e.b.z}`); e.in = g.props.solids.some((q) => within(q, e.b.x, e.b.z, 0.5)) ? (e.in || 0) + 1 : 0; assert.ok(e.in < 45, `застрял в предмете ${e.b.x} ${e.b.z}`); } }
     assert.ok(g.over); const moved = g.ents.filter((e, i) => Math.hypot(e.b.x - from[i].x, e.b.z - from[i].z) > 3).length; assert.ok(moved > g.ents.length * 0.7);
     console.log(`сид ${seed}: осталось ${g.t.toFixed(0)} с, живых ${g.alive().length}, убито толпы ${g.ents.filter((e) => e.dead && !e.pl).length}, в движении ${(sum / n * 100).toFixed(0)}%, едят ${(eat / n * 100).toFixed(0)}%, стоят ${(still / n * 100).toFixed(0)}%, очки ${g.over.rows.map((r) => r.pts)}`);
+  }
+});
+
+test('взрывная волна отбрасывает тараканов: ближних дальше, дальних не трогает', () => {
+  const g = mk(), v = g.ents.find((e) => !e.pl), [a, b, c] = g.ents.filter((e) => e !== v); put(v, 0, -1); put(a, -2, -1); put(b, -7, -1); put(c, 20, -10); for (const e of [a, b, c]) e.mind = { wait: 99 }; const own = P(g, 1);
+  v.bomb = { t: 0.01, own, passed: true }; g.step(); assert.ok(v.dead && a.stun > b.stun && b.stun > 0 && !(c.stun > 0)); let top = 0; for (let i = 0; i < 40; i++) { a.mind = b.mind = { wait: 99 }; g.step(); top = Math.max(top, a.b.y); }
+  assert.ok(top > 1.5, 'высота ' + top); const da = -2 - a.b.x, db = -7 - b.b.x; assert.ok(da > 8, 'отлетел на ' + da); assert.ok(db > 0.5 && db < da); run(g, 2); assert.ok(a.stun <= 0 && a.b.y === 0);
+});
+test('взрыв раскидывает предметы, они остаются на кухне и замирают, а клиент видит те же места', () => {
+  for (let seed = 1; seed < 9; seed++) {
+    const g = mk(2, { seed }), seen = HOME.map((p) => [...p]), take = () => { const l = g.common().p; for (let k = 0; k < l.length; k += 8) seen[l[k]] = l.slice(k + 1, k + 4).map((v) => v / 100); return l.length; };
+    for (const [x, z] of [[-21, -1], [2, -4], [24, -14], [-28, 3]]) { g.props.blast(x, z); for (let i = 0; i < 40; i++) { g.step(); take(); } } let i = 0; while (g.props.awake && i++ < 600) { g.step(); take(); } assert.ok(i < 600, 'не замерли'); g.step(); take(); assert.equal(take(), 0, 'покой не шлём');
+    SOLID.forEach((s, k) => { const p = g.props.pose(k); assert.ok(Math.abs(p[0]) < HX + 0.5 && Math.abs(p[2]) < HZ + 0.5 && p[1] > 0 && (p[1] < 12 || s.h > 40), s.kind + ' ' + p); if (s.h < 40) assert.ok(Math.hypot(p[0] - seen[k][0], p[1] - seen[k][1], p[2] - seen[k][2]) < 0.05, s.kind); else assert.deepEqual(p, HOME[k]); });
+    const c = SOLID.findIndex((s) => s.kind === 'cereal'); assert.ok(Math.hypot(g.props.pose(c)[0] - HOME[c][0], g.props.pose(c)[2] - HOME[c][2]) > 2, 'коробка улетела'); assert.equal(g.foods[0].x, g.props.solids[FOOD0].x);
   }
 });
