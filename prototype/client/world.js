@@ -64,7 +64,7 @@ export class World {
   }
   roster(list) {
     for (const p of list) if (!this.pl.has(p.id)) {
-      const m = new Person(playerLook(p.look), this.scene);
+      const m = new Person({ ...playerLook(p.look), own: true }, this.scene);
       const back = new Baker(); void back;
       const st = sign('ЭТО\nОН!', 0.17, 0.17, { bg: '#fff27a', edge: '#d9b93a', color: '#b01c2e', font: 'Rubik, Arial', w: 900, k: 0.8 }); st.position.set(0.02, 0.1, 0.178); st.rotation.set(0.05, Math.PI * 0, 0.12); st.visible = false; m.parts[0].add(st);
       this.pl.set(p.id, { m, name: p.name, st, look: p.look });
@@ -126,7 +126,7 @@ export class World {
         e.m.setSwan(!!(f & 16));
         this.holdItem(e, it, mine && this.fp && !o.third && !rag);
         e.st.visible = b[7] > 0; e.st.scale.setScalar(1 + (b[7] - 1) * 0.25);
-        const first = mine && !o.third && !rag; e.m.parts[1].visible = !first; if (first) { e.m.parts[2].visible = e.m.parts[3].visible = e.m.parts[4].visible = e.m.parts[5].visible = !!(f & 3); } else for (let q = 2; q < 6; q++) e.m.parts[q].visible = true;
+        const first = mine && !o.third && !rag; e.m.parts[1].visible = e.m.neck.visible = !first; if (first) { e.m.parts[2].visible = e.m.parts[3].visible = e.m.parts[4].visible = e.m.parts[5].visible = !!(f & 3); } else for (let q = 2; q < 6; q++) e.m.parts[q].visible = true;
         if (mine) this.myRag = rag;
       }
       this.moveProps(T);
@@ -162,7 +162,7 @@ export class World {
     if (big) { m.position.set(0, -0.62 + B - up + c * 0.2, -0.95 + c * 0.35); m.rotation.set(-0.5 + c * 0.6, Math.PI, 0); }
     else if (kind === 'melon') { m.position.set(0.02, -0.36 + B - up + c * 0.12, -0.62 + c * 0.2); m.rotation.set(0.2, 0.4, 0); }
     else if (kind === 'tray') { const s = o.swing || 0; m.position.set(0.3 - s * 0.35, -0.3 + B - up + s * 0.12, -0.6 - s * 0.2); m.rotation.set(0.35 + s * 1.1, 0, 0.12 - s * 0.6); }
-    else { m.position.set(0.27 + c * 0.05, -0.27 + B - up + c * 0.12, -0.58 + c * 0.24); m.rotation.set(0.25 + c * 0.7, kind === 'cake' ? 0.5 : 0.3, kind === 'bread' ? 0.4 : 0); }
+    else { m.position.set(0.27 + c * 0.05, -0.27 + B - up + c * 0.12, -0.58 + c * 0.24); m.rotation.set(0.25 + c * 0.7, kind === 'cake' ? 0.5 : 0.3, kind === 'bread' ? 0.4 : 0); m.scale.setScalar(0.85); }
   }
 
   moveProps(T) {
@@ -228,7 +228,7 @@ export class World {
     if (this.photos.length >= 24) { const i = this.photos.findIndex((p) => !p.g); if (i >= 0) this.photos.splice(i, 1); }
     const W = 560, H = 350, pr = this.r.getPixelRatio(), c = this.photoCam ??= new THREE.PerspectiveCamera(52, W / H, 0.3, 80);
     c.fov = e.g ? 62 : 52; c.updateProjectionMatrix(); c.position.set(e.x - Math.sin(e.yaw) * 0.35, 1.5, e.z - Math.cos(e.yaw) * 0.35); c.rotation.set(-0.12, e.yaw, 0, 'YXZ');
-    const me = this.pl.get(this.me)?.m, hid = []; if (me) me.parts.forEach((p) => { if (!p.visible) { p.visible = true; hid.push(p); } });
+    const me = this.pl.get(this.me)?.m, hid = []; if (me) [...me.parts, me.neck].forEach((p) => { if (!p.visible) { p.visible = true; hid.push(p); } });
     const ph = this.npc[13], pv = ph?.g.visible; if (ph) ph.g.visible = false; const vw = this.view.visible; this.view.visible = false;
     const w = Math.min(W, innerWidth), h = w * H / W;
     this.r.setViewport(0, 0, w, h); this.r.setScissor(0, 0, w, h); this.r.setScissorTest(true); this.r.render(this.scene, c); this.r.setScissorTest(false);

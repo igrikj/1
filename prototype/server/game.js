@@ -221,6 +221,7 @@ export class Game {
     if (this.gorkoN <= 3) this.addLove(3);
     this.feed(`${p.name}: «ГОРЬКО!» Все смотрят на пару ${CFG.GORKO_TIME} секунд!`, 'big');
     this.say(p, 'ГОРЬКО!!!', 2);
+    if (!this.chosen || this.chosen.body || this.chosen.gone) this.feed('Горько-то горько, а целовать некого!', 'bad');
     this.snd('gorko', p);
     this.gorkoCount = 0;
     for (const n of this.npcs) if (!n.body && !n.seated && n.key !== 'dog') { n.listen = null; }
@@ -375,7 +376,7 @@ export class Game {
     // выдернули стул из-под сидящего
     if (q.seat !== undefined) {
       const n = this.npcs.find((o) => !o.body && !o.gone && !o.seated && o.anim.startsWith('s') && o.anim !== 'sing' && o.home === SEATS[q.seat] && dist(o, o.home) < 0.3);
-      if (n) { this.tumble(n, p, 0, 0); this.feed(`${p.name} выдернул стул! ${n.name} на полу.`); }
+      if (n) { this.tumble(n, p, 0, 0); this.feed(`${p.name} выдёргивает стул! ${n.name} на полу.`); }
     }
   }
   takeCake(p) {
@@ -580,8 +581,8 @@ export class Game {
     p.st.dropped++;
     if (!b.player && b.body && !b.hidden && b.holders.size === 0 && (inRect(COLD, b.x, b.z) || inRect(CLOAK, b.x, b.z))) {
       b.hidden = true;
-      for (const id of b.carriers) { const q = this.players.get(id); if (q) this.tip(q, CFG.TIPS.hide, 'Спрятал тело'); }
-      this.tell(p, `${b.name} спрятан. Пока спит.`);
+      for (const id of b.carriers) { const q = this.players.get(id); if (q) this.tip(q, CFG.TIPS.hide, 'Тело спрятано'); }
+      this.tell(p, `${b.name}: тело спрятано. Пока спит.`);
     }
   }
 
@@ -603,7 +604,7 @@ export class Game {
     hs.forEach((h) => { h.grab = null; });
     this.tip(p, CFG.TIPS.taxi, 'Такси');
     this.snd('car', TAXI);
-    this.feed(`${name} уехал домой на такси.`);
+    this.feed(`${name} уезжает домой на такси.`);
   }
 
   seatBody(b, seat, p) {
@@ -659,7 +660,7 @@ export class Game {
       this.addSus(how === 'tray' ? 40 : 20);
       this.addLove(v.key === 'bride' ? -15 : -5);
       this.say(v, this.pick(L.untouch));
-      this.feed(`${p.name} поднял руку на святое: ${v.name}!`, 'bad');
+      this.feed(`${p.name} поднимает руку на святое: ${v.name}!`, 'bad');
       return;
     }
     // кто это видел
@@ -680,7 +681,7 @@ export class Game {
     if (how === 'throw') this.sleepNow(v, px, pz, null);
     else this.sleepNow(v, fx * f, fz * f, front ? p.id : null);
     if (how === 'tray') this.noise(p, CFG.TRAY_NOISE);
-    if (v.player) { p.st.friends++; this.feed(`${p.name} вырубил своего: ${v.name}!`, 'bad'); }
+    if (v.player) { p.st.friends++; this.feed(`${p.name} вырубает своего: ${v.name}!`, 'bad'); }
     else {
       p.st.knocked++;
       if (this.gorkoT > 0) this.order(p, 'gorko', 1);
@@ -709,6 +710,18 @@ export class Game {
     return heard;
   }
 
+  /** «Горько!»: жених бежит к невесте, и только рядом они целуются. */
+  stepKiss(n, dt) {
+    const b = this.N.bride, c = this.chosen, up = (o) => o && !o.body && !o.gone && !o.seated;
+    const o = n === b ? c : b;
+    if (!up(o)) { n.anim = 'k'; return; } // целует воздух
+    const d = dist(n, o);
+    if (n === c && d > 1.7) { this.goto(n, o.x, o.z, 3.4, dt, 1.6); return; }
+    n.path = null;
+    if (n === c && d > 0.6) { const k = Math.min(1, ((d - 0.6) / d), (1.8 * dt) / d); n.x += (o.x - n.x) * k; n.z += (o.z - n.z) * k; }
+    this.face(n, o.x, o.z, dt);
+    n.anim = d < 1.7 ? 'k' : 'i';
+  }
   /** Встал из-за стола: шаг вбок, чтобы не стоять сквозь стул. */
   stepAside(n) {
     const c = Math.cos(n.home.yaw), s = Math.sin(n.home.yaw);
@@ -735,7 +748,7 @@ export class Game {
     if (prev && prev !== c) { prev.home = SOFA_SEATS[prev.cand]; prev.q = []; this.say(prev, 'Э! А я?!'); }
     this.say(c, this.pick(L.chosen));
     this.snd('ding', c);
-    this.feed(`${p.name} назначил женихом Сашу, ${BOWS[c.cand]} бабочка. Наверное, это он.`);
+    this.feed(`${p.name} назначает женихом Сашу: ${BOWS[c.cand]} бабочка. Наверное, это он.`);
   }
 
   testTrait(p, c, i) {
@@ -750,7 +763,7 @@ export class Game {
   loudMusic(p) {
     if (this.musicCd > 0) return;
     this.musicT = CFG.MUSIC_TIME; this.musicCd = CFG.MUSIC_TIME + CFG.MUSIC_CD;
-    this.feed(`${p.name} врубил музыку. ${CFG.MUSIC_TIME} секунд никто не услышит звона.`);
+    this.feed(`${p.name} врубает музыку. ${CFG.MUSIC_TIME} секунд никто не услышит звона.`);
     this.snd('music', DJ);
   }
 
@@ -798,13 +811,13 @@ export class Game {
       pal.fired = true;
       this.release(pal);
       if (pal.sab) {
-        this.tip(pal, CFG.TIPS.sabFired, 'Уволен');
-        c.forEach((o) => this.tip(o, CFG.TIPS.stickRight, 'Поймал вредителя'));
-        this.feed(`${pal.name} уволен! Это БЫЛ вредитель. Дальше работает в костюме лебедя.`, 'big');
+        this.tip(pal, CFG.TIPS.sabFired, 'Увольнение');
+        c.forEach((o) => this.tip(o, CFG.TIPS.stickRight, 'Вредитель пойман'));
+        this.feed(`Увольнение: ${pal.name}! Это БЫЛ вредитель. Дальше – в костюме лебедя.`, 'big');
       } else {
         this.addLove(-15);
-        c.forEach((o) => this.tip(o, CFG.TIPS.stickWrong, 'Уволил честного'));
-        this.feed(`${pal.name} уволен! Но это был ЧЕСТНЫЙ сотрудник. Теперь он обиженный лебедь.`, 'bad');
+        c.forEach((o) => this.tip(o, CFG.TIPS.stickWrong, 'Уволен честный'));
+        this.feed(`Увольнение: ${pal.name}! Но это был ЧЕСТНЫЙ сотрудник. Теперь по залу ходит обиженный лебедь.`, 'bad');
       }
       this.snd('fail', pal);
     }
@@ -824,7 +837,7 @@ export class Game {
   reward(p, n) {
     if (n.paid > this.t) return;
     n.paid = this.t + 40;
-    this.tip(p, CFG.TIPS.calm, 'Успокоил миром');
+    this.tip(p, CFG.TIPS.calm, 'Мирно и без подноса');
   }
 
   startTalk(p) {
@@ -909,7 +922,7 @@ export class Game {
     p.blind = Math.max(0, p.blind - dt); p.splat = Math.max(0, (p.splat || 0) - dt); if (!p.blind && !p.splat) p.dirt = 0;
     p.swing = Math.max(0, p.swing - dt); p.swingCd = Math.max(0, p.swingCd - dt);
     p.drunk = Math.max(0, p.drunk - dt); p.cream = Math.max(0, p.cream - dt); p.sabCd = Math.max(0, p.sabCd - dt);
-    if (p.spikeT > 0) { p.spikeT -= dt; if (p.spikeT <= 0 && !p.body) { this.feed(`${p.name} выпил не тот бокал…`, 'bad'); this.sleepNow(p); } }
+    if (p.spikeT > 0) { p.spikeT -= dt; if (p.spikeT <= 0 && !p.body) { this.feed(`${p.name} пьёт не тот бокал…`, 'bad'); this.sleepNow(p); } }
     if (p.hold) {
       const h = p.hold;
       if (p.body || !h.ok?.()) p.hold = null;
@@ -1050,7 +1063,7 @@ export class Game {
 
     if (n.angry) return this.stepAngry(n, dt);
     if (this.gorkoT > 0 && !dog) {
-      if (n.key === 'bride' || n === this.chosen) { n.anim = 'k'; return; }
+      if (n.key === 'bride' || n === this.chosen) return this.stepKiss(n, dt);
       this.face(n, COUPLE_SEATS.bride.x, 0, dt);
       n.anim = dist(n, n.home) < 0.3 && n.anim !== 'w' && n.anim !== 'c' ? 'sc' : 'c';
       if (n.key === 'uncle' || n.key === 'ex') return;
@@ -1129,7 +1142,7 @@ export class Game {
     if (n.ask) {
       const p = helpers.find((q) => this.speaking(q));
       if (p) {
-        this.say(n, this.pick(L.answer)); this.tip(p, CFG.TIPS.answer, 'Ответил за спящего');
+        this.say(n, this.pick(L.answer)); this.tip(p, CFG.TIPS.answer, 'Ответ за спящего');
         n.ask = null; n.askT = this.range(15, 26);
       } else if (this.t > n.ask) {
         n.ask = null;
@@ -1157,7 +1170,7 @@ export class Game {
     n.groggy = this.t + CFG.GROGGY;
     const known = n.known;
     n.sleep = 0; n.ask = null;
-    if (n.body) { [...n.holders].forEach((h) => this.tell(h, `${n.name} проснулся у вас в руках!`, 'bad')); this.unbody(n); }
+    if (n.body) { [...n.holders].forEach((h) => this.tell(h, `${n.name} просыпается у вас в руках!`, 'bad')); this.unbody(n); }
     n.seated = null;
     [n.x, n.z] = nearest(n.x, n.z);
     n.known = null; n.q = []; n.path = null; n.snoreT = 0;
@@ -1169,7 +1182,7 @@ export class Game {
     }
     n.calm = 14;
     const p = known && this.players.get(known);
-    if (p) { n.angry = { id: known, t: 16 }; this.say(n, this.pick(L.angry)); this.feed(`${n.name} проснулся и помнит, кто его ударил: ${p.name}!`, 'bad'); }
+    if (p) { n.angry = { id: known, t: 16 }; this.say(n, this.pick(L.angry)); this.feed(`${n.name} просыпается и помнит, чья это работа: ${p.name}!`, 'bad'); }
     else { this.say(n, this.pick(L.wake), 4); n.q = [{ wait: 3 }]; }
   }
 
@@ -1181,7 +1194,7 @@ export class Game {
       const [fx, fz] = forward(yawTo(n.x, n.z, p.x, p.z));
       this.sleepNow(p, fx * 3, fz * 3);
       this.snd('clang', p);
-      this.feed(`${n.name} отомстил: ${p.name} отдыхает.`, 'bad');
+      this.feed(`${n.name} мстит: ${p.name} отдыхает.`, 'bad');
       n.angry = null; n.q = [];
     }
   }
@@ -1200,7 +1213,7 @@ export class Game {
       n.listen = null; n.calm = CFG.CALM; n.q = [];
       this.say(n, this.pick(n.key === 'mil' ? L.milCalm : L.calm));
       this.addSus(-4);
-      if (['uncle', 'mil', 'ex'].includes(n.key) || (n.cand !== undefined && n !== this.chosen)) { this.reward(p, n); this.feed(`${p.name} заболтал: ${n.name} больше не буянит. Пока.`); }
+      if (['uncle', 'mil', 'ex'].includes(n.key) || (n.cand !== undefined && n !== this.chosen)) { this.reward(p, n); this.feed(`${p.name} заговаривает зубы: ${n.name} больше не буянит. Пока.`); }
     }
   }
 
@@ -1340,7 +1353,7 @@ export class Game {
         this.toast.done = 'ok'; this.addLove(12); this.addSus(-8);
         const [id] = [...this.toast.by].sort((a, b) => b[1] - a[1])[0];
         const p = this.players.get(id);
-        if (p) this.tip(p, CFG.TIPS.toast, 'Сказал тост');
+        if (p) this.tip(p, CFG.TIPS.toast, 'Тост');
         this.feed('Тост удался! Любовь растёт.', 'good'); this.snd('cheer', MIC);
       } else if (t >= CFG.TOAST[1]) { this.toast.done = 'fail'; this.addLove(-10); this.feed('Тоста не было. Гости переглядываются…', 'bad'); }
     }
@@ -1403,25 +1416,25 @@ export class Game {
     if (!this.chosen) this.chosen = this.pick(this.cands);
     const chosen = this.chosen.cand, right = chosen === this.real;
     if (win) ps.filter((p) => !p.sab || p.fired).forEach((p) => this.tip(p, CFG.TIPS.win, 'Свадьба состоялась'));
-    if (sabWin) this.tip(sab, CFG.TIPS.sabWin, 'Сорвал свадьбу');
+    if (sabWin) this.tip(sab, CFG.TIPS.sabWin, 'Свадьба сорвана');
     if (right) ps.forEach((p) => this.tip(p, CFG.TIPS.groom, 'Жених настоящий'));
-    else if (sab && !sab.fired) this.tip(sab, CFG.TIPS.sabWrongGroom, 'Подсунули не того жениха');
+    else if (sab && !sab.fired) this.tip(sab, CFG.TIPS.sabWrongGroom, 'Жених не тот');
     const bets = ps.map((p) => {
       const ok = p.bet && p.bet.n === this.real;
       const pay = ok && !p.sab ? CFG.TIPS.bet[p.bet.tier] : 0;
-      if (pay) this.tip(p, pay, 'Угадал жениха');
+      if (pay) this.tip(p, pay, 'Жених угадан');
       return { name: p.name, n: p.bet ? p.bet.n : null, ok: !!ok, pay, void: !!(ok && p.sab) };
     });
     const table = ps.map((p) => ({ id: p.id, name: p.name, tips: p.tips, log: p.log, sab: p.sab, fired: p.fired })).sort((a, b) => b.tips - a.tips);
     const aw = [];
     const top = (f, title, min) => { const b = [...ps].sort((x, y) => f(y) - f(x))[0]; if (b && f(b) >= min) aw.push({ title, name: b.name, v: Math.round(f(b)) }); };
-    top((p) => p.st.dropped, 'Чаще всех ронял людей', 2);
-    top((p) => p.st.friends, 'Вырубал своих', 1);
-    top((p) => p.st.drinks, 'Пришёл просто выпить', 2);
+    top((p) => p.st.dropped, 'Чемпион по уроненным гостям', 2);
+    top((p) => p.st.friends, 'Гроза своих', 1);
+    top((p) => p.st.drinks, 'Здесь просто ради бара', 2);
     top((p) => p.st.carried, 'Грузчик года, метров с телом', 15);
-    top((p) => p.st.talk, 'Не затыкался, секунд', 20);
+    top((p) => p.st.talk, 'Рот не закрывался, секунд', 20);
     top((p) => p.st.slept, 'Любит поспать на работе', 1);
-    top((p) => p.st.standin, 'Официально женат: танцевал за жениха', 3);
+    top((p) => p.st.standin, 'Подставной жених, секунд танца', 3);
     top((p) => p.st.puppet || 0, 'Кукловод', 1);
     top((p) => p.st.hits || 0, 'Снайпер: попаданий едой и мебелью', 3);
     top((p) => p.st.hit || 0, 'Живая мишень', 3);

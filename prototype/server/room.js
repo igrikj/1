@@ -25,7 +25,7 @@ export class Room {
     this.conns.set(id, { conn, name, noMic: !!noMic });
     if (!this.host || !this.conns.has(this.host)) this.host = id;
     this.to(id, { t: 'welcome', id, room: this.code });
-    if (this.phase === 'play') { this.game.addPlayer(id, name, !!noMic); this.begin(id); this.game.feed(`${name} опоздал, но пришёл работать.`); }
+    if (this.phase === 'play') { this.game.addPlayer(id, name, !!noMic); this.begin(id); this.game.feed(`${name} опаздывает, но уже в деле.`); }
     if (this.phase === 'final') this.to(id, this.finalMsg);
     this.lobby();
     return id;
@@ -35,7 +35,7 @@ export class Room {
     const c = this.conns.get(id);
     if (!c) return;
     this.conns.delete(id);
-    if (this.game && this.phase === 'play') { this.game.feed(`${c.name} ушёл.`); this.game.removePlayer(id); this.roster(); }
+    if (this.game && this.phase === 'play') { this.game.feed(`${c.name} уходит.`); this.game.removePlayer(id); this.roster(); }
     if (this.host === id) this.host = this.conns.keys().next().value;
     if (!this.conns.size) this.emptyAt = Date.now();
     this.lobby();

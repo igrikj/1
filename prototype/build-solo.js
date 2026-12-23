@@ -12,5 +12,5 @@ const html = await readFile('client/index.html', 'utf8');
 const body = html.match(/<!--BODY-->([\s\S]*)<!--\/BODY-->/)[1];
 const js = out.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
 await mkdir('dist', { recursive: true });
-await writeFile('dist/gorko-solo.html', `<!doctype html>\n<html lang="ru">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n<title>Горько! Свадьба под угрозой</title>\n<style>${css}</style>\n</head>\n<body>${body}<script>${js}</script>\n</body>\n</html>\n`);
+await writeFile('dist/gorko-solo.html', `<!doctype html>\n<html lang="ru">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>Горько! Свадьба под угрозой</title>\n<meta name="claude:search" content="Одиночная проба кооперативной игры-комедии «Горько!»: сотрудник свадебного агентства от первого лица спасает банкет. Буянов укладывают спать и прячут, кидаются тортом, фруктами и стульями, выбирают жениха из трёх. Мультяшная 3D-графика, около шести минут на партию. Party co-op wedding chaos game prototype.">\n<style>${css}</style>\n</head>\n<body>${body}<script>${js}</script>\n</body>\n</html>\n`);
 console.log('dist/gorko-solo.html', Math.round((await readFile('dist/gorko-solo.html')).length / 1024), 'КБ');

@@ -66,7 +66,7 @@ export class Hud {
   }
 
   // ---------- подписи и реплики ----------
-  say(id, txt, d) { let b = this.bubbles.get(id); if (!b) { b = { el: document.createElement('div') }; b.el.className = 'say'; $('#labels').append(b.el); this.bubbles.set(id, b); } b.el.textContent = txt; b.till = performance.now() + d * 1000; b.t0 = performance.now(); }
+  say(id, txt, d) { let b = this.bubbles.get(id); if (!b) { b = { el: document.createElement('div') }; b.el.className = 'say'; $('#labels').append(b.el); this.bubbles.set(id, b); } b.el.textContent = txt; b.w = 0; b.till = performance.now() + d * 1000; b.t0 = performance.now(); }
   drawLabels(w, me) {
     const now = performance.now(), cx = w.cam.position;
     const put = (el, h, dy) => { const d = Math.hypot(h.x - cx.x, h.y - cx.y, h.z - cx.z), p = w.project(h.x, h.y, h.z); if (!p) { el.style.display = 'none'; return 99; } el.style.display = ''; const k = Math.max(0.62, Math.min(1.1, 3.6 / d)); el.style.transform = `translate(${p[0].toFixed(1)}px, ${(p[1] + dy).toFixed(1)}px) translate(-50%, -100%) scale(${k.toFixed(2)})`; el.style.opacity = d > 11 ? 0.45 : 1; return d; };
@@ -78,7 +78,23 @@ export class Hud {
     for (const [id, p] of w.pl) if (id !== me && p.at) tag('p' + id, p.name + (p.at.a === 'z' ? ' 💤' : ''), p.at.f & 32 ? 'on' : '', 40);
     if (this.info) this.info.npcs.forEach((n, i) => { const m = w.npc[i]; if (!m?.at) return; const z = m.at.a === 'z' || m.at.a === 'S' || m.at.a === 'SW'; tag('n' + i, n.name + (n.key.startsWith('groom') ? ` (${BOWS[+n.key[5]]})` : '') + (z ? ' 💤' : ''), 'npc', z ? 7 : 4.2); });
     for (const [id, el] of this.labels) if (!seen.has(id)) { el.remove(); this.labels.delete(id); }
-    for (const [id, b] of this.bubbles) { const h = b.till > now && w.headOf(id); if (!h || id === 'p' + me) { b.el.remove(); this.bubbles.delete(id); continue; } if (put(b.el, h, -20) > 16) b.el.style.display = 'none'; }
+    // реплики: ближние на своих местах, дальние сдвигаются вверх, чтобы не налезать
+    const show = [], placed = [];
+    for (const [id, b] of this.bubbles) {
+      const h = b.till > now && w.headOf(id);
+      if (!h || id === 'p' + me) { b.el.remove(); this.bubbles.delete(id); continue; }
+      const d = Math.hypot(h.x - cx.x, h.y - cx.y, h.z - cx.z), p = d < 16 && w.project(h.x, h.y, h.z);
+      if (p) show.push({ b, d, p }); else b.el.style.display = 'none';
+    }
+    for (const { b, d, p } of show.sort((q, r) => q.d - r.d)) {
+      b.el.style.display = '';
+      if (!b.w) { b.w = b.el.offsetWidth; b.h = b.el.offsetHeight + 9; }
+      const k = Math.max(0.62, Math.min(1.1, 3.6 / d)), hw = (b.w * k) / 2, H = b.h * k;
+      let y = p[1] - 20;
+      for (let n = 0; n < 6; n++) { const o = placed.find((q) => Math.abs(q.x - p[0]) < q.hw + hw && y > q.y - q.H && y - H < q.y); if (!o) break; y = o.y - o.H - 1; }
+      placed.push({ x: p[0], y, hw, H });
+      b.el.style.transform = `translate(${p[0].toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%) scale(${k.toFixed(2)})`; b.el.style.opacity = d > 11 ? 0.45 : 1;
+    }
   }
 }
 
@@ -109,10 +125,10 @@ export function finalHtml(f, stage, photos, host) {
   <div class="reveal"><p>Вы женили Машу на Саше с такой бабочкой:</p>${bow(c)}${stage < 1 ? '<strong>Паспортистка листает паспорт…</strong>' : f.right ? '<strong class="yes">Это настоящий Саша!</strong><p>Всем по 75 монет.</p>' : `<strong class="no">Это ${esc(f.wrongWho)}!</strong><p>Настоящий жених: ${BOWS[f.real]} бабочка. Он до сих пор ждёт.</p>`}</div>`;
   if (stage < 2) return r;
   const log = (l) => Object.entries(l || {}).map(([k, v]) => `${esc(k)} ${v > 0 ? '+' : '−'}${Math.abs(v)}`).join(', ');
-  r += `<div class="cols"><div><h3>Чаевые</h3><table>${f.table.map((p) => `<tr><td>${esc(p.name)}${p.sab ? ' <b class="no">вредитель</b>' : ''}${p.fired ? ', уволен' : ''}<small>${log(p.log) || 'ничего не заработал'}</small></td><td>${String(p.tips).replace('-', '−')}</td></tr>`).join('')}</table></div>
-  <div><h3>Как прошло</h3><p>${Object.entries(EV).map(([k, n]) => `${n}: ${f.events[k] === 'ok' ? '<b class="yes">удался</b>' : '<b class="no">провален</b>'}`).join('<br>')}</p>
-  <h3 style="margin-top:16px">Ставки на жениха</h3><p>${f.bets.map((b) => `${esc(b.name)}: ${b.n === null ? 'не ставил' : `${BOWS[b.n]} – ${b.ok ? `<b class="yes">угадал${b.pay ? ' +' + b.pay : ''}</b>` : 'мимо'}`}`).join('<br>')}</p>
-  ${f.sab ? `<h3 style="margin-top:16px">Вредитель</h3><p><b>${esc(f.sab.name)}</b> ${f.sab.win ? 'сорвал свадьбу.' : f.sab.fired ? 'был пойман и ходил лебедем.' : 'не справился.'}${f.sab.log?.length ? '<br>' + f.sab.log.map((x) => esc(typeof x === 'string' ? x : x.s || x.txt || '')).filter(Boolean).join('<br>') : ''}</p>` : ''}
+  r += `<div class="cols"><div><h3>Чаевые</h3><table>${f.table.map((p) => `<tr><td>${esc(p.name)}${p.sab ? ' <b class="no">вредитель</b>' : ''}${p.fired ? ', увольнение' : ''}<small>${log(p.log) || 'пока ничего'}</small></td><td>${String(p.tips).replace('-', '−')}</td></tr>`).join('')}</table></div>
+  <div><h3>Как прошло</h3><p>${Object.entries(EV).map(([k, n]) => `${n}: ${f.events[k] === 'ok' ? '<b class="yes">получилось</b>' : '<b class="no">провал</b>'}`).join('<br>')}</p>
+  <h3 style="margin-top:16px">Ставки на жениха</h3><p>${f.bets.map((b) => `${esc(b.name)}: ${b.n === null ? 'без ставки' : `${BOWS[b.n]} – ${b.ok ? `<b class="yes">верно${b.pay ? ' +' + b.pay : ''}</b>` : 'мимо'}`}`).join('<br>')}</p>
+  ${f.sab ? `<h3 style="margin-top:16px">Вредитель</h3><p><b>${esc(f.sab.name)}</b> ${f.sab.win ? 'празднует: свадьба сорвана.' : f.sab.fired ? 'в костюме лебедя: поймали.' : 'в печали: свадьба выстояла.'}${f.sab.log?.length ? '<br>' + f.sab.log.map((x) => esc(typeof x === 'string' ? x : x.s || x.txt || '')).filter(Boolean).join('<br>') : ''}</p>` : ''}
   ${f.awards.length ? `<h3 style="margin-top:16px">Премии</h3><ul class="aw">${f.awards.map((a) => `<li>${esc(a.title)}: <b>${esc(a.name)}</b> (${a.v})</li>`).join('')}</ul>` : ''}</div></div>`;
   if (photos.length) r += `<h3 style="margin-top:24px">Свадебный альбом</h3><div class="album">${[...photos].sort((a, b) => (b.g || 0) - (a.g || 0)).map((p) => `<figure class="${p.g ? 'g' : ''}"><img src="${p.url}" alt="Фото со свадьбы: ${esc(p.cap)}"><figcaption>${esc(p.cap)}</figcaption></figure>`).join('')}</div>`;
   return r + `<div class="row">${host ? '<button class="big" type="button" data-do="start">Ещё одна свадьба</button><button class="ghost" type="button" data-do="lobby">В лобби</button>' : '<p><b>Хозяин решает, играем ли дальше.</b></p>'}</div>`;

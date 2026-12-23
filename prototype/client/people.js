@@ -64,7 +64,8 @@ function buildTorso(L) {
   const full = (y0, y1, off, n = 40, m = 26) => strip(T, y0, y1, Math.PI, -Math.PI, off, n, m);
   const shirt = L.shirt || '#fbfaf5';
   // шея
-  b.add(cyl(0.056, 0.064, 0.13, 16), L.skin, [0, 0.36, 0.004]);
+  // у игрока шея с воротником и бабочкой отдельно: от первого лица их прячут вместе с головой
+  (L.own ? (b.neck = new Baker()) : b).add(cyl(0.056, 0.064, 0.13, 16), L.skin, [0, 0.36, 0.004]);
   b.add(surf((u, v) => { const p = T(Math.PI - u * Math.PI * 2, -0.3); return [p[0] * v, -0.3, p[2] * v]; }, 30, 2), L.fem ? L.dress : L.pants || L.suit || '#222', [0, 0, 0], [0, 0, 0]);
 
   if (L.fem) {
@@ -145,7 +146,7 @@ function buildTorso(L) {
     b.add(cyl(0.02, 0.02, 0.012, 14), '#c9c9cf', T(0, -0.285, 0.02), [Math.PI / 2, 0, 0]);
   }
   // воротник
-  if (!L.openShirt) for (const s of [-1, 1]) b.add(box(0.062, 0.042, 0.012, 0.005), shirt, [s * 0.034, 0.327, -0.066], [0.5, -s * 0.45, s * 0.45]);
+  if (!L.openShirt) for (const s of [-1, 1]) (b.neck || b).add(box(0.062, 0.042, 0.012, 0.005), shirt, [s * 0.034, 0.327, -0.066], [0.5, -s * 0.45, s * 0.45]);
   if (L.tie) {
     b.add(box(0.036, 0.036, 0.024, 0.008), L.tie, T(0, 0.29, 0.022));
     const y1 = L.belly ? -0.06 : -0.17;
@@ -153,8 +154,8 @@ function buildTorso(L) {
   }
   if (L.bow) {
     const p = T(0, 0.3, 0.03);
-    for (const s of [-1, 1]) b.add(cone(0.032, 0.062, 12), L.bow, [s * 0.034, p[1], p[2]], [0, 0, s * Math.PI / 2], [1, 1, 0.5]);
-    b.add(sph(0.014, 10, 8), shade(L.bow, -0.25), [0, p[1], p[2] - 0.004]);
+    for (const s of [-1, 1]) (b.neck || b).add(cone(0.032, 0.062, 12), L.bow, [s * 0.034, p[1], p[2]], [0, 0, s * Math.PI / 2], [1, 1, 0.5]);
+    (b.neck || b).add(sph(0.014, 10, 8), shade(L.bow, -0.25), [0, p[1], p[2] - 0.004]);
   }
   if (L.camera) b.add(tube([T(1.9, 0.29, 0.02), T(0.7, 0.2, 0.025), T(0.1, 0.0, 0.03), T(-0.1, 0.0, 0.03), T(-0.7, 0.2, 0.025), T(-1.9, 0.29, 0.02)], 0.009, 40), '#1a1a1a');
   return b;
@@ -361,6 +362,7 @@ export class Person {
     this.parts = list.map((b) => { const m = b.mesh(skinMat); this.g.add(m); return m; });
     const face = (b, on) => { const m = b.mesh(skinMat, false); m.visible = on; this.parts[1].add(m); return m; };
     this.eOpen = face(F.open, true); this.eShut = face(F.shut, false); this.mSmile = face(F.smile, true); this.mTalk = face(F.talk, false);
+    if (T.neck) { this.neck = T.neck.mesh(skinMat); this.parts[0].add(this.neck); }
     if (T.skirt) { const m = T.skirt.mesh(skinMat); m.material = skirtMat; this.parts[0].add(m); this.skirt = m; }
     if (T.apron) { const m = T.apron.mesh(skirtMat); m.position.y = -0.17; this.parts[0].add(m); this.apron = m; }
     if (L.veil) {

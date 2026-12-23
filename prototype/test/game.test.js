@@ -306,3 +306,15 @@ test('гость, который встал из-за стола, не стои�
   assert.ok(Math.hypot(n.x - n.home.x, n.z - n.home.z) > 0.5);
   assert.ok(isFree(n.x, n.z, 0.25));
 });
+
+test('«Горько!»: жених добегает до невесты, и они целуются рядом', () => {
+  const { g, ps: [p] } = make();
+  run(g, 0.5);
+  const c = g.cands[0], b = g.N.bride;
+  g.choose(p, c);
+  g.gorko(p.id);
+  run(g, CFG.GORKO_TIME - 2);
+  assert.ok(g.gorkoT > 0);
+  assert.ok(Math.hypot(c.x - b.x, c.z - b.z) < 0.9, 'стоят рядом');
+  assert.equal(c.anim, 'k'); assert.equal(b.anim, 'k');
+});

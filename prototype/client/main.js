@@ -150,7 +150,7 @@ export async function startApp({ connect, solo = false }) {
   let lastT = performance.now();
   function frame(now) {
     requestAnimationFrame(frame);
-    const dt = Math.min(0.1, (now - lastT) / 1000); lastT = now;
+    const dt = Math.max(0, Math.min(0.1, (now - lastT) / 1000)); // первый кадр бывает «раньше» загрузки lastT = now;
     mic.update(dt); if (mic.on) { const i = $('.meter i'); if (i) i.style.width = `${mic.level * 100}%`; }
     const v = $('#voice'); if (A.play) { v.className = mic.talking || keys.has('KeyQ') ? 'on' : ''; v.lastElementChild.textContent = mic.on ? 'Микрофон слышит вас' : 'Без микрофона: Q – болтать'; }
     if (gHold > 0) { gHold += dt; if (mic.loud && gHold > 0.25) { net.send({ t: 'gorko' }); gHold = 0; } else if (gHold > 1.2) { hud.feed('Громче! Кричите «Горько!», пока держите G', 'big'); gHold = 0.3; } }
