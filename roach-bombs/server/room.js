@@ -12,7 +12,7 @@ export class Room {
     while ([...this.conns.values()].some((c) => c.name === name)) name = name.slice(0, 11) + ' ' + id;
     this.conns.set(id, { conn, name }); if (!this.conns.has(this.host)) this.host = id;
     this.to(id, { t: 'welcome', id, room: this.code });
-    if (this.game && this.phase !== 'lobby') { this.to(id, { t: 'begin', n: this.game.ents.length, round: this.round, watch: true, p: this.game.props.full() }); if (this.phase === 'final') this.to(id, this.fin); }
+    if (this.game && this.phase !== 'lobby') { this.to(id, { t: 'begin', n: this.game.ents.length, k: this.game.ents.map((e) => e.kind), round: this.round, watch: true, p: this.game.props.full() }); if (this.phase === 'final') this.to(id, this.fin); }
     this.lobby(); return id;
   }
   leave(id) {
@@ -39,7 +39,7 @@ export class Room {
     const people = [...this.conns].map(([id, c]) => ({ id, name: c.name })), taken = new Set(people.map((p) => p.name));
     FAKES.filter((n) => !taken.has(n)).slice(0, this.fakes).forEach((name, i) => people.push({ id: -1 - i, name, fake: true }));
     this.game = new Game({ seed: this.seed ?? Math.floor(Math.random() * 1e9), people }); this.phase = 'play'; this.round++; this.acc = this.snap = 0; this.lobby();
-    for (const id of this.conns.keys()) this.to(id, { t: 'begin', n: this.game.ents.length, i: this.game.players.get(id).e.i, round: this.round });
+    for (const id of this.conns.keys()) this.to(id, { t: 'begin', n: this.game.ents.length, k: this.game.ents.map((e) => e.kind), i: this.game.players.get(id).e.i, round: this.round });
   }
   tick(dt) {
     const g = this.game; if (this.phase === 'final' && this.tail > 0) { this.tail -= dt; this.acc = Math.min(this.acc + dt, 0.25); while (this.acc >= CFG.DT) { this.acc -= CFG.DT; this.snap += CFG.DT; g.step(); if (this.snap >= CFG.SNAP - 1e-6) { this.snap = 0; this.all({ t: 's', ...g.common() }); } } return; } // последние обломки ещё падают

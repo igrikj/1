@@ -27,7 +27,7 @@ export function installLight(bake) {
   sub('lights_fragment_begin', 'getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight ); directLight.color *= gobo;');
   if (!bake) return;
   C.envmap_physical_pars_fragment = PROBE + C.envmap_physical_pars_fragment;
-  sub('envmap_physical_pars_fragment', 'return PI * envMapColor.rgb * envMapIntensity;', 'return probeE(worldP, worldNormal);');
+  sub('envmap_physical_pars_fragment', 'return PI * envMapColor.rgb * envMapIntensity;', 'return probeE(worldP, worldNormal) * envMapIntensity;');
   // отражение берётся из снимка комнаты с поправкой на место и гаснет там, куда свет не доходит
   sub('envmap_physical_pars_fragment', 'vec4 envMapColor = textureCubeUV( envMap, envMapRotation * reflectVec, roughness );', `vec3 pv = mix(vec3(-35.0, 0.0, -25.0), vec3(35.0, 60.0, 25.0), step(0.0, reflectVec)); vec3 pt = (pv - worldP) / (reflectVec + 1e-5); reflectVec = normalize(worldP + reflectVec * max(0.0, min(min(pt.x, pt.y), pt.z)) - vec3(0.0, 6.0, 0.0));
     vec4 envMapColor = textureCubeUV( envMap, envMapRotation * reflectVec, roughness ); envMapColor.rgb *= clamp(dot(probeE(worldP, inverseTransformDirection(normal, viewMatrix)), vec3(0.4)) / ${f(bake.mean)}, 0.12, 1.3);`);

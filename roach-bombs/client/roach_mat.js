@@ -26,7 +26,7 @@ export function patch(mat, { vs = '', vsMain = '', fs = '', color = '', normal =
       .replace('#include <project_vertex>', `#include <project_vertex>\n${vsMain}`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vBind; varying vec3 vBindN;
-        uniform vec3 uSunV, uSunC, uRimC, uBounce, uUpV; uniform float uPupil, uTime, uFlash; varying float vGap;\n${GLSL_NOISE}\n${fs}`)
+        uniform vec3 uSunV, uSunC, uRimC, uBounce, uUpV; uniform float uPupil, uTime, uFlash; varying float vGap, vKind;\n${GLSL_NOISE}\n${fs}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${color}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${rough}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${normal}`)
@@ -42,7 +42,7 @@ export function patch(mat, { vs = '', vsMain = '', fs = '', color = '', normal =
         float ndv = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
         float ndl = dot(normal, uSunV);
         float up = dot(normal, uUpV);
-        float amb = clamp(dot(probeE(worldP, inverseTransformDirection(normal, viewMatrix)), vec3(0.33)) * 0.6, 0.0, 1.2);
+        float amb = clamp(dot(probeE(worldP, inverseTransformDirection(normal, viewMatrix)), vec3(0.33)) * 0.6 * envMapIntensity, 0.0, 1.2);
         ${light}`)
       .replace('#include <opaque_fragment>', `outgoingLight += uFlash * vec3(1.0, 0.9, 0.8) * (0.3 + pow(1.0 - ndv, 2.0));\n#include <opaque_fragment>`);
   };
@@ -91,7 +91,8 @@ export function makeRoachMaterials() {
           r = max(r, step(0.62, h) * smoothstep(0.22 + 0.16 * h, 0.08, length(q - k - o))); }
         float ax = abs(p.x); return r * step(0.1, p.z) * max(smoothstep(0.11, 0.04, length(vec2(ax - 0.245, p.y - 1.95) * vec2(1.0, 1.4))), 0.7 * smoothstep(0.12, 0.05, length(vec2(ax, (p.y - 2.29) * 1.6))));
       }`,
-    color: `float fold = folds(vBind); diffuseColor.rgb *= mix(vec3(1.0), vec3(0.62, 0.42, 0.34), clamp(fold, 0.0, 1.0) * 0.62); diffuseColor.rgb *= mix(vec3(1.0), vec3(0.66, 0.46, 0.36), freckle(vBind) * 0.75);`,
+    color: `int kd = int(vKind + 0.5); if (kd == 1) diffuseColor.rgb *= vec3(0.42, 0.34, 0.34); else if (kd == 2) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.4, 0.5, 0.1))) * vec3(1.25, 0.95, 0.42), 0.75); else if (kd == 3) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.4, 0.5, 0.1))) * vec3(1.6, 1.25, 1.12), 0.8);
+      float fold = folds(vBind); diffuseColor.rgb *= mix(vec3(1.0), vec3(0.62, 0.42, 0.34), clamp(fold, 0.0, 1.0) * 0.62); diffuseColor.rgb *= mix(vec3(1.0), vec3(0.66, 0.46, 0.36), freckle(vBind) * 0.75);`,
     normal: BUMP(64, 0.06) + `
       { float H = -folds(vBind) * 0.0085; vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1);
         vec3 g = sign(det) * (dFdx(H) * r1 + dFdy(H) * r2); normal = normalize(abs(det) * normal - g); }`,
@@ -102,6 +103,11 @@ export function makeRoachMaterials() {
   });
 
   const shell = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.34, envMapIntensity: 1.15 }), {
+    // виды: рыжий, чёрный, полосатый, мраморный
+    color: `int kd = int(vKind + 0.5); if (kd > 0) { float l = clamp(dot(diffuseColor.rgb, vec3(0.6, 0.3, 0.1)) / 0.17, 0.35, 1.6); vec3 q = vBind; float n = vnoise(q * 7.0) * 0.6 + vnoise(q * 17.0) * 0.4;
+      if (kd == 1) diffuseColor.rgb = mix(vec3(0.007, 0.006, 0.01), vec3(0.022, 0.016, 0.026), n) * l;
+      else if (kd == 2) diffuseColor.rgb = mix(vec3(0.62, 0.33, 0.05), vec3(0.045, 0.018, 0.01), smoothstep(-0.12, 0.12, sin(q.y * 15.0 + abs(q.x) * 5.0 + (n - 0.5) * 1.4))) * (0.4 + 0.6 * l);
+      else { float v = abs(vnoise(q * 4.5 + 3.0) - 0.5) + abs(vnoise(q * 9.0) - 0.5) * 0.5; diffuseColor.rgb = mix(vec3(0.16, 0.075, 0.05), vec3(0.74, 0.66, 0.53), smoothstep(0.03, 0.17, v)) * (0.4 + 0.6 * l); } }`,
     normal: BUMP(58, 0.075, 2.7),
     rough: `roughnessFactor = clamp(roughnessFactor + (vnoise(vBind * 22.0) - 0.5) * 0.3 + (1.0 - vColor.a) * 0.3, 0.16, 1.0);`,
     light: `

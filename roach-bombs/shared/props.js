@@ -15,13 +15,15 @@ export class Props {
   }
   pose(i) { const { position: p, quaternion: q } = this.b[i]; return [p.x, p.y, p.z, q.x, q.y, q.z, q.w]; }
   /** Ударная волна: чем ближе и легче предмет, тем дальше он летит. */
-  blast(x, z) {
+  blast(x, z, R = CFG.WAVE, V = 23) {
     SOLID.forEach((s, i) => {
-      const b = this.b[i]; if (!b.mass) return; const f = this.solids[i], dx = b.position.x - x, dz = b.position.z - z, D = Math.hypot(dx, dz) || 1e-3, k = 1 - Math.max(0, D - Math.min(f.r || f.hx, f.r || f.hz)) / CFG.WAVE; if (k <= 0) return;
-      const v = 23 * k ** 1.25 * (s.lt || 1), ux = dx / D, uz = dz / D, w = v / (1 + s.h * 0.38) * 1.15, r = () => (this.rnd() - 0.5) * v * 0.22; b.wakeUp();
+      const b = this.b[i]; if (!b.mass) return; const f = this.solids[i], dx = b.position.x - x, dz = b.position.z - z, D = Math.hypot(dx, dz) || 1e-3, k = 1 - Math.max(0, D - Math.min(f.r || f.hx, f.r || f.hz)) / R; if (k <= 0) return;
+      const v = V * k ** 1.25 * (s.lt || 1), ux = dx / D, uz = dz / D, w = v / (1 + s.h * 0.38) * 1.15, r = () => (this.rnd() - 0.5) * v * 0.22; b.wakeUp();
       b.velocity.x += ux * v; b.velocity.z += uz * v; b.velocity.y += 1 + v * 0.5; b.angularVelocity.x += uz * w + r(); b.angularVelocity.z += -ux * w + r(); b.angularVelocity.y += r() * 2; this.awake = true; this.age = 0;
     });
   }
+  /** Толчок лапой: сдвигает то, что стоит ближе r. */
+  shove(x, z, r, v) { SOLID.forEach((s, i) => { const b = this.b[i], f = this.solids[i]; if (!b.mass || !within(f, x, z, r)) return; const dx = b.position.x - x, dz = b.position.z - z, d = Math.hypot(dx, dz) || 1; if (b.velocity.x ** 2 + b.velocity.z ** 2 > v * v * 0.5) return; b.wakeUp(); b.velocity.x = dx / d * v; b.velocity.z = dz / d * v; b.velocity.y += 1; this.awake = true; this.age = 0; }); }
   step(dt) {
     if (!this.awake) return false; this.age += dt; this.w.step(dt / 2); this.w.step(dt / 2); let any = false;
     this.b.forEach((b, i) => {
@@ -33,7 +35,7 @@ export class Props {
     this.live = new Set(this.b.flatMap((b, i) => (b.mass && b.sleepState !== Body.SLEEPING ? [i] : []))); this.awake = any; return true;
   }
   /** Летящий предмет, который задел точку. */
-  hit(x, z) { for (const i of this.live || []) { const b = this.b[i], v = b.velocity, s = this.solids[i]; if (s.off || v.x * v.x + v.z * v.z < 22) continue; if (within(s, x, z, R)) return v; } return null; }
+  hit(x, z, y = 0) { for (const i of this.live || []) { const b = this.b[i], v = b.velocity, s = this.solids[i]; if (s.off || y > s.h - 0.3 || v.x * v.x + v.z * v.z < 22) continue; if (within(s, x, z, R)) return v; } return null; }
   pack(ids) { const o = []; for (const i of ids) { const p = this.pose(i); o.push(i, ...p.slice(0, 3).map((v) => Math.round(v * 100)), ...p.slice(3).map((v) => Math.round(v * 2000))); } return o; }
   /** Что сдвинулось с прошлого раза; full – всё сразу, для опоздавших. */
   changed() { const o = this.pack(this.dirty); this.dirty.clear(); return o; }

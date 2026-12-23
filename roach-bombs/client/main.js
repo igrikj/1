@@ -1,10 +1,11 @@
 // Клиент: управление, камера, сглаживание сети, интерфейс.
 import * as THREE from 'three';
-import { CFG, ACT, ACT_NAME, BTN } from '../shared/config.js';
-import { HX, HZ, FOODS, SOLID, FOOD0, HOME, FLOOR0, footprint, within, near, free } from '../shared/map.js';
+import { CFG, ACT, ACT_NAME, BTN, KINDS } from '../shared/config.js';
+import { HX, HZ, FOODS, SOLID, FOOD0, HOME, FLOOR0, footprint, within, near, free, ground } from '../shared/map.js';
 import { newBody, stepBody } from '../shared/body.js';
 import { makeWorld, CRUMB } from './world.js';
 import { Fx } from './fx.js';
+import { CatView } from './cat.js';
 import { Post } from './post.js';
 import { installLight, readBake } from './light.js';
 import { file } from './files.js';
@@ -12,6 +13,7 @@ import { Game } from '../shared/game.js';
 import { audio, sfx } from './sfx.js';
 
 const K = CFG.SIZE, $ = (id) => document.getElementById(id), show = (id, v) => { $(id).hidden = !v; }, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const KIND_F = ['рыжая', 'чёрная', 'полосатая', 'мраморная'];
 const DELAY = 0.13; // чужих показываем чуть в прошлом, зато плавно
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
 const plural = (n, a, b, c) => (n % 10 === 1 && n % 100 !== 11 ? a : n % 10 > 1 && n % 10 < 5 && (n % 100 < 10 || n % 100 > 20) ? b : c);
@@ -23,7 +25,7 @@ export async function startApp({ connect, solo = false }) {
   const cap = Math.min(devicePixelRatio, 2, Math.sqrt(2.6e6 / (innerWidth * innerHeight)) + 0.12); let pr = cap, full = 4; r.toneMapping = THREE.NoToneMapping; r.outputColorSpace = THREE.LinearSRGBColorSpace; r.info.autoReset = false; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
   await document.fonts?.load('900 40px Rubik', 'Хрум').catch(() => {});
   let world, crowd; try { const [light, load] = await Promise.all([file('light.bin'), import('./crowd.js')]), bake = readBake(light); installLight(bake); world = makeWorld(bake); world.reflect(r); crowd = await load.loadCrowd(); } catch (e) { $('load').firstChild.textContent = e.message; throw e; }
-  const { scene, sun, dir } = world, cam = new THREE.PerspectiveCamera(50, 1, 0.1, 300), fx = new Fx(scene, world.flash), post = new Post(r); scene.add(crowd.obj);
+  const { scene, sun, dir } = world, cam = new THREE.PerspectiveCamera(50, 1, 0.1, 300), fx = new Fx(scene, world.flash), post = new Post(r), cat = new CatView(scene); scene.add(crowd.obj);
   const mark = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.38, 4), new THREE.MeshBasicMaterial({ color: '#ffc62e', depthTest: false, transparent: true })); mark.scale.setScalar(K); mark.renderOrder = 40; mark.rotation.x = Math.PI; mark.visible = false; scene.add(mark);
   const size = () => { r.setPixelRatio(pr); r.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; const v = r.getDrawingBufferSize(new THREE.Vector2()); post.size(v.x, v.y); }; addEventListener('resize', size); size();
 
@@ -50,7 +52,7 @@ export async function startApp({ connect, solo = false }) {
     if (m.t === 'full') say('Комната полная');
     if (m.t === 'lobby') { S.lobby = m; if (m.phase === 'lobby' && S.phase !== 'lobby') toLobby(); lobby(); if (solo && !S.solo1) { S.solo1 = true; net ? net.send({ t: 'start' }) : setTimeout(() => net.send({ t: 'start' })); } }
     if (m.t === 'begin') begin(m);
-    if (m.t === 's' && S.phase === 'play') snap(m); else if (m.t === 's' && S.phase === 'final' && S.snaps.length) { S.snaps.push({ at: performance.now() / 1000, e: m.e, p: move(m.p) }); if (S.snaps.length > 12) S.snaps.shift(); }
+    if (m.t === 's' && S.phase === 'play') snap(m); else if (m.t === 's' && S.phase === 'final' && S.snaps.length) { S.snaps.push({ at: performance.now() / 1000, e: m.e, p: move(m.p), c: m.c, l: m.l }); if (S.snaps.length > 12) S.snaps.shift(); }
     if (m.t === 'final') final(m);
   }
   const onClose = () => { S.phase = 'lost'; show('load', true); $('load').firstChild.textContent = 'Связь потеряна. Обнови страницу, чтобы вернуться.'; document.exitPointerLock?.(); };
@@ -72,14 +74,14 @@ export async function startApp({ connect, solo = false }) {
 
   function begin(m) {
     still();
-    Object.assign(S, { phase: 'play', i: m.i ?? -1, snaps: [], who: null, dead: !!m.watch, spect: !!m.watch, me: null, body: null, pend: [], seq: 0, fin: null, watch: 0, acc: 0, target: -1, marks: new Set(), growls: [], trace: null, tgn: null }); S.ents = Array.from({ length: m.n }, mkEnt); move(m.p); fx.clear(); $('feed').replaceChildren(); $('tags').replaceChildren(); document.activeElement?.blur();
+    Object.assign(S, { phase: 'play', i: m.i ?? -1, snaps: [], who: null, dead: !!m.watch, spect: !!m.watch, me: null, body: null, pend: [], seq: 0, fin: null, watch: 0, acc: 0, target: -1, marks: new Set(), growls: [], outs: [], light: 0, lightT: 0, trace: null, tgn: null }); S.ents = Array.from({ length: m.n }, (_, i) => ({ ...mkEnt(), kind: m.k[i] })); move(m.p); fx.clear(); $('feed').replaceChildren(); $('tags').replaceChildren(); document.activeElement?.blur();
     show('lobby', false); show('final', false); show('hud', true); show('alarm', false); sfx.start(); say(m.watch ? 'Раунд идёт, ты зритель' : m.round > 1 ? `Раунд ${m.round}` : 'Найди свою цель');
   }
   function snap(m) {
-    const first = !S.snaps.length; S.snaps.push({ at: performance.now() / 1000, e: m.e, p: move(m.p) }); if (S.snaps.length > 12) S.snaps.shift(); S.s = m;
+    const first = !S.snaps.length; S.snaps.push({ at: performance.now() / 1000, e: m.e, p: move(m.p), c: m.c, l: m.l }); if (S.snaps.length > 12) S.snaps.shift(); S.s = m; if (m.l !== S.light) { S.light = m.l; S.lightT = 0; if (m.l === 1) { sfx.warn(); } if (m.l === 2) sfx.flick(); if (m.l === 3) sfx.lamp(); }
     if (m.who) S.who = m.who;
     if (m.me) {
-      S.me = m.me; S.i = m.me.i; const q = m.me.b, b = newBody(); [b.x, b.z, b.yaw, b.vx, b.vz, b.y, b.vy, b.jump] = q; if (first) S.cam.yaw = b.yaw;
+      S.me = m.me; S.i = m.me.i; const q = m.me.b, b = newBody(); [b.x, b.z, b.yaw, b.vx, b.vz, b.y, b.vy, b.jump, b.fly] = q; if (first) S.cam.yaw = b.yaw;
       if (!m.me.dead) { const old = S.body; S.pend = S.pend.filter((p) => p.s > m.me.ack); for (const p of S.pend) stepBody(b, p, m.me.lock, CFG.DT, S.solids); if (old) { S.off.x += old.x - b.x; S.off.z += old.z - b.z; if (S.off.length() > 3) S.off.set(0, 0, 0); S.prev.x += b.x - old.x; S.prev.z += b.z - old.z; } else S.prev = { ...b }; S.body = b; }
       if (m.me.dead && !S.dead) { S.dead = true; S.spect = true; }
     }
@@ -88,7 +90,12 @@ export async function startApp({ connect, solo = false }) {
   }
   const at = (i) => { const e = S.ents[i]; return e ? vol(e.x, e.z) : 0; }, vol = (x, z) => 1 / (1 + (Math.hypot(x - eye.x, z - eye.z) / 11) ** 2), eye = new THREE.Vector3();
   function event(v) {
-    if (v.k === 'boom') { const k = vol(v.x, v.z); shock(v.x, v.z, k); fx.boom(v.x, v.z, spill(v.x, v.z)); world.loose.blast(v.x, v.z, CFG.WAVE + 2); sfx.boom(Math.min(1, k * 1.4)); S.shake = Math.max(S.shake, k * 1.5); setTimeout(() => k > 0.15 && sfx.crash(k), 420); if (S.ents[v.i]) S.ents[v.i].gone = S.ents[v.i].dead = true; if (S.phase === 'play') feed(v.who ? `Взорвали игрока: ${v.who}` : 'Погиб невиновный таракан'); }
+    if (v.k === 'boom') { const k = vol(v.x, v.z); shock(v.x, v.z, k); fx.boom(v.x, v.z, spill(v.x, v.z), S.ents[v.i]?.kind); world.loose.blast(v.x, v.z, CFG.WAVE + 2); sfx.boom(Math.min(1, k * 1.4)); S.shake = Math.max(S.shake, k * 1.5); setTimeout(() => k > 0.15 && sfx.crash(k), 420); if (S.ents[v.i]) S.ents[v.i].gone = S.ents[v.i].dead = true; if (S.phase === 'play') feed(v.who ? `Взорвали игрока: ${v.who}` : 'Погиб невиновный таракан'); }
+    if (v.k === 'thud') setTimeout(() => { const k = vol(v.x, v.z); fx.thud(v.x, v.z, v.v); world.loose.blast(v.x, v.z, 5 + 3 * v.v); sfx.thud(Math.min(1, 0.25 + k)); S.shake = Math.max(S.shake, 0.12 + k * 0.7 * v.v); if (v.v === 1) { sfx.meow(0.7); if (S.phase === 'play') say('На кухне кот!'); } }, DELAY * 1000);
+    if (v.k === 'pounce') sfx.hiss(0.2 + vol(v.x, v.z) * 0.8);
+    if (v.k === 'cateye') { sfx.onme(); say('Кот смотрит на тебя! Беги вбок или под стол'); }
+    if (v.k === 'eaten') setTimeout(() => { const e = S.ents[v.i]; if (e) { e.gone = e.dead = true; fx.thud(v.x, v.z, 0.6, e.kind); } if (S.phase === 'play') feed(v.who ? `Кот поймал игрока: ${v.who}` : 'Кот поймал таракана'); }, DELAY * 1000);
+    if (v.k === 'caught') { S.outs.push([v.i, S.t]); if (v.i === S.i) { sfx.miss(); say('Ты дёрнулся на свету: тебя все видели'); } else { sfx.trace(); feed('Кто-то пошевелился на свету'); } }
     if (v.k === 'pass' && (v.i === S.i || at(v.i) > 0.3)) sfx.pass();
     if (v.k === 'planted') { sfx.plant(); say('Бомба на месте. Уходи'); }
     if (v.k === 'busy') { sfx.no(); say('На нём уже есть бомба'); }
@@ -97,9 +104,9 @@ export async function startApp({ connect, solo = false }) {
     if (v.k === 'kill') { sfx.kill(); say(v.hit ? `Цель взорвана: ${v.name}. +${CFG.PTS.target}` : `Это ${v.name}, хоть и не твоя цель. +${CFG.PTS.kill}`); }
     if (v.k === 'trace') { sfx.trace(); S.trace = { f: v.f, at: S.t }; say(`Цель поела: ${FOODS[v.f].name.toLowerCase()}. Кто там был?`); }
     if (v.k === 'growl') { S.growls.push([v.i, S.t]); sfx.growl(v.i === S.i ? 0.8 : 0.15 + at(v.i) * 0.7); if (v.i === S.i) say('Твой живот урчит на всю кухню. Съешь своё'); }
-    if (v.k === 'sniff') { sfx.sniff(); say(v.tg ? (v.n > 1 ? `Пахнет игроками: ${v.n}. Цель среди них` : 'Цель совсем рядом') : v.n ? `Рядом ${v.n} ${plural(v.n, 'игрок', 'игрока', 'игроков')}, но цели нет` : 'Рядом только обычные тараканы'); }
+    if (v.k === 'sniff') { sfx.sniff(); say(v.tg ? (v.n > 1 ? `Пахнет игроками: ${v.n}. Цель среди них, она ${KIND_F[v.kind]}` : `Цель совсем рядом. Вид: ${KINDS[v.kind]}`) : v.n ? `Рядом ${v.n} ${plural(v.n, 'игрок', 'игрока', 'игроков')}, но цели нет` : 'Рядом только обычные тараканы'); }
     if (v.k === 'miss') { sfx.miss(); say(`Это был обычный таракан: ${CFG.PTS.bot}`.replace('-', '−')); }
-    if (v.k === 'dead') { sfx.dead(); say('Тебя взорвали. Смотри, кто остался'); }
+    if (v.k === 'dead') { sfx.dead(); say(v.by === 'кот' ? 'Тебя поймал кот. Смотри, кто остался' : 'Тебя взорвали. Смотри, кто остался'); }
   }
 
   // --- интерфейс
@@ -116,12 +123,13 @@ export async function startApp({ connect, solo = false }) {
   function toLobby() { S.phase = 'lobby'; show('hud', false); show('final', false); show('lobby', true); show('load', false); $('tags').replaceChildren(); $('sig').replaceChildren(); attract(); }
   function hud() {
     const s = S.s, me = S.me; $('time').textContent = `${Math.floor(s.left / 60)}:${String(s.left % 60).padStart(2, '0')}`; $('time').className = s.left <= 20 ? 'hot' : ''; $('men').textContent = `Живых игроков: ${s.men} из ${s.all}`;
+    { const L = s.l, T = ['', 'Свет мигает: сейчас станет темно', 'Темно. Беги, пока никто не видит', 'Замри!'][L] || (s.c && s.c[4] !== 6 ? 'Кот на кухне. Не бегай, под столом безопасно' : ''); if ($('evt').textContent !== T) $('evt').textContent = T; $('evt').className = L === 3 ? 'big' : ''; }
     const on = !!me && !S.dead; for (const k of ['list', 'bomb', 'pts', 'order', 'nose', 'dot']) show(k, on); if (!on) { show('seen', false); show('alarm', false); return; }
     const b = S.body, ul = $('list').querySelector('ul'), items = [...me.done.map((k) => [k, 'ok']), ...me.list.map((k) => [k, near(S.foods[k], b.x, b.z) ? 'near' : ''])], key = JSON.stringify(items); if (ul.dataset.k !== key) { ul.dataset.k = key; ul.replaceChildren(...items.map(([k, c]) => el('li', FOODS[k].name, c))); }
     $('eat').className = me.eat > 0 ? 'on' : ''; $('eat').firstChild.style.width = me.eat * 100 + '%'; S.cdMax = me.cd > (S.cdWas ?? 0) + 0.3 ? me.cd : S.cdMax || CFG.CD; S.cdWas = me.cd; $('ring').style.strokeDashoffset = me.cd / S.cdMax * 100; $('bomb').className = me.cd > 0 ? 'wait' : ''; $('bs').textContent = me.cd > 0 ? Math.ceil(me.cd) + ' с' : 'Готова'; $('pts').textContent = `${me.pts} ${plural(Math.abs(me.pts), 'очко', 'очка', 'очков')}`.replace('-', '−');
     const tg = me.tg, O = $('order'), ok = JSON.stringify([tg, S.trace?.f]); if (tg && tg.name !== S.tgn) { if (S.tgn) { feed(`Новая цель: ${tg.name}`); S.trace = null; } S.tgn = tg.name; }
-    if (O.dataset.k !== ok) { O.dataset.k = ok; show('order', !!tg); if (tg) { O.children[1].textContent = tg.name; O.children[2].replaceChildren(...[...tg.done.map((k) => [k, 'ok']), ...tg.list.map((k) => [k, ''])].map(([k, c]) => el('li', FOODS[k].name, c))); } } const ago = S.trace ? Math.round(S.t - S.trace.at) : 0; O.children[3].textContent = S.trace ? `${FOODS[S.trace.f].name}: ${ago < 2 ? 'только что' : ago + ' с назад'}` : 'Сигнала пока не было';
-    $('hun').textContent = me.hun > 0 && me.hun < 16 ? `Живот заурчит через ${Math.ceil(me.hun)} с` : ''; $('nose').className = me.nose > 0 ? 'wait' : ''; $('nose').lastElementChild.textContent = me.nose > 0 ? `нюх через ${Math.ceil(me.nose)} с` : 'понюхать'; show('seen', !me.lock && !(me.fuse > 0) && (b.y > 0 || Math.hypot(b.vx, b.vz) > CFG.WALK * 1.35));
+    if (O.dataset.k !== ok) { O.dataset.k = ok; show('order', !!tg); if (tg) { O.children[1].textContent = tg.name; O.children[0].textContent = tg.kind >= 0 ? `Твоя цель, вид: ${KINDS[tg.kind]}` : 'Твоя цель'; O.children[2].replaceChildren(...[...tg.done.map((k) => [k, 'ok']), ...tg.list.map((k) => [k, ''])].map(([k, c]) => el('li', FOODS[k].name, c))); } } const ago = S.trace ? Math.round(S.t - S.trace.at) : 0; O.children[3].textContent = S.trace ? `${FOODS[S.trace.f].name}: ${ago < 2 ? 'только что' : ago + ' с назад'}` : 'Сигнала пока не было';
+    $('hun').textContent = me.hun > 0 && me.hun < 16 ? `Живот заурчит через ${Math.ceil(me.hun)} с` : ''; $('nose').className = me.nose > 0 ? 'wait' : ''; $('nose').lastElementChild.textContent = me.nose > 0 ? `нюх через ${Math.ceil(me.nose)} с` : 'понюхать'; show('seen', !me.lock && !(me.fuse > 0) && s.l !== 2 && (b.fly || b.y > 0.3 || Math.hypot(b.vx, b.vz) > CFG.WALK * 1.35));
     show('alarm', me.fuse > 0); if (me.fuse > 0) { $('alarm').children[0].textContent = me.fuse.toFixed(1).replace('.', ','); $('alarm').children[1].textContent = 'Бомба на тебе! Подбеги к другому и кликни'; }
   }
   function hint() {
@@ -133,7 +141,7 @@ export async function startApp({ connect, solo = false }) {
     S.fin = m; S.who = m.rows.map((q) => [q.i, q.name]); S.phase = 'final'; mark.visible = false; for (const k of ['list', 'bomb', 'pts', 'order', 'nose', 'dot', 'seen']) show(k, false); $('sig').replaceChildren(); $('hint').replaceChildren(); $('hint').dataset.k = ''; show('alarm', false);
     const alive = m.rows.filter((q) => q.alive), top = m.rows[0], tb = $('final').querySelector('tbody');
     $('final').querySelector('h2').textContent = m.rows.length > 1 && m.rows[1].pts === top.pts ? 'Раунд вничью' : `Раунд за тараканом по имени ${top.name}`; $('fw').textContent = alive.length === 1 ? `Выживает только ${alive[0].name}: +${CFG.PTS.alive}` : alive.length ? `Выжили: ${alive.map((q) => q.name).join(', ')}. Каждому +${CFG.PTS.alive}` : 'Не выжил никто';
-    tb.replaceChildren(...m.rows.map((q) => { const tr = el('tr'), td = el('td', q.name); if (q.by) td.append(el('small', 'взорвал таракан ' + q.by)); else if (!q.alive) td.append(el('small', 'подорвался на своей бомбе')); tr.append(td, ...[q.kills, q.bots, q.ate, q.pts, q.total].map((v) => el('td', String(v).replace('-', '−')))); return tr; }));
+    tb.replaceChildren(...m.rows.map((q) => { const tr = el('tr'), td = el('td', q.name); if (q.by) td.append(el('small', q.by === 'кот' ? 'поймал кот' : 'взорвал таракан ' + q.by)); else if (!q.alive) td.append(el('small', 'подорвался на своей бомбе')); tr.append(td, ...[q.kills, q.bots, q.ate, q.pts, q.total].map((v) => el('td', String(v).replace('-', '−')))); return tr; }));
     clearTimeout(S.ft); if (!S.snaps.length) { show('final', true); show('lobby', false); return; }
     $('say').textContent = ''; S.ft = setTimeout(() => { if (S.phase === 'final') { document.exitPointerLock?.(); show('hud', false); show('final', true); } }, CFG.REVEAL * 1000);
   }
@@ -173,15 +181,17 @@ export async function startApp({ connect, solo = false }) {
   const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3(), fr = new THREE.Frustum(), pm = new THREE.Matrix4(), focus = new THREE.Vector3(0, 1.8, 0), fwd = new THREE.Vector3();
   function remote(now) {
     const T = now - DELAY, q = S.snaps; let a = q[0], b = q[q.length - 1]; for (let i = 1; i < q.length; i++) if (q[i].at >= T) { a = q[i - 1]; b = q[i]; break; } else a = q[i];
-    const k = a === b ? 1 : Math.max(0, Math.min(1, (T - a.at) / (b.at - a.at))); things(a, b, k);
+    const k = a === b ? 1 : Math.max(0, Math.min(1, (T - a.at) / (b.at - a.at))); things(a, b, k); S.cat = b.c && (!a.c || a.c === b.c ? unpack(b.c) : tween(a.c, b.c, k, b.at - a.at)); S.held = (k < 0.5 ? a : b).l === 3;
     S.ents.forEach((e, i) => { const o = i * 5, A = a.e, B = b.e, code = (k < 0.5 ? A : B)[o + 4]; e.gone = e.dead || B[o + 4] < 0; if (e.gone || A[o + 4] < 0) return; e.x = (A[o] + (B[o] - A[o]) * k) / 50; e.z = (A[o + 1] + (B[o + 1] - A[o + 1]) * k) / 50; e.yaw = A[o + 2] / 100 + wrap((B[o + 2] - A[o + 2]) / 100) * k; e.y = (A[o + 3] + (B[o + 3] - A[o + 3]) * k) / 50; e.act = code & 15; e.bomb = !!(code & 16); });
   }
+  const unpack = (c) => ({ x: c[0] / 50, z: c[1] / 50, yaw: c[2] / 200, y: c[3] / 50, s: c[4], t: c[5] / 100, ax: c[6] / 50, az: c[7] / 50 });
+  function tween(a, b, k, gap) { const A = unpack(a), B = unpack(b), L = (p, q) => p + (q - p) * k, same = A.s === B.s, o = k < 0.5 ? A : B; return { x: L(A.x, B.x), z: L(A.z, B.z), y: L(A.y, B.y), yaw: A.yaw + wrap(B.yaw - A.yaw) * k, s: o.s, t: same ? L(A.t, B.t) : k < 0.5 ? A.t + k * gap : Math.max(0, B.t - (1 - k) * gap), ax: o.ax, az: o.az }; }
   function own(dt) {
     const e = S.ents[S.i]; if (!e || !S.body || S.dead) return;
     S.acc = Math.min(S.acc + dt, 0.2); const out = [];
     while (S.acc >= CFG.DT) { S.acc -= CFG.DT; const p = input(); S.prev = { ...S.body }; stepBody(S.body, p, S.me.lock, CFG.DT, S.solids); S.pend.push(p); out.push(p.raw); } if (S.pend.length > 90) S.pend.splice(0, 30); if (out.length) net.send({ t: 'in', s: out });
     S.off.multiplyScalar(Math.exp(-dt * 12)); const k = S.acc / CFG.DT, a = S.prev, b = S.body; e.x = a.x + (b.x - a.x) * k + S.off.x; e.z = a.z + (b.z - a.z) * k + S.off.z; e.y = a.y + (b.y - a.y) * k; e.yaw = a.yaw + wrap(b.yaw - a.yaw) * k;
-    const v = Math.hypot(b.vx, b.vz), last = S.snaps[S.snaps.length - 1].e[S.i * 5 + 4]; e.bomb = last >= 0 && !!(last & 16); const act = last & 15; e.act = S.me.lock ? act : b.y > 0 ? ACT.jump : v > CFG.WALK * 1.35 ? ACT.run : v > 0.6 ? ACT.walk : [ACT.eat, ACT.dance, ACT.peek, ACT.bomb].includes(act) ? act : ACT.idle;
+    const v = Math.hypot(b.vx, b.vz), last = S.snaps[S.snaps.length - 1].e[S.i * 5 + 4]; e.bomb = last >= 0 && !!(last & 16); const act = last & 15; e.act = S.me.lock ? act : b.fly ? ACT.jump : v > CFG.WALK * 1.35 ? ACT.run : v > 0.6 ? ACT.walk : [ACT.eat, ACT.dance, ACT.peek, ACT.bomb].includes(act) ? act : ACT.idle;
     if (e.act === ACT.eat && (S.mt = (S.mt || 0) - dt) < 0) { S.mt = 0.28; sfx.munch(); }
   }
   function pick() {
@@ -195,22 +205,25 @@ export async function startApp({ connect, solo = false }) {
   function signs() {
     const box = $('sig'), L = []; if (S.phase === 'play' && S.me) {
       S.growls = S.growls.filter(([, t]) => S.t - t < 3); for (const [i] of S.growls) { const e = S.ents[i]; if (e && !e.gone) L.push(['gr', 'уррр', e.x, e.y + 4.4 * K, e.z]); }
+      S.outs = S.outs.filter(([, t]) => S.t - t < 6); for (const [i] of S.outs) { const e = S.ents[i]; if (e && !e.gone && i !== S.i) L.push(['out', 'игрок!', e.x, e.y + 4.4 * K, e.z]); }
       if (!S.spect) {
+        for (const [i, t] of S.me.mine) { const e = S.ents[i]; if (e && !e.gone) L.push(['mine', `бомба ${Math.ceil(t)}`, e.x, e.y + 4.6 * K, e.z]); }
         for (const i of S.marks) { const e = S.ents[i]; if (!e || e.gone) S.marks.delete(i); else L.push(['sus', '?', e.x, e.y + 4.1 * K, e.z]); } const a = aimed(); if (a >= 0 && !S.marks.has(a) && a !== S.target) { const e = S.ents[a]; L.push(['aim', '', e.x, e.y + 3.6 * K, e.z]); }
         const tl = S.me.tg?.list || []; S.foods.forEach((f, k) => { const hot = S.trace?.f === k && S.t - S.trace.at < 9, tg = tl.includes(k), own = S.me.list.includes(k); if (hot || tg || own) L.push([hot ? 'hot' : tg ? 'tg' : 'own', (hot ? 'Цель ела здесь' : (tg ? 'цель: ' : '') + (own && !tg ? 'твоё: ' : '') + f.name.toLowerCase() + (tg && own ? ' (и твоё)' : '')), f.x, 3.6, f.z, 1]); });
       }
     }
     while (box.children.length < L.length) box.append(el('span')); while (box.children.length > L.length) box.lastChild.remove(); const put = [];
     L.forEach(([c, t, x, y, z, edge], k) => { const s = box.children[k]; if (s.className !== c) s.className = c; if (s.textContent !== t) s.textContent = t; tmp.set(x, y, z).applyMatrix4(cam.matrixWorldInverse); const back = tmp.z > -0.1, vx = tmp.x; let px, py, out = back; if (!back) { post.bend(tmp.applyMatrix4(cam.projectionMatrix)); px = tmp.x; py = tmp.y; out = Math.abs(px) > 0.9 || Math.abs(py) > 0.82; }
-      if (out && edge) { if (back) { px = Math.sign(vx || 1); py = 0.1; } px = Math.sign(px) * Math.min(Math.abs(px), 1 - (s.offsetWidth + 40) / innerWidth); py = Math.max(-0.3, Math.min(0.45, py)); }
+      if (out && edge) { if (back) { px = Math.sign(vx || 1); py = 0.1; } px = Math.sign(px) * Math.min(Math.abs(px), 1 - (s.offsetWidth + 40) / innerWidth); py = Math.max(-0.3, Math.min(px < 0 ? 0.12 : 0.45, py)); }
       if (edge) { const w = (s.offsetWidth + 60) / innerWidth, h = 48 / innerHeight; for (let n = 0; n < 6; n++) { const o = put.find((q) => Math.abs(q[0] - px) < w && Math.abs(q[1] - py) < h); if (!o) break; py = o[1] - h - 0.001; } put.push([px, py]); } s.style.opacity = out && !edge ? 0 : out ? 0.6 : 1; s.style.transform = `translate(${((px || 0) * 0.5 + 0.5) * innerWidth}px,${(0.5 - (py || 0) * 0.5) * innerHeight}px) translate(-50%,-50%)`; });
   }
   const gap = (x, y, z) => S.solids.some((s) => s.h < 40 && y < s.h && within(s, x, z, 0.35));
   function camera(dt) {
+    if (S.view) { cam.position.set(...S.view.p); focus.set(...S.view.t); cam.lookAt(focus); eye.copy(cam.position); cam.updateMatrixWorld(); return; } // только для проверочных кадров
     const c = S.cam; let who = null;
     if (S.phase === 'play' || (S.phase === 'final' && S.snaps.length)) {
       if (S.spect || S.phase === 'final') { const l = (S.who || []).filter(([i]) => S.ents[i] && !S.ents[i].gone); who = l.length ? S.ents[l[S.watch % l.length][0]] : S.ents[S.i]; } else who = S.ents[S.i];
-      if (S.phase === 'final') { c.yaw += dt * 0.35; } if (who) { tmp.set(who.x, 2.3 * K + who.y * 0.5, who.z); if (S.spect || S.phase === 'final') focus.lerp(tmp, 1 - Math.exp(-dt * 5)); else focus.copy(tmp); }
+      if (S.phase === 'final') { c.yaw += dt * 0.35; } if (who) { const base = who.g || 0; S.base = (S.base || 0) + (base - (S.base || 0)) * (1 - Math.exp(-dt * 9)); tmp.set(who.x, 2.3 * K + S.base + Math.max(0, who.y - S.base) * 0.5, who.z); if (S.spect || S.phase === 'final') focus.lerp(tmp, 1 - Math.exp(-dt * 5)); else focus.copy(tmp); }
       const D = S.phase === 'final' ? 10 : c.d, pi = S.phase === 'final' ? 0.62 : c.pitch; let d = 1; const ux = -Math.sin(c.yaw) * Math.cos(pi), uy = Math.sin(pi), uz = -Math.cos(c.yaw) * Math.cos(pi); while (d < D && !gap(focus.x + ux * d, focus.y + uy * d, focus.z + uz * d) && Math.abs(focus.x + ux * d) < HX - 0.3 && Math.abs(focus.z + uz * d) < HZ - 0.3) d += 0.25;
       d = Math.max(1.6, d - 0.25); S.cd = d < (S.cd ?? d) ? d : (S.cd ?? d) + (d - (S.cd ?? d)) * (1 - Math.exp(-dt * 6)); const lift = S.phase === 'final' ? 0.6 : 1.05; cam.position.set(focus.x + ux * S.cd, Math.max(0.45, focus.y + uy * S.cd + 0.35), focus.z + uz * S.cd); cam.lookAt(focus.x, focus.y + lift, focus.z); // взгляд чуть выше таракана: он внизу кадра, а кухня уходит вверх
     } else { // меню: камера ездит по кухне, пока толпа живёт своей жизнью
@@ -226,7 +239,7 @@ export async function startApp({ connect, solo = false }) {
   // --- живая заставка: та же игра, только без людей
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches; const SHOTS = [{ t: 13, a: [0, 1.7, -10], b: [-2, 2.2, -9], c: [-14, 2.6, -12.5], m: [-6, -11.5] }, { t: 10, a: [-12.5, 1.5, 18], b: [-14.5, 2, 16], c: [-24, 2.8, 8], m: [-19, 11] }, { t: 11, a: [26, 4.5, 8.5], b: [24, 6, 10], c: [17, 1.6, -1], m: [20, 0] }, { t: 10, a: [23, 1.5, -4], b: [21, 2.2, -5.5], c: [12, 2.4, -13], m: [17, -9] }]; Object.assign(S, { shot: 0, shotT: 0, mx: 0, my: 0 });
   const pack = (c) => ({ e: c.e, p: move(c.p) });
-  function attract() { still(); S.sim = new Game({ seed: Math.random() * 1e9 | 0, people: Array.from({ length: 6 }, (_, i) => ({ id: i + 1, name: '', fake: true })) }); S.sim.men = 0; S.ents = Array.from({ length: S.sim.ents.length }, mkEnt); S.snaps = []; S.simA = 0.3; S.simN = 0; S.next = 2.5; S.vic = -1; S.who = null; fx.clear(); gather(); }
+  function attract() { still(); S.sim = new Game({ seed: Math.random() * 1e9 | 0, people: Array.from({ length: 6 }, (_, i) => ({ id: i + 1, name: '', fake: true })), events: false }); S.sim.men = 0; S.ents = S.sim.ents.map((e) => ({ ...mkEnt(), kind: e.kind })); S.snaps = []; S.simA = 0.3; S.simN = 0; S.next = 2.5; S.vic = -1; S.who = null; fx.clear(); gather(); }
   // на склейке часть толпы оказывается в новом кадре: зритель этого не видит
   function gather() { for (const e of S.sim.ents) if (e.dead) { e.dead = false; e.bomb = null; e.stun = 0; S.ents[e.i].dead = false; } const [mx, mz] = SHOTS[S.shot].m, l = S.sim.ents.filter((e) => !e.dead && Math.hypot(e.b.x - mx, e.b.z - mz) > 8).slice(0, 15), put = []; for (const e of l) for (let k = 0; k < 40; k++) { const a = Math.random() * 6.283, r = 2 + Math.random() * 7, x = mx + Math.sin(a) * r, z = mz + Math.cos(a) * r; if (!free(x, z, 1, S.sim.props.solids) || put.some(([u, v]) => Math.hypot(u - x, v - z) < 1.8)) continue; put.push([x, z]); Object.assign(e.b, { x, z, vx: 0, vz: 0, yaw: Math.random() * 6 - 3 }); e.mind = { wait: Math.random() * 3 }; break; } S.snaps = []; S.simA = Math.max(S.simA, CFG.DT); S.vic = -1; }
   const arm = (e, t, keep = false) => { if (!e || e.dead || (e.bomb && (!keep || e.bomb.keep))) return; e.bomb = { t, own: [...S.sim.players.values()].find((p) => p.e !== e), passed: true, keep }; };
@@ -244,8 +257,8 @@ export async function startApp({ connect, solo = false }) {
   /** Объектив: наводится на вашего таракана, в меню и на раскрытии диафрагма открыта шире. */
   function lens(dt, sdt) {
     const w = S.phase === 'lobby', fin = S.phase === 'final', L = S.lens; let f = cam.position.distanceTo(focus); if (w) { let b = 1e9; for (const e of S.ents) if (!e.gone) { tmp.set(e.x, 1.4 * K, e.z).project(cam); const d = cam.position.distanceTo(sph.center.set(e.x, 1.4 * K, e.z)); if (tmp.z < 1 && d > 2.6 && Math.abs(tmp.x - 0.35) < 0.45 && Math.abs(tmp.y) < 0.8) b = Math.min(b, d); } const vic = S.vic >= 0 && S.ents[S.vic]; if (vic && vic.gone && shk.t > 1.2) S.vic = -1; f = vic ? cam.position.distanceTo(sph.center.set(vic.x, 1.4 * K, vic.z)) : S.target >= 0 ? cam.position.distanceTo(mark.position) : b < 1e8 ? b : 14; }
-    const k = 1 - Math.exp(-dt * (w ? 2.5 : 8)); L.focus += (f - L.focus) * k; L.blur += ((w ? 0.004 - 0.002 * Math.min(1, (S.vk || 0) * 1.4) : fin ? 0.004 : 0.003) - L.blur) * k; L.max += ((w ? 0.012 : 0.01) - L.max) * k; S.punch = (S.punch || 0) * Math.exp(-dt * 7);
-    const e = S.body, run = S.phase === 'play' && e && !S.dead ? Math.min(1, Math.hypot(e.vx, e.vz) / CFG.RUN) ** 3 : 0, v = (w ? 84 : 98) + run * 7; post.u.uBar.value = 0.5; S.fov += (v - S.fov) * (1 - Math.exp(-dt * 6)); const side = w && innerWidth > 900 ? -0.17 : 0; cam.fov = S.fov + S.punch * 9; if (side) cam.setViewOffset(innerWidth, innerHeight, innerWidth * side, 0, innerWidth, innerHeight); else if (cam.view?.enabled) cam.clearViewOffset(); cam.updateProjectionMatrix();
+    const k = 1 - Math.exp(-dt * (w ? 2.5 : 8)); L.focus += (f - L.focus) * k; L.blur += ((w ? 0.0022 - 0.0012 * Math.min(1, (S.vk || 0) * 1.4) : fin ? 0.0016 : 0.0007) - L.blur) * k; L.max += ((w ? 0.009 : 0.004) - L.max) * k; S.punch = (S.punch || 0) * Math.exp(-dt * 7);
+    const e = S.body, run = S.phase === 'play' && e && !S.dead ? Math.max(0, Math.min(1, (Math.hypot(e.vx, e.vz) - CFG.WALK) / (CFG.RUN - CFG.WALK))) : 0, v = (w ? 84 : 98) - run * 24; /* на бегу угол сужается: рывок, как в погоне */ post.u.uBar.value = 0.5; S.fov += (v - S.fov) * (1 - Math.exp(-dt * (v < S.fov ? 4.5 : 3))); const side = w && innerWidth > 900 ? -0.17 : 0; cam.fov = S.fov + S.punch * 9; if (side) cam.setViewOffset(innerWidth, innerHeight, innerWidth * side, 0, innerWidth, innerHeight); else if (cam.view?.enabled) cam.clearViewOffset(); cam.updateProjectionMatrix();
     shk.t += sdt; tmp.copy(shk.p).project(cam); post.u.uShock.value.set(tmp.x * 0.5 + 0.5, tmp.y * 0.5 + 0.5, shk.t * 1.5, tmp.z < 1 ? shk.k * Math.max(0, 1 - shk.t / 0.55) : 0); post.u.uHit.value += ((S.phase === 'play' && S.me?.fuse > 0 && !S.dead ? 0.35 + 0.25 * Math.sin(S.t * 14) : 0) - post.u.uHit.value) * (1 - Math.exp(-dt * 10));
   }
   let mt = 0, mn = 0; function meter(raw) { mt += raw; mn++; if (mt < 0.5) return; S.fps = mn / mt; mt = mn = 0; if (!$('fps').hidden) $('fps').textContent = `${S.fps.toFixed(0)} кадр/с, ${post.w}×${post.h}, ${r.info.render.calls} вызовов, ${(r.info.render.triangles / 1e6).toFixed(2)} млн треуг.`; }
@@ -253,23 +266,33 @@ export async function startApp({ connect, solo = false }) {
     const box = $('tags'), l = S.who && (S.spect || S.phase === 'final') && S.phase !== 'lobby' && $('final').hidden ? S.who.filter(([i]) => S.ents[i] && !S.ents[i].gone) : []; while (box.children.length < l.length) box.append(el('span')); while (box.children.length > l.length) box.lastChild.remove();
     l.forEach(([i, n], k) => { const e = S.ents[i], s = box.children[k]; if (!s) return; post.bend(tmp.set(e.x, e.y + 3.8 * K, e.z).project(cam)); s.textContent = n; s.style.opacity = tmp.z < 1 ? 1 : 0; s.style.transform = `translate(${(tmp.x * 0.5 + 0.5) * innerWidth}px,${(0.5 - tmp.y * 0.5) * innerHeight}px) translate(-50%,-50%)`; });
   }
+  // --- свет: мигает, гаснет, вспыхивает лампа, потом снова день
+  const D = { sun: 1, env: 1, r: 1, g: 1, b: 1 };
+  function day(dt) {
+    S.lightT = (S.lightT || 0) + dt; const L = S.phase === 'play' ? S.light : 0, t = S.lightT, fl = L === 1 ? 0.55 + 0.45 * Math.sign(Math.sin(t * 9) + Math.sin(t * 23) * 0.8) : 1;
+    const to = L === 2 ? [0, 0.17, 0.62, 0.8, 1.3] : L === 3 ? [0.02, 1.9, 1.0, 0.97, 0.9] : L === 1 ? [fl * (1 - t / 3.4), 0.3 + 0.7 * fl * (1 - t / 4), 1, 1, 1] : [1, 1, 1, 1, 1], k = 1 - Math.exp(-dt * (L === 3 ? 40 : L === 1 ? 24 : L === 2 ? 9 : 2.2)); ['sun', 'env', 'r', 'g', 'b'].forEach((q, i) => { D[q] += (to[i] - D[q]) * k; });
+    world.light(D.sun, D.env + (L === 3 ? Math.exp(-t * 7) * 3 : 0)); post.u.uDay.value = fx.u.uDay.value = D.sun; post.u.uEnv.value = Math.min(1, D.env); post.u.uTint.value.set(D.r, D.g, D.b);
+  }
   let last = performance.now(), slow = 0; const order = [], sph = new THREE.Sphere(new THREE.Vector3(), 2.4);
   function frame() {
     requestAnimationFrame(frame); if (S.freeze) { last = performance.now(); return; } const n = performance.now(), raw = (n - last) / 1000, dt = Math.min(0.1, raw), draw = !globalThis.__FIXED || S.draw > 0; last = n; S.t = n / 1000; S.slo = S.phase === 'lobby' ? Math.max(0, (S.slo || 0) - dt) : 0; const sdt = dt * (S.slo ? 0.16 + 0.84 * Math.max(0, 1 - S.slo / 0.5) : 1); S.vt = (S.vt || 0) + sdt;
     // слабая видеокарта: сначала меньше подробных тараканов, потом ниже чёткость
     if (!document.hidden && !globalThis.__FIXED) { slow = Math.max(-12, slow + (raw > 1 / 50 ? Math.min(raw, 0.5) : raw < 1 / 57 ? -raw : 0)); if (slow > 1.2) { slow = 0; if (pr > 0.55) { pr = Math.max(0.5, pr * 0.86); size(); } else full = 1; } else if (slow <= -12 && pr < cap && !S.up) { S.up = 1; slow = 0; pr = Math.min(cap, pr * 1.12); size(); } }
     if (S.phase === 'play' && S.snaps.length) { remote(S.t); own(dt); } else if (S.phase === 'final' && S.snaps.length) remote(S.t); else if (S.phase === 'lobby') { live(sdt); remote(S.vt); }
+    day(dt); for (const e of S.ents) e.g = e.y > 0.02 ? ground(e.x, e.z, e.y + 0.1, S.solids) : 0;
+    if (S.cat && S.phase !== 'lobby') cat.update(dt, S.cat); else cat.hide();
     camera(dt); if (S.phase === 'lobby') hover(); else pick(); hint(); show('resume', S.phase === 'play' && !locked && !nolock && !!S.had);
     const men = S.phase === 'final' && S.who ? new Set(S.who.map((q) => q[0])) : null;
     crowd.begin(); fr.setFromProjectionMatrix(pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); order.length = 0; let nb = 0; for (const b of fx.bombs) b.visible = false; S.tk -= dt; let tv = 0, hot = false;
-    S.ents.forEach((e, i) => { if (e.gone || (S.phase === 'lobby' && Math.hypot(e.x - eye.x, e.z - eye.z) < 2.2)) return; const name = e.demo || (men ? (e.act === ACT.hit ? 'hit' : men.has(i) ? 'dance' : 'idle') : ACT_NAME[e.act]); setAct(e, name, sdt); tumble(e, sdt); sph.center.set(e.x, 1.5 * K, e.z); order.push([Math.hypot(e.x - eye.x, e.z - eye.z), e, fr.intersectsSphere(sph)]);
+    S.ents.forEach((e, i) => { if (e.gone || (S.phase === 'lobby' && Math.hypot(e.x - eye.x, e.z - eye.z) < 2.2)) return; const name = e.demo || (men ? (e.act === ACT.hit ? 'hit' : men.has(i) ? 'dance' : 'idle') : ACT_NAME[e.act]); setAct(e, name, S.held && e.act === ACT.idle && S.phase === 'play' ? 0 : sdt); if (name === 'eat' && Math.hypot(e.x - eye.x, e.z - eye.z) < 22 && Math.random() < dt * 9) { const f = S.foods.findIndex((q) => near(q, e.x, e.z)); if (f >= 0) fx.crumb(e.x + Math.sin(e.yaw) * 0.45, e.y + 1.75 * K, e.z + Math.cos(e.yaw) * 0.45, e.yaw, CRUMB[FOODS[f].id]); } tumble(e, sdt); sph.center.set(e.x, 1.5 * K, e.z); order.push([Math.hypot(e.x - eye.x, e.z - eye.z), e, fr.intersectsSphere(sph)]);
+      const mine = !e.bomb && S.phase === 'play' && !S.spect && S.me?.mine.some((q) => q[0] === i); if (mine && nb < fx.bombs.length) { const b = fx.bombs[nb++]; b.visible = true; crowd.back(e, b.position); b.s.material.emissiveIntensity = 0; b.k.scale.setScalar(0.01); b.rotation.y = e.yaw + 1.2; } // чужие её ещё не видят
       if (e.bomb && S.phase !== 'final' && nb < fx.bombs.length) { const b = fx.bombs[nb++]; b.visible = true; crowd.back(e, b.position); const p = 0.5 + 0.5 * Math.sin(S.t * 18); b.s.material.emissiveIntensity = p ** 4 * 0.07; b.k.scale.setScalar(0.8 + Math.random() * 0.8); b.k.rotation.y = S.t * 9; b.rotation.y = e.yaw + 1.2; if (Math.random() < dt * 40) { b.k.getWorldPosition(tmp); fx.spark(tmp.x, tmp.y, tmp.z, 2.2, 3, 0.018, 0.4, 0.7); }; tv = Math.max(tv, i === S.i ? 1 : vol(e.x, e.z)); hot ||= i === S.i && S.me?.fuse < 1.6; } });
     if (tv && S.tk <= 0) { S.tk = hot ? 0.13 : 0.3; sfx.tick(tv, hot); }
     order.sort((a, b) => a[0] - b[0]); let k = 0; for (const [d, e, vis] of order) { const l = !vis ? -1 : k < full && d < 14 ? 0 : d < 26 ? 1 : 2; if (vis) k++; crowd.add(e, l, d < 44); }
     crowd.end(cam, dir, sun); cam.getWorldDirection(fwd); sun.target.position.set(Math.round(focus.x + fwd.x * 9), 0, Math.round(focus.z + fwd.z * 9)); sun.position.copy(sun.target.position).addScaledVector(dir, 60);
     fx.blobs(S.ents); fx.update(sdt, eye, S.t, post.h); ghost(dt); tags(); signs(); lens(dt, sdt); if (draw) { r.info.reset(); const t0 = performance.now(); post.render(scene, cam, S.t % 1000, S.lens); meter(raw); if (S.draw && !--S.draw) { r.getContext().readPixels(0, 0, 1, 1, 6408, 5121, new Uint8Array(4)); S.ms = performance.now() - t0; S.freeze = true; } } window.ready = true;
   }
-  globalThis.__app = { S, fx, post, arm, keys, act, crowd, r, get net() { return net; }, cam };
+  globalThis.__app = { S, cat, world, fx, post, arm, keys, act, crowd, r, get net() { return net; }, cam };
   if (!matchMedia('(any-pointer: fine)').matches) $('lobby').querySelector('.lead').textContent += ' Для игры нужны клавиатура и мышь.';
   toLobby(); show('room', false); if (solo) { $('join').querySelector('button').textContent = 'Играть'; } 
   // прогрев: один кадр со всем, что бывает на экране, чтобы первый взрыв не дёргал картинку

@@ -45,6 +45,7 @@ export function botBrain(g, e, dt) {
   }
   m.gift = undefined;
   if (m.flee > 0) { m.flee -= dt; if (m.flee <= 0) plan(g, m, r); return { mx: m.fx, mz: m.fz, btn: BTN.run }; }
+  if (g.cat && !g.cat.gone && (m.eye = (m.eye || 0) - dt) <= 0 && Math.hypot(g.cat.x - b.x, g.cat.z - b.z) < 17) { m.eye = 2 + r() * 2; if (r() < 0.55) m.wait = 1 + r() * 2; } // рядом кот: многие замирают
   if (m.wait > 0) { m.wait -= dt; return stop; }
   if (!m.do) plan(g, m, r);
   if (m.do === 'stand') { if (m.emo) { g.emote(e, m.emo); m.emo = null; } m.t -= dt; if (m.t <= 0) plan(g, m, r); return stop; }

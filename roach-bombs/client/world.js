@@ -112,7 +112,7 @@ function floorMat(bake) {
       .replace('#include <color_fragment>', 'diffuseColor.rgb = tileAt(vW.xz);')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(tRough, 0.08, 1.0);')
       .replace('#include <normal_fragment_maps>', 'normal = normalize(mat3(viewMatrix) * tN);');
-    if (bake) s.fragmentShader = s.fragmentShader.replace('#include <envmap_physical_pars_fragment>', THREE.ShaderChunk.envmap_physical_pars_fragment.replace('return probeE(worldP, worldNormal);', `return texture2D(tFloor, worldP.xz / vec2(${FLOOR.w.toFixed(1)}, ${FLOOR.d.toFixed(1)}) + 0.5).rgb;`));
+    if (bake) s.fragmentShader = s.fragmentShader.replace('#include <envmap_physical_pars_fragment>', THREE.ShaderChunk.envmap_physical_pars_fragment.replace('return probeE(worldP, worldNormal) * envMapIntensity;', `return texture2D(tFloor, worldP.xz / vec2(${FLOOR.w.toFixed(1)}, ${FLOOR.d.toFixed(1)}) + 0.5).rgb * envMapIntensity;`));
   };
   return m;
 }
@@ -169,5 +169,7 @@ export function makeWorld(bake) {
   }
   // снимок комнаты для отражений: делается один раз, когда свет уже на месте
   const reflect = (renderer) => { const g = new THREE.PMREMGenerator(renderer), tiny = new THREE.Scene(); tiny.background = new THREE.Color(0.3, 0.2, 0.13); scene.environment = g.fromScene(tiny).texture; renderer.shadowMap.enabled = false; scene.position.y = -6; scene.updateMatrixWorld(true); const t = g.fromScene(scene, 0.008, 0.1, 300).texture; scene.position.y = 0; scene.updateMatrixWorld(true); scene.environment = t; renderer.shadowMap.enabled = true; };
-  return { scene, sun, dir, flash, posts, reflect, place, loose };
+  /** Освещение: k – солнце из дверей, env – рассеянный свет комнаты. */
+  const light = (k, env) => { sun.intensity = SUN_I * k; scene.environmentIntensity = env; sky.color.setRGB(5.2 * k + 0.02, 5.4 * k + 0.03, 6 * k + 0.06); };
+  return { light, scene, sun, dir, flash, posts, reflect, place, loose };
 }

@@ -11,7 +11,7 @@ test('двое играют по сети, ввод доходит, чужая �
     b.send({ t: 'start' }); a.send({ t: 'start' }); await until(() => a.last.s?.me && b.last.s?.me, 'раунд');
     const p = [...b.last.s.me.b]; for (let i = 1; i < 25; i++) { b.send({ t: 'in', s: [[i, 0, i < 13 ? 100 : -100, 1]] }); await new Promise((r) => setTimeout(r, 33)); }
     await until(() => b.last.s.me.ack >= 24, 'подтверждение'); assert.ok(b.last.s.me.b.some((v, i) => Math.abs(v - p[i]) > 0.01));
-    const { tg } = a.last.s.me; assert.equal(tg.name, 'Боря', 'имя цели известно'); assert.deepEqual(Object.keys(tg).sort(), ['done', 'list', 'name'], 'но не то, какой это таракан');
+    const { tg } = a.last.s.me; assert.equal(tg.name, 'Боря', 'имя цели известно'); assert.deepEqual(Object.keys(tg).sort(), ['done', 'kind', 'list', 'name'], 'но не то, какой это таракан'); assert.equal(tg.kind, -1, 'вид неизвестен, пока не унюхал');
     const j = JSON.stringify([{ ...a.last.s, me: { ...a.last.s.me, tg: 0 } }, a.last.begin]); assert.ok(!j.includes('Боря') && !j.includes('"who"')); assert.notEqual(a.last.begin.i, b.last.begin.i);
     b.ws.send('{{{'); b.send(null); b.send({ t: 'bomb', i: 'x' }); b.send({ t: 'emo' }); b.ws.close(); await until(() => a.last.final, 'финал'); assert.equal(a.last.final.rows.length, 1); a.ws.close();
   } finally { await s.close(); }

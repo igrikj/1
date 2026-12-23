@@ -2,8 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../shared/game.js';
 import { CFG, ACT, BTN } from '../shared/config.js';
-import { FOODS, FOOD0, SOLID, HX, HZ, HOME, free, within } from '../shared/map.js';
-const mk = (n = 3, o = {}) => new Game({ seed: 7, people: Array.from({ length: n }, (_, i) => ({ id: i + 1, name: 'И' + (i + 1) })), ...o });
+import { Cat, CAT, underTable } from '../shared/cat.js';
+import { stepBody, newBody } from '../shared/body.js';
+import { FOODS, FOOD0, SOLID, HX, HZ, HOME, free, within, FLOOR0, crown } from '../shared/map.js';
+const mk = (n = 3, o = {}) => new Game({ seed: 7, events: false, people: Array.from({ length: n }, (_, i) => ({ id: i + 1, name: 'И' + (i + 1) })), ...o });
 const run = (g, s) => { for (let i = 0; i < s / CFG.DT; i++) g.step(); };
 const put = (e, x, z) => { e.b.x = x; e.b.z = z; e.b.vx = e.b.vz = 0; };
 const P = (g, i) => g.players.get(i);
@@ -43,7 +45,7 @@ test('мусор во вводе не ломает раунд', () => { const g 
 test('целые раунды с подсадными: никто не застревает и не уходит за стены', () => {
   for (let seed = 1; seed < 7; seed++) {
     const g = new Game({ seed, people: Array.from({ length: 5 }, (_, i) => ({ id: -i - 1, name: 'П' + i, fake: true })) }); let sum = 0, n = 0, eat = 0, still = 0; const from = g.ents.map((e) => ({ ...e.b }));
-    for (let i = 0; i < CFG.ROUND / CFG.DT + 5 && !g.over; i++) { g.step(); for (const e of g.ents) if (!e.dead) { n++; sum += e.act === ACT.walk || e.act === ACT.run; eat += e.act === ACT.eat; still += e.act === ACT.idle; assert.ok(Math.abs(e.b.x) <= HX - 0.5 && Math.abs(e.b.z) <= HZ - 0.5, `вне поля ${e.b.x} ${e.b.z}`); e.in = g.props.solids.some((q) => within(q, e.b.x, e.b.z, 0.35)) ? (e.in || 0) + 1 : 0; assert.ok(e.in < 45, `застрял в предмете ${e.b.x} ${e.b.z}`); } }
+    for (let i = 0; i < CFG.ROUND / CFG.DT + 5 && !g.over; i++) { g.step(); for (const e of g.ents) if (!e.dead) { n++; sum += e.act === ACT.walk || e.act === ACT.run; eat += e.act === ACT.eat; still += e.act === ACT.idle; assert.ok(Math.abs(e.b.x) <= HX - 0.5 && Math.abs(e.b.z) <= HZ - 0.5, `вне поля ${e.b.x} ${e.b.z}`); e.in = g.props.solids.some((q) => within(q, e.b.x, e.b.z, 0.35) && e.b.y < 0.2) ? (e.in || 0) + 1 : 0; assert.ok(e.in < 45, `застрял в предмете ${e.b.x} ${e.b.z}`); } }
     assert.ok(g.over); const moved = g.ents.filter((e, i) => Math.hypot(e.b.x - from[i].x, e.b.z - from[i].z) > 3).length; assert.ok(moved > g.ents.length * 0.7);
     console.log(`сид ${seed}: осталось ${g.t.toFixed(0)} с, живых ${g.alive().length}, убито толпы ${g.ents.filter((e) => e.dead && !e.pl).length}, в движении ${(sum / n * 100).toFixed(0)}%, едят ${(eat / n * 100).toFixed(0)}%, стоят ${(still / n * 100).toFixed(0)}%, очки ${g.over.rows.map((r) => r.pts)}`);
   }
@@ -52,7 +54,7 @@ test('целые раунды с подсадными: никто не заст�
 test('взрывная волна отбрасывает тараканов: ближних дальше, дальних не трогает', () => {
   const g = mk(), v = g.ents.find((e) => !e.pl), [a, b, c] = g.ents.filter((e) => e !== v); put(v, 0, -1); put(a, -2, -1); put(b, -7, -1); put(c, 20, -10); for (const e of [a, b, c]) e.mind = { wait: 99 }; const own = P(g, 1);
   v.bomb = { t: 0.01, own, passed: true, keep: true }; g.step(); assert.ok(v.dead && a.stun > b.stun && b.stun > 0 && !(c.stun > 0), [v.dead, a.stun, b.stun, c.stun].join()); let top = 0; for (let i = 0; i < 40; i++) { a.mind = b.mind = { wait: 99 }; g.step(); top = Math.max(top, a.b.y); }
-  assert.ok(top > 1.5, 'высота ' + top); const da = -2 - a.b.x, db = -7 - b.b.x; assert.ok(da > 8, 'отлетел на ' + da); assert.ok(db > 0.5 && db < da); run(g, 2); assert.ok(a.stun <= 0 && a.b.y === 0);
+  assert.ok(top > 1.5, 'высота ' + top); const da = -2 - a.b.x, db = -7 - b.b.x; assert.ok(da > 8, 'отлетел на ' + da); assert.ok(db > 0.5 && db < da); run(g, 2); assert.ok(a.stun <= 0 && !a.b.fly);
 });
 test('взрыв раскидывает предметы, они остаются на кухне и замирают, а клиент видит те же места', () => {
   for (let seed = 1; seed < 9; seed++) {
@@ -74,5 +76,30 @@ test('кто долго не ест своё, у того урчит живот;
   put(a.e, 0, -1); put(b.e, 2, -1); put(c.e, 20, -10); a.ev = []; a.e.stun = a.e.shame = 0; g.sniff(a); g.sniff(a); assert.deepEqual(a.ev, [{ k: 'sniff', n: 1, tg: g.target(a) === b }]);
 });
 test('обычные тараканы без причины не бегают и не прыгают', () => {
-  const g = new Game({ seed: 3, people: [{ id: 1, name: 'a' }, { id: 2, name: 'b' }] }); for (let i = 0; i < 40 / CFG.DT; i++) { g.step(); for (const e of g.ents) if (!e.pl) assert.ok(e.act !== ACT.run && e.act !== ACT.jump); }
+  const g = new Game({ seed: 3, events: false, people: [{ id: 1, name: 'a' }, { id: 2, name: 'b' }] }); for (let i = 0; i < 40 / CFG.DT; i++) { g.step(); for (const e of g.ents) if (!e.pl) assert.ok(e.act !== ACT.run && e.act !== ACT.jump); }
+});
+
+test('на предметы можно запрыгнуть, пройти по ним и спрыгнуть; шагом на них не забраться', () => {
+  const at = (id) => FLOOR0.find((s) => s.id === id || s.kind === id);
+  for (const id of ['matches', 'cheese', 'donut', 'cookie', 'egg', 'pizza', 'sausage', 'sugar', 'cork', 'melon']) {
+    let ok = 0; const s = at(id); for (let k = 0; k < 16; k++) { const a = k * 0.3927, D = (s.r || Math.hypot(s.hx, s.hz)) + 1.6, x = s.x + Math.sin(a) * D, z = s.z + Math.cos(a) * D; if (!free(x, z)) continue;
+      const go = (jump) => { const b = newBody(x, z, 0), mx = -Math.sin(a), mz = -Math.cos(a); let top = 0; for (let i = 0; i < 26; i++) { const over = Math.hypot(b.x - s.x, b.z - s.z) < 0.4; stepBody(b, { mx: over ? 0 : mx, mz: over ? 0 : mz, run: true, jump: jump && i === 0 }, false, CFG.DT, FLOOR0); if (!b.fly) top = Math.max(top, b.y); } return top; };
+      assert.equal(go(false), 0, id + ' без прыжка'); if (go(true) > 0.3) ok++; }
+    assert.ok(ok >= 4, `${id}: запрыгнул с ${ok} сторон`);
+  }
+  const m = at('matches'), b = newBody(m.x, m.z, 0); b.y = 3; b.fly = 1; for (let i = 0; i < 30; i++) stepBody(b, {  mx: 0, mz: 0 }, false, CFG.DT, FLOOR0); assert.equal(b.y, 1.5); let jerk = 0; for (let i = 0; i < 60; i++) { const x = b.x; stepBody(b, { mx: 1, mz: 0 }, false, CFG.DT, FLOOR0); jerk = Math.max(jerk, b.x - x); } assert.equal(b.y, 0); assert.ok(jerk < 0.3, 'рывок ' + jerk);
+});
+test('свою бомбу хозяин видит сразу, остальные – когда затикает', () => {
+  const g = mk(), a = P(g, 1), b = P(g, 2); put(a.e, 0, -2); put(b.e, 1, -2); a.cd = 0; g.plant(a.e, b.e.i); assert.deepEqual(g.personal(a).mine, [[b.e.i, CFG.FUSE]]); assert.deepEqual(g.personal(b).mine, []); assert.deepEqual(g.personal(P(g, 3)).mine, []);
+});
+test('свет: толпа замирает, а игрок, который пошевелился, выдаёт себя', () => {
+  const g = mk(3), a = P(g, 1), b = P(g, 2); g.light = 2; g.lt = CFG.DARK; put(a.e, 0, -1); put(b.e, 20, -8); let s = 0; const seen = []; for (let i = 0; i < 3 / CFG.DT; i++) { g.input(1, [[++s, 100, 0, 0]]); g.step(); if (g.lt > 0.7 && g.light === 3) assert.ok(g.ents.every((e) => e.pl || e.act === ACT.idle)); seen.push(...g.ev.filter((v) => v.k === 'caught').map((v) => v.i)); g.ev = []; } assert.deepEqual(seen, [a.e.i]);
+});
+test('кот ловит бегущего на открытом месте, а под столом и стоя на месте от него спасаются', () => {
+  let got = 0;
+  for (let seed = 1; seed < 9; seed++) {
+    const g = mk(3, { seed, crowd: 12 }), [a, b, c] = [1, 2, 3].map((i) => P(g, i)); for (const e of g.ents) if (!e.pl) e.mind = { wait: 999 }; g.cat = new Cat(g); g.cat.x = g.cat.x0 = 0; put(b.e, 0, 0); put(c.e, -30, 21.5); let s = 0, t = 0; const st = new Set();
+    while (g.cat && t < 60) { t += CFG.DT; for (const e of g.ents) if (!e.pl) { e.mind = { wait: 9 }; } const w = Math.floor(t * 1.5) % 2 ? 100 : -100; if (!a.e.dead) { g.input(1, [[++s, w, 0, 1]]); if (Math.abs(a.e.b.x) > 24 || a.e.b.z > -15) put(a.e, 0, -19); } g.input(2, [[s, w / 3, 0, 0]]); if (underTable(b.e.b.x, b.e.b.z) === false) put(b.e, 0, 0); if (g.cat) st.add(g.cat.s); g.step(); if (g.over) g.over = null; }
+    assert.ok(!g.cat, 'кот ушёл'); assert.ok(t < 45, 'гулял ' + t); assert.ok(!b.e.dead && !c.e.dead); got += a.e.dead && a.by === 'кот';
+  } assert.ok(got >= 5, 'поймал в ' + got + ' заходах из 8');
 });

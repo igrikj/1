@@ -28,9 +28,9 @@ export function footprint(i, [x, y, z, a, b2, c2, w]) {
   const s = SOLID[i], hx = s.r || s.hx, hy = s.h / 2, hz = s.r || s.hz; if (s.h > 40) return s;
   const X = [1 - 2 * (b2 * b2 + c2 * c2), 2 * (a * b2 + w * c2), 2 * (a * c2 - w * b2)], Y = [2 * (a * b2 - w * c2), 1 - 2 * (a * a + c2 * c2), 2 * (b2 * c2 + w * a)], Z = [2 * (a * c2 + w * b2), 2 * (b2 * c2 - w * a), 1 - 2 * (a * a + b2 * b2)];
   const ext = (ux, uy, uz) => { const p = Math.abs(X[0] * ux + X[1] * uy + X[2] * uz) * hx, q = Math.abs(Y[0] * ux + Y[1] * uy + Y[2] * uz) * hy, r = Math.abs(Z[0] * ux + Z[1] * uy + Z[2] * uz) * hz; return q + (s.r ? Math.hypot(p, r) : p + r); };
-  const e = ext(0, 1, 0), o = { kind: s.kind, x, z, h: y + e, lo: y - e, off: y - e > 2.6 }; if (s.r && Math.abs(Y[1]) > 0.94) return { ...o, r: s.r };
+  const e = ext(0, 1, 0), o = { id: s.id, kind: s.kind, x, z, h: y + e, lo: y - e, off: y - e > 2.6 }; if (s.r && Math.abs(Y[1]) > 0.94) { const l = Math.hypot(X[0], X[2]) || 1; return { ...o, flat: Y[1] > 0.94, r: s.r, c: X[0] / l, s: X[2] / l }; }
   let u = null, m = -1; for (const [v, l] of s.r ? [[Y, hy]] : [[X, hx], [Y, hy], [Z, hz]]) { const q = Math.hypot(v[0], v[2]) * l; if (q > m) { m = q; u = v; } } const l = Math.hypot(u[0], u[2]) || 1, c = u[0] / l, k = u[2] / l;
-  return { ...o, c, s: k, hx: ext(c, 0, k), hz: ext(-k, 0, c) };
+  return { ...o, flat: Y[1] > 0.94, c, s: k, hx: ext(c, 0, k), hz: ext(-k, 0, c) };
 }
 export const FLOOR0 = SOLID.map((_, i) => footprint(i, HOME[i])); // следы предметов в начале раунда
 export const R = 0.55, EATR = 1.8; // радиус таракана и зона вокруг еды
@@ -38,10 +38,28 @@ export const near = (f, x, z) => Math.hypot(x - f.x, z - f.z) < f.r + EATR;
 const PUSH = 0.6; // за один шаг предмет сдвигает таракана не дальше этого
 const inside = (x, z) => Math.abs(x) <= HX - R + 1e-6 && Math.abs(z) <= HZ - R + 1e-6;
 
-/** Выталкивает точку из препятствий и стен. */
-export function solve(p, S = FLOOR0) {
+// Верх еды, пока она лежит как надо: u, v – место в осях самого предмета
+const TOP = {
+  pizza: (u, v) => { const r = 2.3, t = (1.25 * r - v) / (2 * r); return t < -0.08 || -v > 1.1 * r || Math.abs(u) > 0.95 * r * Math.min(1, t) + 0.3 ? -1 : -v > 0.72 * r ? 0.76 : 0.5; },
+  cheese: (u, v) => { const r = 1.9; return Math.abs(v) > 0.8 * r * (1 - (u + r) / (2.05 * r)) + 0.3 || u < -r - 0.2 ? -1 : 1.88; },
+  egg: (u, v) => { const d = Math.hypot(u - 0.2, v - 0.1); return d < 1 ? 0.34 + 0.6 * Math.sqrt(1 - d * d) : 0.36; },
+  cookie: (u, v) => 0.52 + 0.28 * Math.sqrt(Math.max(0, 1 - (u * u + v * v) / 3.3)),
+  donut: (u, v) => { const d = Math.hypot(u, v) - 1.344; return Math.max(d < 0 ? 1.38 : 0.9, 0.88 + 0.76 * Math.sqrt(Math.max(0, 1 - d * d / 0.63))); },
+  sausage: (u, v) => 0.62 + 0.62 * Math.sqrt(Math.max(0.2, 1 - v * v / 0.5)), melon: () => 2.62,
+};
+/** Высота опоры в точке или −1, если над этим местом предмета нет. */
+export function crown(s, x, z) {
+  if (s.off || s.h > 40) return -1; const dx = x - s.x, dz = z - s.z, c = s.c ?? 1, k = s.s ?? 0, u = dx * c + dz * k, v = dz * c - dx * k, pad = 0.15;
+  if (s.flat && s.id === 'pizza') return TOP.pizza(u, v); if (s.r ? Math.hypot(dx, dz) > s.r + pad : Math.abs(u) > s.hx + pad || Math.abs(v) > s.hz + pad) return -1;
+  return s.flat && TOP[s.id] ? TOP[s.id](u, v) : s.h;
+}
+/** На чём стоит тот, чьи лапы не выше reach. */
+export function ground(x, z, reach, S = FLOOR0) { let g = 0; for (const s of S) if (!s.off && s.h < 40) { const t = crown(s, x, z); if (t > g && t <= reach) g = t; } return g; }
+
+/** Выталкивает точку из препятствий и стен; через то, что ниже y + step, она переступает. */
+export function solve(p, S = FLOOR0, y = 0, step = 0.25) {
   for (const s of S) {
-    if (s.off) continue; const dx = p.x - s.x, dz = p.z - s.z; let x, z;
+    if (s.off) continue; if (y > 0 || step > 0.25) { const t = crown(s, p.x, p.z); if ((t < 0 ? s.h : t) <= y + step) continue; } const dx = p.x - s.x, dz = p.z - s.z; let x, z;
     if (s.r) {
       const d = Math.hypot(dx, dz) || 1e-6, m = s.r + R; if (d >= m) continue; x = s.x + dx / d * m; z = s.z + dz / d * m;
       if (!inside(x, z)) { // зажало у стены: выходим вдоль неё
@@ -51,7 +69,8 @@ export function solve(p, S = FLOOR0) {
       const u = dx * s.c + dz * s.s, v = dz * s.c - dx * s.s, a = s.hx + R, b = s.hz + R; if (Math.abs(u) >= a || Math.abs(v) >= b) continue;
       let best = 1e9; for (const [U, V] of [[a, v], [-a, v], [u, b], [u, -b]]) { const X = s.x + U * s.c - V * s.s, Z = s.z + U * s.s + V * s.c, q = Math.abs(U - u) + Math.abs(V - v) + (inside(X, Z) ? 0 : 100); if (q < best) { best = q; x = X; z = Z; } }
     }
-    const l = Math.hypot(x - p.x, z - p.z), k = l > PUSH ? PUSH / l : 1; p.x += (x - p.x) * k; p.z += (z - p.z) * k;
+    const l = Math.hypot(x - p.x, z - p.z), m = y > 0.3 && s.h < 3.2 ? 0.16 : PUSH, k = l > m ? m / l : 1; // с края предмета соскальзывает плавно
+    p.x += (x - p.x) * k; p.z += (z - p.z) * k;
   }
   p.x = Math.max(-HX + R, Math.min(HX - R, p.x)); p.z = Math.max(-HZ + R, Math.min(HZ - R, p.z));
 }
