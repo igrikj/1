@@ -57,3 +57,13 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;marg
 #fps{position:fixed;left:10px;top:8px;font-size:14px;text-shadow:var(--sh);pointer-events:none}
 @media(max-width:900px){#toy{display:none}}
 #lobby{pointer-events:none}#lobby .card{pointer-events:auto}
+
+#order{left:20px;top:16px;max-width:300px}#order h3{font-size:15px;font-weight:700}#order b{font:900 30px/1.1 Rubik;color:#ff8a66}#order ul{list-style:none;padding:0;font-size:18px}#order li.ok{text-decoration:line-through;opacity:.55}#order p{color:var(--yel);font-size:16px}
+#dot{left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px #2a0d0780}
+#seen{top:74px;left:0;right:0;text-align:center;color:var(--yel);font-size:18px;margin-top:14px}
+#hun{color:var(--yel);font-size:16px}
+#nose{right:20px;bottom:166px;font-size:16px;text-align:right}#nose.wait{opacity:.6}#nose kbd,.lb kbd{font:inherit;background:var(--paper);color:var(--ink);text-shadow:none;border-radius:6px;padding:2px 9px}
+#sig{position:fixed;inset:0;pointer-events:none;text-shadow:var(--sh)}#sig span{position:absolute;left:0;top:0;white-space:nowrap;font-size:16px}
+#sig .own{color:#fff}#sig .tg{color:#ff8a66;font-weight:900}#sig .hot{color:var(--yel);font-size:24px}#sig .sus{background:var(--red);color:#fff;font:900 20px/28px Rubik;width:28px;text-align:center;border-radius:50%;text-shadow:none}#sig .aim{width:10px;height:10px;border-radius:50%;background:#ffffffd0;box-shadow:0 0 0 2px #2a0d0780}#sig .gr{color:var(--yel);font-weight:900;font-size:22px}
+ol{padding-left:20px;font-size:15px;line-height:1.35;display:grid;gap:5px;margin-top:18px}ol li::marker{color:var(--red);font-weight:900}
+@media(max-height:760px){#lobby .card{padding:18px 24px}#lobby h1{font-size:40px}#lobby h1 br{display:none}#lobby .lead{font-size:16px;margin:8px 0 12px}#lobby dl{margin-top:12px;gap:2px 14px;font-size:14px}#lobby ol{margin-top:12px;font-size:14px}}

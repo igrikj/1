@@ -5,8 +5,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoachView } from './roach.js';
 import { makeRoachMaterials, roachU } from './roach_mat.js';
 import { file } from './files.js';
+import { CFG } from '../shared/config.js';
 
-const FPS = 60, MAX = 96;
+const FPS = 60, MAX = 96, K = CFG.SIZE.toFixed(3);
 // имя: [клип, лицо, петля, сколько кругов писать, встречный ветер]
 export const CLIPS = {
   idle: ['idle', 'scared', 1, 2, 0], walk: ['run', 'panic', 1, 2, 0.25], run: ['sprint', 'scream', 1, 2, 0.9],
@@ -94,8 +95,8 @@ export class Crowd {
         mat4 crowdPose(float row) { mat4 m = crowdBone(skinIndex.x, row) * skinWeight.x;
           if (skinWeight.y > 0.0) m += crowdBone(skinIndex.y, row) * skinWeight.y; if (skinWeight.z > 0.0) m += crowdBone(skinIndex.z, row) * skinWeight.z; if (skinWeight.w > 0.0) m += crowdBone(skinIndex.w, row) * skinWeight.w; return m; }
         void crowdInit() { crowdM = crowdPose(iAnim.x); if (iAnim.z > 0.001) crowdM = crowdM * (1.0 - iAnim.z) + crowdPose(iAnim.y) * iAnim.z;
-          float c = cos(iPos.w), s = sin(iPos.w); crowdM = mat4(c, 0.0, -s, 0.0, 0.0, 1.0, 0.0, 0.0, s, 0.0, c, 0.0, iPos.xyz, 1.0) * crowdM;
-          if (iTilt.z != 0.0) { vec3 k = vec3(iTilt.x, 0.0, iTilt.y), pv = iPos.xyz + vec3(0.0, 1.35, 0.0); float a = cos(iTilt.z), b = sin(iTilt.z), o = 1.0 - a; mat3 T = mat3(a + k.x * k.x * o, k.z * b, k.x * k.z * o, -k.z * b, a, k.x * b, k.x * k.z * o, -k.x * b, a + k.z * k.z * o); crowdM = mat4(vec4(T[0], 0.0), vec4(T[1], 0.0), vec4(T[2], 0.0), vec4(pv - T * pv - vec3(0.0, 0.55 * abs(b), 0.0), 1.0)) * crowdM; }
+          float c = cos(iPos.w), s = sin(iPos.w); crowdM = mat4(c * ${K}, 0.0, -s * ${K}, 0.0, 0.0, ${K}, 0.0, 0.0, s * ${K}, 0.0, c * ${K}, 0.0, iPos.xyz, 1.0) * crowdM;
+          if (iTilt.z != 0.0) { vec3 k = vec3(iTilt.x, 0.0, iTilt.y), pv = iPos.xyz + vec3(0.0, 1.35 * ${K}, 0.0); float a = cos(iTilt.z), b = sin(iTilt.z), o = 1.0 - a; mat3 T = mat3(a + k.x * k.x * o, k.z * b, k.x * k.z * o, -k.z * b, a, k.x * b, k.x * k.z * o, -k.x * b, a + k.z * k.z * o); crowdM = mat4(vec4(T[0], 0.0), vec4(T[1], 0.0), vec4(T[2], 0.0), vec4(pv - T * pv - vec3(0.0, 0.55 * ${K} * abs(b), 0.0), 1.0)) * crowdM; }
           crowdR = mat3(crowdM); vGap = iAnim.w; }`)
         .replace('void main() {', 'void main() { crowdInit();')
         .replace('#include <skinnormal_vertex>', 'objectNormal = crowdR * objectNormal;')
@@ -122,7 +123,7 @@ export class Crowd {
   back(r, out) {
     const o = (frame(this.clip[r.a.name], r.a.t) * this.nb + this.chest) * 12, d = this.data, x = 0, y = 1.6, z = -0.5;
     out.set(d[o] * x + d[o + 1] * y + d[o + 2] * z + d[o + 3], d[o + 4] * x + d[o + 5] * y + d[o + 6] * z + d[o + 7], d[o + 8] * x + d[o + 9] * y + d[o + 10] * z + d[o + 11]);
-    out.applyAxisAngle(UP, r.yaw); if (r.ta) { out.y -= 1.35; out.applyAxisAngle(AX.set(r.tx, 0, r.tz), r.ta); out.y += 1.35 - 0.55 * Math.abs(Math.sin(r.ta)); } return out.add({ x: r.x, y: r.y, z: r.z });
+    out.applyAxisAngle(UP, r.yaw).multiplyScalar(CFG.SIZE); if (r.ta) { out.y -= 1.35 * CFG.SIZE; out.applyAxisAngle(AX.set(r.tx, 0, r.tz), r.ta); out.y += 1.35 * CFG.SIZE - 0.55 * CFG.SIZE * Math.abs(Math.sin(r.ta)); } return out.add({ x: r.x, y: r.y, z: r.z });
   }
 }
 const UP = new THREE.Vector3(0, 1, 0), AX = new THREE.Vector3();

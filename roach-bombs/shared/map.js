@@ -33,7 +33,7 @@ export function footprint(i, [x, y, z, a, b2, c2, w]) {
   return { ...o, c, s: k, hx: ext(c, 0, k), hz: ext(-k, 0, c) };
 }
 export const FLOOR0 = SOLID.map((_, i) => footprint(i, HOME[i])); // следы предметов в начале раунда
-export const R = 0.75, EATR = 2.2; // радиус таракана и зона вокруг еды
+export const R = 0.55, EATR = 1.8; // радиус таракана и зона вокруг еды
 export const near = (f, x, z) => Math.hypot(x - f.x, z - f.z) < f.r + EATR;
 const PUSH = 0.6; // за один шаг предмет сдвигает таракана не дальше этого
 const inside = (x, z) => Math.abs(x) <= HX - R + 1e-6 && Math.abs(z) <= HZ - R + 1e-6;

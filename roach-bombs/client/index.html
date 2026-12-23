@@ -10,10 +10,15 @@
 <body><!--BODY-->
 <canvas id="c"></canvas>
 <div id="tags"></div>
+<div id="sig"></div>
 <div id="hud" hidden>
   <div id="top"><b id="time">3:00</b><span id="men"></span></div>
   <div id="feed" aria-live="polite"></div>
-  <div id="list"><h3>Съешь по списку</h3><ul></ul><div id="eat"><i></i></div></div>
+  <div id="order"><h3>Твоя цель</h3><b></b><ul></ul><p></p></div>
+  <i id="dot"></i>
+  <div id="seen" hidden>Тебя видно: толпа не бегает и не прыгает</div>
+  <div id="list"><h3>Съешь по списку</h3><ul></ul><div id="eat"><i></i></div><p id="hun"></p></div>
+  <div id="nose"><kbd>Q</kbd> <span></span></div>
   <div id="bomb"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="43"/><circle id="ring" cx="50" cy="50" r="43" pathLength="100"/><g><circle cx="48" cy="55" r="19"/><path d="M58 38l7-8M65 30c4-5 9-3 11 1"/></g></svg><span id="bs"></span></div>
   <b id="pts"></b>
   <div id="hint"></div>
@@ -22,8 +27,8 @@
 </div>
 <div id="lobby" hidden>
   <div class="card">
-    <h1>Свои<br>тараканы</h1>
-    <p class="lead">Найди друзей в толпе и подорви их. Не дай найти себя.</p>
+    <h1>Свои <br>тараканы</h1>
+    <p class="lead">Один из толпы – твоя цель. Вычисли, что это за таракан, и подорви. Кто-то так же ищет тебя.</p>
     <form id="join"><label for="name">Как тебя зовут</label><div class="row"><input id="name" maxlength="14" autocomplete="off"><button class="go">Войти</button></div></form>
     <div id="room" hidden>
       <div class="row" id="link"><span></span><button id="copy" type="button">Скопировать ссылку</button></div>
@@ -31,7 +36,8 @@
       <div class="row" id="fk"><span>Подсадные игроки</span><button type="button" id="fm" aria-label="Меньше">−</button><b id="fn">0</b><button type="button" id="fp" aria-label="Больше">+</button></div>
       <button class="go" id="go">Начать раунд</button><p id="wait"></p>
     </div>
-    <dl><dt>WASD, Shift, пробел</dt><dd>идти, бежать, прыгать</dd><dt>Мышь, левая кнопка</dt><dd>смотреть, прицепить бомбу</dd><dt>E</dt><dd>есть (держать у еды)</dd><dt>1, 2</dt><dd>танцевать, озираться</dd><dt>M</dt><dd>звук</dd></dl>
+    <ol><li>Ты знаешь имя цели и три её блюда. Когда она поест, придёт сигнал: смотри, кто был у этого блюда.</li><li>Помечай подозреваемых. Кто второй раз оказался у нужной еды, тот и цель.</li><li>Обычные тараканы только ходят. Побежал или прыгнул – значит, игрок.</li></ol>
+    <dl><dt>WASD, Shift, пробел</dt><dd>идти, бежать, прыгать</dd><dt>Левая кнопка</dt><dd>прицепить бомбу вплотную</dd><dt>Правая кнопка</dt><dd>пометить подозреваемого</dd><dt>Q</dt><dd>понюхать, есть ли рядом цель</dd><dt>E</dt><dd>есть (держать у еды)</dd><dt>1, 2, M</dt><dd>танец, озираться, звук</dd></dl>
   </div>
 </div>
 <div id="final" hidden><div class="card"><h2></h2><p id="fw"></p><table><thead><tr><th>Игрок</th><th>Подрывы</th><th>Невиновные</th><th>Еда</th><th>Раунд</th><th>Всего</th></tr></thead><tbody></tbody></table><div class="row"><button class="go" id="next">Ещё раунд</button><button id="back">В лобби</button></div><p id="fwait"></p></div></div>

@@ -27,6 +27,7 @@ export class Room {
     switch (m.t) {
       case 'in': g?.input(id, m.s); break;
       case 'bomb': if (p && Number.isInteger(m.i)) g.plant(p.e, m.i); break;
+      case 'sniff': if (p) g.sniff(p); break;
       case 'emo': if (p) g.emote(p.e, m.k); break;
       case 'fakes': if (host && this.phase !== 'play' && Number.isInteger(m.n)) { this.fakes = Math.max(0, Math.min(FAKES.length, m.n)); this.lobby(); } break;
       case 'start': if (host && this.phase !== 'play' && this.conns.size + this.fakes >= 2) this.start(); break;
