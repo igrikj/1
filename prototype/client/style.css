@@ -119,3 +119,18 @@ s { display: block; height: 100%; width: 0; text-decoration: none; transition: w
 body.touch #voice, body.touch #gorko kbd { display: none; } body.touch #gorko { padding: 11px 17px; }
 @media (max-height: 520px) { #orders { display: none; } #touch button { bottom: 18px; } #touch button + button { bottom: 74px; } #right { width: 270px; } #feed { font-size: .78rem; } #feed .big { font-size: .84rem; } #feed div:nth-last-child(n + 4) { display: none; } #bars { width: 230px; padding: 6px 11px 9px; gap: 5px; } .bar { font-size: .8rem; } .bar i { height: 9px; } #clock strong { font-size: 1.35rem; } #clock { padding: 6px 13px 5px; } #clock span { font-size: .78rem; } #goal { top: 74px; padding: 6px 13px 8px; font-size: .85rem; width: 360px; } #low { bottom: 12px; width: 46vw; } #acts button { font-size: .85rem; } #role { top: 100px; font-size: .78rem; } #stick { bottom: 86px; width: 106px; height: 106px; } #stick i { left: 28px; top: 28px; } }
 @media (prefers-reduced-motion: reduce) { #feed div, #count.pop, #float div { animation-duration: .01s; animation-iteration-count: 1; } .sus.hot i { animation: none; } }
+
+h3:has(+ .crew) { font-size: 1.45rem; margin-top: 16px; }
+.crew { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; margin: 8px 0 20px; }
+.crew button { all: unset; box-sizing: border-box; cursor: pointer; display: grid; gap: 1px; padding: 5px 5px 7px; border-radius: 12px; border: 2px solid transparent; text-align: center; min-width: 0; }
+.crew button:hover { border-color: var(--soft); }
+.crew button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.crew button[aria-pressed="true"] { border-color: #c42847; }
+.crew button:disabled { cursor: default; opacity: 0.45; border-color: transparent; }
+.crew img, .crew span { display: block; width: 100%; aspect-ratio: 150 / 190; border-radius: 8px; background: #e7d6cf; }
+.crew b { font-size: 12.5px; letter-spacing: -0.01em; line-height: 1.25; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; }
+.crew small { font-size: 12px; color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 860px) { .crew { gap: 3px; } .crew button { padding: 3px 3px 5px; } .crew b { font-size: 11px; } .crew small { font-size: 11px; } }
+@media (max-width: 600px) { .crew { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; } }
+.card > .bar { position: sticky; bottom: -20px; margin: 14px -20px -20px; padding: 14px 20px 20px; background: var(--paper); border-top: 1px solid #e6d6b4; z-index: 1; }
+@media (max-height: 520px) { .card > .bar { padding: 7px 20px 9px; margin-top: 8px; } .bar .big { padding: 8px 24px; min-height: 44px; } }

@@ -3,7 +3,10 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { WALLS, DOORS, ROUNDS, SEATS, MIC, DANCE, TAXI } from '../shared/map.js';
 import { Baker, V, sph, cyl, box, caps, cone, tor, lathe, tube, surf, blob, shade, canvasTex } from './geo.js';
-import { bouquet } from './people.js';
+import { Toy, bouquet as roses } from './form.js';
+
+/** Букет, лежащий цветами вперёд. */
+function bouquet() { const t = new Toy(); roses(t, 0.8); const m = t.mesh(); m.rotation.x = Math.PI * 0.5; return m; }
 
 const std = (o) => new THREE.MeshStandardMaterial(o);
 const matte = std({ vertexColors: true, roughness: 0.8 });

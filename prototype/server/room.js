@@ -2,6 +2,7 @@
 // поэтому комната живёт и на сервере, и внутри браузера (одиночная проба).
 import { Game } from './game.js';
 import { CFG, ORDERS } from '../shared/config.js';
+import { CREW } from '../shared/body.js';
 
 export const MAX = 8;
 
@@ -22,14 +23,17 @@ export class Room {
     const id = this.nextId++;
     name = String(name || '').replace(/[<>&]/g, '').trim().slice(0, 14) || 'Гость ' + id;
     while ([...this.conns.values()].some((c) => c.name === name)) name = name.slice(0, 12) + ' ' + id;
-    this.conns.set(id, { conn, name, noMic: !!noMic });
+    const look = CREW.findIndex((_, k) => !this.taken(k));
+    this.conns.set(id, { conn, name, noMic: !!noMic, look });
     if (!this.host || !this.conns.has(this.host)) this.host = id;
     this.to(id, { t: 'welcome', id, room: this.code });
-    if (this.phase === 'play') { this.game.addPlayer(id, name, !!noMic); this.begin(id); this.game.feed(`${name} опаздывает, но уже в деле.`); }
+    if (this.phase === 'play') { this.game.addPlayer(id, name, !!noMic, look); this.begin(id); this.game.feed(`${name} опаздывает, но уже в деле.`); }
     if (this.phase === 'final') this.to(id, this.finalMsg);
     this.lobby();
     return id;
   }
+
+  taken(k) { return [...this.conns.values()].some((c) => c.look === k); }
 
   leave(id) {
     const c = this.conns.get(id);
@@ -47,7 +51,7 @@ export class Room {
   lobby() {
     this.all({
       t: 'lobby', phase: this.phase, host: this.host, sab: this.sab, room: this.code,
-      players: [...this.conns].map(([id, c]) => ({ id, name: c.name, noMic: c.noMic })),
+      players: [...this.conns].map(([id, c]) => ({ id, name: c.name, noMic: c.noMic, look: c.look })),
     });
   }
 
@@ -62,6 +66,7 @@ export class Room {
       case 'bet': g?.bet(id, m.n); break;
       case 'mic': c.noMic = !m.on; { const p = g?.players.get(id); if (p) p.noMic = c.noMic; } this.lobby(); break;
       case 'sab': if (id === this.host && ['auto', 'on', 'off'].includes(m.v)) { this.sab = m.v; this.lobby(); } break;
+      case 'look': if (this.phase !== 'play' && Number.isInteger(m.k) && CREW[m.k] && !this.taken(m.k)) { c.look = m.k; this.lobby(); } break;
       case 'start': if (id === this.host && this.phase !== 'play') this.start(); break;
       case 'lobby': if (id === this.host && this.phase === 'final') { this.phase = 'lobby'; this.lobby(); } break;
       default:
@@ -72,7 +77,7 @@ export class Room {
     this.game?.phys.free();
     this.game = new Game({ seed: this.seed ?? Math.floor(Math.random() * 1e9), sab: this.sab });
     this.phase = 'play';
-    for (const [id, c] of this.conns) this.game.addPlayer(id, c.name, c.noMic);
+    for (const [id, c] of this.conns) this.game.addPlayer(id, c.name, c.noMic, c.look);
     this.game.start();
     this.game.common();
     this.acc = 0; this.snap = 0;
@@ -85,7 +90,7 @@ export class Room {
     this.to(id, {
       t: 'begin', you: id, dur: CFG.DURATION, props: g.allProps(), sab: p.sab, real: p.sab ? g.real : -1,
       orders: p.orders.map((o) => ({ id: o.id, txt: ORDERS[o.id].txt, need: ORDERS[o.id].need, pay: ORDERS[o.id].pay })),
-      npcs: g.npcs.map((n) => ({ id: n.id, key: n.key, name: n.name, girth: n.girth })),
+      npcs: g.npcs.map((n) => ({ id: n.id, key: n.key, name: n.name })),
     });
     this.roster();
   }

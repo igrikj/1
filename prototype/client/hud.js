@@ -1,5 +1,6 @@
 import { BOWS, TRAITS, TRAIT_OPEN, CFG } from '../shared/config.js';
-import { APRON, BOW_COLORS } from './people.js';
+import { TINT, BOW_COLORS } from './people.js';
+import { CREW } from '../shared/body.js';
 
 export const $ = (s) => document.querySelector(s);
 export const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -99,11 +100,12 @@ export class Hud {
 }
 
 // ---------- лобби и финал ----------
-export function lobbyHtml(l, me, mic, link, lan) {
+export function lobbyHtml(l, me, mic, link, lan, faces = {}) {
   const host = l.host === me, opt = [['auto', 'Как повезёт'], ['on', 'Есть'], ['off', 'Нет']];
   return `<h2>Команда агентства</h2>
   ${link ? `<div class="code">Код комнаты <b>${esc(l.room)}</b><button class="ghost" type="button" data-do="copy">Скопировать ссылку</button></div>${lan ? `<p>Друзьям в вашей сети Wi-Fi: <b>${esc(lan)}/#${esc(encodeURIComponent(l.room))}</b></p>` : ''}` : ''}
-  <div class="cols"><div><ul class="who">${l.players.map((p, i) => `<li><i style="background:${APRON[i % 8]}"></i>${esc(p.name)}${p.id === l.host ? ' <small>хозяин</small>' : p.noMic ? '<small>без микрофона</small>' : '<small>с микрофоном</small>'}</li>`).join('')}</ul>
+  <h3>Кем играете</h3><div class="crew">${CREW.map((c, k) => { const p = l.players.find((q) => q.look === k), mine = p?.id === me; return `<button type="button" data-look="${k}" aria-pressed="${mine}" ${p && !mine ? 'disabled' : ''}>${faces[c.key] ? `<img src="${faces[c.key]}" alt="">` : '<span></span>'}<b>${c.title}</b><small>${mine ? 'вы' : p ? esc(p.name) : 'свободно'}</small></button>`; }).join('')}</div>
+  <div class="cols"><div><ul class="who">${l.players.map((p) => `<li><i style="background:${TINT[p.look]}"></i>${esc(p.name)}<small>${CREW[p.look].title}${p.id === l.host ? ', хозяин' : ''}${p.noMic ? '' : ', с микрофоном'}</small></li>`).join('')}</ul>
   <div class="row"><button class="ghost" type="button" data-do="mic">${mic.on ? 'Выключить микрофон' : 'Включить микрофон'}</button>${mic.on ? '<span class="meter"><i></i></span>' : ''}</div>
   <p style="margin-top:9px">${mic.err ? `<b>${esc(mic.err)}</b> Без него жмите Q, чтобы болтать.` : mic.on ? 'Скажите что-нибудь: полоска должна прыгать. Игра меряет только громкость, звук никуда не уходит.' : 'С микрофоном тосты и болтовню надо говорить вслух. Без него хватит клавиши Q.'}</p>
   ${link ? `<h3 style="margin-top:20px">Вредитель среди своих</h3><div class="seg">${opt.map(([v, t]) => `<button type="button" data-sab="${v}" aria-pressed="${l.sab === v}" ${host ? '' : 'disabled'}>${t}</button>`).join('')}</div>` : ''}</div>
@@ -116,7 +118,7 @@ export function lobbyHtml(l, me, mic, link, lan) {
   <dt><kbd>G</kbd></dt><dd>«Горько!»: все 10 секунд смотрят на пару, тащите тела</dd>
   <dt><kbd>Tab</kbd></dt><dd>анкета жениха и тайная ставка, <kbd>1</kbd>–<kbd>4</kbd> – проверить Сашу</dd>
   <dt><kbd>Z</kbd></dt><dd>притвориться спящим, <kbd>V</kbd> – наклеить «Это он»</dd></dl></div></div>
-  <div class="row">${host ? '<button class="big" type="button" data-do="start">Начать банкет</button>' : '<p><b>Ждём, когда хозяин начнёт банкет.</b></p>'}</div>`;
+  <div class="row bar">${host ? '<button class="big" type="button" data-do="start">Начать банкет</button>' : '<p><b>Ждём, когда хозяин начнёт банкет.</b></p>'}</div>`;
 }
 
 export function finalHtml(f, stage, photos, host) {

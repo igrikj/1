@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildHall, sign } from './hall.js';
-import { Person, Dog, npcLook, playerLook, skinMat } from './people.js';
+import { Person, Dog, crewKey, skinMat } from './people.js';
 import { thing } from './things.js';
 import { Baker, sph, blob } from './geo.js';
 import { KIND_IDS } from '../shared/props.js';
@@ -51,7 +51,7 @@ export class World {
     this.me = m.you;
     this.clear();
     this.npcInfo = m.npcs;
-    this.npc = m.npcs.map((n) => (n.key === 'dog' ? new Dog(this.scene) : new Person(npcLook(n.key), this.scene)));
+    this.npc = m.npcs.map((n) => (n.key === 'dog' ? new Dog(this.scene) : new Person(n.key, this.scene)));
     m.props.forEach((p) => this.prop(p, 0));
     this.snaps = []; this.off = null; this.photos = [];
   }
@@ -64,9 +64,8 @@ export class World {
   }
   roster(list) {
     for (const p of list) if (!this.pl.has(p.id)) {
-      const m = new Person({ ...playerLook(p.look), own: true }, this.scene);
-      const back = new Baker(); void back;
-      const st = sign('ЭТО\nОН!', 0.17, 0.17, { bg: '#fff27a', edge: '#d9b93a', color: '#b01c2e', font: 'Rubik, Arial', w: 900, k: 0.8 }); st.position.set(0.02, 0.1, 0.178); st.rotation.set(0.05, Math.PI * 0, 0.12); st.visible = false; m.parts[0].add(st);
+      const m = new Person(crewKey(p.look), this.scene, p.id === this.me);
+      const st = sign('ЭТО\nОН!', 0.17, 0.17, { bg: '#fff27a', edge: '#d9b93a', color: '#b01c2e', font: 'Rubik, Arial', w: 900, k: 0.8 }); st.position.set(0.02, 0.1, m.behind(0.02, 0.1) + 0.014); st.rotation.set(0, 0, 0.12); st.visible = false; m.parts[0].add(st);
       this.pl.set(p.id, { m, name: p.name, st, look: p.look });
     }
     for (const [id, p] of this.pl) if (!list.some((q) => q.id === id)) { p.m.dispose(); this.pl.delete(id); }
@@ -122,11 +121,12 @@ export class World {
         const it = b[5];
         const over = f & 1 ? 'grab' : f & 2 ? 'hug' : f & 4 ? 'thr' : f & 256 ? (it === 'chair' || it === 'melon' ? 'chair' : 'th') : f & 64 ? 'grab' : f & 128 ? 'bl' : it === 'chair' || it === 'melon' ? 'chair' : it ? 'hold' : null;
         e.m.g.visible = true; e.at = { x, z, a: b[4], f };
+        e.m.setFirst(mine && !o.third && !rag, !!(f & 3));
         e.m.update({ x, z, yaw, a: an, v, over, talk: !!(f & 32), dirt: f & 128 ? 1 : 0, rag }, dt, now);
         e.m.setSwan(!!(f & 16));
         this.holdItem(e, it, mine && this.fp && !o.third && !rag);
         e.st.visible = b[7] > 0; e.st.scale.setScalar(1 + (b[7] - 1) * 0.25);
-        const first = mine && !o.third && !rag; e.m.parts[1].visible = e.m.neck.visible = !first; if (first) { e.m.parts[2].visible = e.m.parts[3].visible = e.m.parts[4].visible = e.m.parts[5].visible = !!(f & 3); } else for (let q = 2; q < 6; q++) e.m.parts[q].visible = true;
+        
         if (mine) this.myRag = rag;
       }
       this.moveProps(T);
@@ -148,7 +148,7 @@ export class World {
       e.it = it; e.hm?.removeFromParent(); e.hm = null;
       if (it) {
         e.hm = thing(it);
-        if (it === 'chair' || it === 'melon') { e.m.parts[0].add(e.hm); e.hm.position.set(0, it === 'chair' ? 0.86 : 0.8, -0.18); e.hm.rotation.set(it === 'chair' ? -0.5 : 0, Math.PI, 0); }
+        if (it === 'chair' || it === 'melon') { e.m.parts[0].add(e.hm); e.hm.position.set(0, e.m.crown + (it === 'chair' ? 0.3 : 0.2), -0.14); e.hm.rotation.set(it === 'chair' ? -0.5 : 0, Math.PI, 0); }
         else { e.m.hold.add(e.hm); if (it === 'tray') { e.hm.position.set(0, 0.02, -0.12); e.hm.rotation.set(Math.PI / 2 - 0.15, 0, 0); } else if (it === 'bread') { e.hm.rotation.set(Math.PI / 2, 0, 0); e.hm.position.set(0, 0, -0.1); } else e.hm.position.set(-0.01, 0.02, -0.07); }
       }
     }
@@ -230,14 +230,26 @@ export class World {
     if (this.photos.length >= 24) { const i = this.photos.findIndex((p) => !p.g); if (i >= 0) this.photos.splice(i, 1); }
     const W = 560, H = 350, pr = this.r.getPixelRatio(), c = this.photoCam ??= new THREE.PerspectiveCamera(52, W / H, 0.3, 80);
     c.fov = e.g ? 62 : 52; c.updateProjectionMatrix(); c.position.set(e.x - Math.sin(e.yaw) * 0.35, 1.5, e.z - Math.cos(e.yaw) * 0.35); c.rotation.set(-0.12, e.yaw, 0, 'YXZ');
-    const me = this.pl.get(this.me)?.m, hid = []; if (me) [...me.parts, me.neck].forEach((p) => { if (!p.visible) { p.visible = true; hid.push(p); } });
+    const me = this.pl.get(this.me)?.m, was = me?.first; if (was) { me.setFirst(false); me.chains.forEach((q) => q.step(1 / 60)); }
     const ph = this.npc[13], pv = ph?.g.visible; if (ph) ph.g.visible = false; const vw = this.view.visible; this.view.visible = false;
     const w = Math.min(W, innerWidth), h = w * H / W;
     this.r.setViewport(0, 0, w, h); this.r.setScissor(0, 0, w, h); this.r.setScissorTest(true); this.r.render(this.scene, c); this.r.setScissorTest(false);
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d'), src = this.r.domElement;
     x.drawImage(src, 0, src.height - h * pr, w * pr, h * pr, 0, 0, W, H);
     this.photos.push({ url: cv.toDataURL('image/jpeg', 0.82), cap: e.cap, g: e.g, t: e.t });
-    this.r.setViewport(0, 0, innerWidth, innerHeight); hid.forEach((p) => { p.visible = false; }); if (ph) ph.g.visible = pv; this.view.visible = vw;
+    this.r.setViewport(0, 0, innerWidth, innerHeight); if (was) me.setFirst(true); if (ph) ph.g.visible = pv; this.view.visible = vw;
+  }
+
+  /** Портрет персонажа для лобби: картинка на прозрачном месте карточки. */
+  portrait(key) {
+    const S = this.studio ??= (() => { const s = new THREE.Scene(); s.background = new THREE.Color('#e7d6cf'); s.environment = this.scene.environment; s.environmentIntensity = 0.55; const l = new THREE.DirectionalLight('#fff1e0', 2.1); l.position.set(-2, 3, -4); s.add(l); return s; })();
+    const m = new Person(key, S), W = 150, H = 190, pr = this.r.getPixelRatio(), c = new THREE.PerspectiveCamera(24, W / H, 0.1, 20);
+    for (let i = 0; i < 36; i++) m.update({ x: 0, z: 0, yaw: -0.3, a: 'i', v: 0 }, 1 / 30, 2 + i / 30);
+    const b = new THREE.Box3().setFromObject(m.g), hh = (b.max.y - b.min.y) / 2 * 1.08, hw = Math.max(b.max.x, -b.min.x) * 1.06, mid = (b.max.y + b.min.y) / 2, d = Math.max(hh, hw * H / W) / Math.tan(0.209) + Math.max(b.max.z, -b.min.z) * 0.9; c.position.set(0, mid + 0.25, -d); c.lookAt(0, mid, 0);
+    const sh = this.r.shadowMap.enabled; this.r.shadowMap.enabled = false; m.eOpen.visible = true; m.eShut.visible = false;
+    const k = Math.min(2 / pr, innerWidth / W, innerHeight / H), w = W * k, u = H * k; this.r.setViewport(0, 0, w, u); this.r.setScissor(0, 0, w, u); this.r.setScissorTest(true); this.r.render(S, c); this.r.setScissorTest(false);
+    const cv = document.createElement('canvas'); cv.width = W * 2; cv.height = H * 2; const src = this.r.domElement; cv.getContext('2d').drawImage(src, 1, src.height - u * pr + 2, w * pr - 3, u * pr - 3, 0, 0, W * 2, H * 2);
+    this.r.setViewport(0, 0, innerWidth, innerHeight); this.r.shadowMap.enabled = sh; m.dispose(); return cv.toDataURL('image/jpeg', 0.85);
   }
 
   /** Точка над головой в пикселях экрана или null. */
@@ -250,7 +262,7 @@ export class World {
     const m = id[0] === 'n' ? this.npc[+id.slice(1)] : this.pl.get(+id.slice(1))?.m;
     if (!m || !m.g.visible) return null;
     if (m instanceof Dog) return { x: m.g.position.x, y: 0.85, z: m.g.position.z };
-    const p = m.pos[1]; return { x: p.x, y: p.y + 0.33, z: p.z };
+    const p = m.pos[1]; return { x: p.x, y: p.y + (m.wasRag ? 0.3 : m.top + 0.1), z: p.z };
   }
 }
 

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { initPhysics } from '../server/ragdoll.js';
+import { initPhysics, Physics } from '../server/ragdoll.js';
+import { SHAPES, skeleton } from '../shared/body.js';
 import { Game } from '../server/game.js';
 import { CFG } from '../shared/config.js';
 import { SEATS, TAXI, MIC, DANCE, SHELF, DJ, yawTo, canSee, isFree } from '../shared/map.js';
@@ -317,4 +318,25 @@ test('«Горько!»: жених добегает до невесты, и о�
   assert.ok(g.gorkoT > 0);
   assert.ok(Math.hypot(c.x - b.x, c.z - b.z) < 0.9, 'стоят рядом');
   assert.equal(c.anim, 'k'); assert.equal(b.anim, 'k');
+});
+
+test('упавшие тела гнутся в суставах только в пределах и не разъезжаются', () => {
+  // угол между осями двух частей
+  const up = (q) => [2 * (q.x * q.y - q.w * q.z), 1 - 2 * (q.x * q.x + q.z * q.z), 2 * (q.y * q.z + q.w * q.x)];
+  for (const shape of Object.keys(SHAPES)) {
+    const p = new Physics(), b = p.spawn(0, -1.6, 0.7, { shape, px: 1.2, pz: -1.4 }), { parts, joints } = skeleton(shape);
+    for (let i = 0; i < 120; i++) p.step([]);
+    for (const j of joints) {
+      const at = [j.a, j.b].map((k) => {
+        const q = b[k].rotation(), t = b[k].translation(), v = j.p.map((x, i) => x - parts[k].c[i]);
+        const c = [q.y * v[2] - q.z * v[1] + q.w * v[0], q.z * v[0] - q.x * v[2] + q.w * v[1], q.x * v[1] - q.y * v[0] + q.w * v[2]];
+        return [t.x + v[0] + 2 * (q.y * c[2] - q.z * c[1]), t.y + v[1] + 2 * (q.z * c[0] - q.x * c[2]), t.z + v[2] + 2 * (q.x * c[1] - q.y * c[0])];
+      });
+      assert.ok(Math.hypot(at[0][0] - at[1][0], at[0][1] - at[1][1], at[0][2] - at[1][2]) < 0.03, `${shape}: сустав ${j.a}–${j.b} разъехался`);
+      if (!j.hinge) continue;
+      const u = up(b[j.a].rotation()), w = up(b[j.b].rotation()), a = Math.acos(Math.max(-1, Math.min(1, u[0] * w[0] + u[1] * w[1] + u[2] * w[2])));
+      assert.ok(a < Math.max(...j.hinge.map(Math.abs)) + 0.12, `${shape}: сустав ${j.a}–${j.b} согнут на ${(a * 57.3).toFixed(0)}°`);
+    }
+    p.free();
+  }
 });

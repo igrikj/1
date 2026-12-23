@@ -1,5 +1,5 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { PARTS, JOINTS } from '../shared/body.js';
+import { skeleton } from '../shared/body.js';
 import { WALLS, BOXES, ROUNDS } from '../shared/map.js';
 import { KINDS } from '../shared/props.js';
 
@@ -13,6 +13,9 @@ const FOOD = 0x0004001f;
 const CHAIR = 0x0010001f;
 const KIN = 0x00080004;
 const KIN_RUN = 0x00080014; // на бегу стулья разлетаются
+
+/** Вес частей: туловище 12–34 кг по толщине, остальное лёгкое, чтобы куклы не взрывались. */
+const MASS = (i, r) => (i === 0 ? 12 + 70 * Math.max(0, r - 0.17) : i === 1 ? 7 : i < 6 ? 2.2 : 4);
 
 export class Physics {
   constructor() {
@@ -74,40 +77,39 @@ export class Physics {
   }
   free() { this.w.free(); }
 
-  /** Кладёт персонажа: создаёт тряпичную куклу с толчком (px, pz). */
-  spawn(x, z, yaw, { girth = 1, px = 0, pz = 0 } = {}) {
+  /** Кладёт персонажа: создаёт тряпичную куклу с его пропорциями и толчком (px, pz). */
+  spawn(x, z, yaw, { shape = 'long', px = 0, pz = 0 } = {}) {
+    const { parts, joints, reach } = skeleton(shape);
     const s = Math.sin(yaw), c = Math.cos(yaw);
     const q = { x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) };
-    const bodies = PARTS.map((p, i) => {
+    const bodies = parts.map((p, i) => {
       const [ox, oy, oz] = p.c;
       const b = this.w.createRigidBody(
         RAPIER.RigidBodyDesc.dynamic()
           .setTranslation(x + ox * c + oz * s, oy + 0.03, z - ox * s + oz * c)
           .setRotation(q)
           .setLinearDamping(0.25)
-          .setAngularDamping(1.6)
+          .setAngularDamping(p.r > 0.3 ? 0.9 : 1.6) // круглые катятся
           .setCcdEnabled(i < 2)
           .setLinvel(px * (i === 1 ? 1.7 : i < 6 ? 1 : 0.2), 0, pz * (i === 1 ? 1.7 : i < 6 ? 1 : 0.2)),
       );
-      const g = i === 0 ? girth : Math.sqrt(girth);
-      const col = p.ball
-        ? RAPIER.ColliderDesc.ball(p.ball)
-        : RAPIER.ColliderDesc.capsule(p.hh, p.r * g);
-      this.w.createCollider(col.setDensity(i === 0 ? 260 : i === 1 ? 300 : 900).setFriction(0.55).setRestitution(0.1).setCollisionGroups(BODY), b);
+      const vol = Math.PI * p.r * p.r * 2 * p.hh + (4 / 3) * Math.PI * p.r ** 3;
+      const col = p.hh ? RAPIER.ColliderDesc.capsule(p.hh, p.r) : RAPIER.ColliderDesc.ball(p.r);
+      this.w.createCollider(col.setDensity(MASS(i, p.r) / vol).setFriction(0.55).setRestitution(p.r > 0.3 ? 0.25 : 0.1).setCollisionGroups(BODY), b);
       return b;
     });
-    for (const j of JOINTS) {
-      const A = PARTS[j.a].c, B = PARTS[j.b].c;
+    for (const j of joints) {
+      const A = parts[j.a].c, B = parts[j.b].c;
       const a1 = { x: j.p[0] - A[0], y: j.p[1] - A[1], z: j.p[2] - A[2] };
       const a2 = { x: j.p[0] - B[0], y: j.p[1] - B[1], z: j.p[2] - B[2] };
       let d;
       if (j.hinge) {
         d = RAPIER.JointData.revolute(a1, a2, { x: 1, y: 0, z: 0 });
-        d.limitsEnabled = true;
-        d.limits = j.hinge;
       } else d = RAPIER.JointData.spherical(a1, a2);
-      this.w.createImpulseJoint(d, bodies[j.a], bodies[j.b], true);
+      const joint = this.w.createImpulseJoint(d, bodies[j.a], bodies[j.b], true);
+      if (j.hinge) joint.setLimits(...j.hinge); // пределы из JointData Rapier для шарниров не читает
     }
+    bodies.reach = reach;
     return bodies;
   }
 
@@ -123,26 +125,13 @@ export function pull(body, x, y, z) {
   body.setLinvel({ x: vx, y: vy, z: vz }, true);
 }
 
-// Наибольшее расстояние между частями тела, когда руки и ноги вытянуты
-const REACH = (() => {
-  const n = PARTS.length, d = PARTS.map((_, i) => PARTS.map((__, j) => (i === j ? 0 : 1e9)));
-  const len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-  // пути через суставы: центр → сустав → … → сустав → центр
-  const J = JOINTS.length, jd = JOINTS.map((a, i) => JOINTS.map((b, j) => (i === j ? 0 : a.a === b.a || a.a === b.b || a.b === b.a || a.b === b.b ? len(a.p, b.p) : 1e9)));
-  for (let k = 0; k < J; k++) for (let i = 0; i < J; i++) for (let j = 0; j < J; j++) jd[i][j] = Math.min(jd[i][j], jd[i][k] + jd[k][j]);
-  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) JOINTS.forEach((a, x) => JOINTS.forEach((b, y) => {
-    if ((a.a === i || a.b === i) && (b.a === j || b.b === j) && i !== j) d[i][j] = Math.min(d[i][j], len(PARTS[i].c, a.p) + jd[x][y] + len(b.p, PARTS[j].c));
-  }));
-  return d;
-})();
-
 /** Держат за часть g в точке o: всё, что натянулось дальше длины рук и ног, подтягивается следом. */
 export function tether(bodies, g, o) {
   bodies.forEach((b, i) => {
     if (i === g) return;
     const p = b.translation();
     const dx = o.x - p.x, dy = o.y - p.y, dz = o.z - p.z, d = Math.hypot(dx, dy, dz);
-    const over = d - REACH[g][i] * 0.97;
+    const over = d - bodies.reach[g][i] * 0.97;
     if (over <= 0) return;
     const v = b.linvel(), along = (v.x * dx + v.y * dy + v.z * dz) / d;
     const need = Math.min(over * 24, 8) - along;

@@ -5,6 +5,7 @@ import { L } from '../shared/lines.js';
 import {
   DOORS, SEATS, COUPLE_SEATS, SOFA_SEATS, MIC, DJ, DANCE, PHOTO_ZONE, PHOTO_CAM, TAXI, COLD, CLOAK,
   SHELF, BAR, SPAWN, DRINK_SPOTS, inRect, moveStep, canSee, forward, yawTo, angDiff, isFree } from '../shared/map.js';
+import { SHAPES, BODY_OF, CREW } from '../shared/body.js';
 import { KINDS, KIND_IDS, FOOD_SPOTS, CHAIR_SPOTS, CAKE_PIECES } from '../shared/props.js';
 import { Physics, pull, tether, pack } from './ragdoll.js';
 import { findPath, nearest } from './nav.js';
@@ -28,13 +29,13 @@ const CAST = [
   { key: 'groom0', name: 'Саша' },
   { key: 'groom1', name: 'Саша' },
   { key: 'groom2', name: 'Саша' },
-  { key: 'uncle', name: 'Дядя Толя', girth: 1.55, w: 3 },
+  { key: 'uncle', name: 'Дядя Толя', w: 3 },
   { key: 'mil', name: 'Людмила Петровна' },
   { key: 'ex', name: 'Бывший Артур' },
   { key: 'granny', name: 'Бабушка Нюра' },
   { key: 'valera', name: 'Валера' },
   { key: 'sveta', name: 'Света' },
-  { key: 'gena', name: 'Гена', girth: 1.2 },
+  { key: 'gena', name: 'Гена' },
   { key: 'olya', name: 'Оля' },
   { key: 'pasha', name: 'Паша' },
   { key: 'photo', name: 'Фотограф' },
@@ -115,7 +116,7 @@ export class Game {
     const seatOf = { uncle: 0, mil: 1, granny: 2, valera: 3, ex: 4, sveta: 5, gena: 6, olya: 8, pasha: 10 };
     this.npcs = CAST.map((c, i) => {
       const n = {
-        id: i, ...c, girth: c.girth || 1, w: c.w || 1, x: 0, z: 0, yaw: 0, anim: 'i', q: [], calm: 0,
+        id: i, ...c, shape: BODY_OF[c.key], w: c.w || 1, x: 0, z: 0, yaw: 0, anim: 'i', q: [], calm: 0,
         sleep: 0, body: null, holders: new Set(), seated: null, gone: false, seen: new Set(), sayT: this.range(3, 14), blind: 0, dirt: 0, fight: null, tumble: false, chairT: 0, kin: this.phys.addKin(),
         drinkT: this.range(12, 26), listen: null, listenAcc: 0, angry: null, path: null, talked: 0, next: 0,
       };
@@ -131,12 +132,12 @@ export class Game {
     this.cands = [this.N.groom0, this.N.groom1, this.N.groom2];
   }
 
-  addPlayer(id, name, noMic = true) {
+  addPlayer(id, name, noMic = true, look = this.players.size % CREW.length) {
     const k = this.players.size;
     const p = {
       id, name, noMic, player: true, x: SPAWN.x + (k % 4) * 0.9 - 1, z: SPAWN.z + Math.floor(k / 4) * 0.9, yaw: Math.PI / 2,
       inputs: [], ack: 0, budget: 0, moving: 0, speakT: -9, talkUntil: -9, keys: new Set(), hold: null, item: null, grab: null,
-      sleep: 0, body: null, holders: new Set(), lying: false, drops: 0, w: 1, girth: 1, look: k,
+      sleep: 0, body: null, holders: new Set(), lying: false, drops: 0, w: 1, shape: CREW[look].body, look,
       tips: 0, log: {}, sab: false, fired: false, sticker: null, bet: null, gorkoT: 0, cream: 0, sabCd: 12, sabN: 0,
       swing: 0, swingCd: 0, drunk: 0, spikeT: 0, wave: false, ev: [], orders: [], blind: 0, dirt: 0, prop: null, charge: null, pitch: 0, kin: this.phys.addKin(),
       st: { dropped: 0, carried: 0, knocked: 0, friends: 0, drinks: 0, talk: 0, slept: 0, lazy: 0, standin: 0, run: 0 },
@@ -519,7 +520,7 @@ export class Game {
         const x = a[0] + ((t.x - a[0]) * i) / 3, y = a[1] + ((t.y - a[1]) * i) / 3, z = a[2] + ((t.z - a[2]) * i) / 3;
         for (const o of [...this.npcs, ...this.players.values()]) {
           if (o.body || o.gone || o.seated || (o === q.thrown && this.t - q.thrownT < 0.5)) continue;
-          const top = o.key === 'dog' ? 0.8 : o.anim?.startsWith('s') && o.anim !== 'sing' ? 1.5 : 1.95;
+          const B = SHAPES[o.shape], top = !B ? 0.8 : 0.15 + (o.anim?.startsWith('s') && o.anim !== 'sing' ? B.h - B.hip + 0.5 + B.seat : B.h);
           if (y < top && y > 0.05 && Math.hypot(o.x - x, o.z - z) < r) { hit = o; break; }
         }
       }
@@ -625,7 +626,7 @@ export class Game {
   }
 
   embody(o, px, pz) {
-    o.body = this.phys.spawn(o.x, o.z, o.yaw, { girth: o.girth, px, pz });
+    o.body = this.phys.spawn(o.x, o.z, o.yaw, { shape: o.shape, px, pz });
     o.holders = new Set(); o.carriers = new Set(); o.hidden = false;
     o.sleepId = this.sleepId++;
   }

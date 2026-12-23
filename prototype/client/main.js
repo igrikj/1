@@ -5,6 +5,7 @@ import { Mic } from './mic.js';
 import { initSound, audio, play, setMusic, listener, toggleMute } from './sound.js';
 import { moveStep } from '../shared/map.js';
 import { CFG } from '../shared/config.js';
+import { CREW } from '../shared/body.js';
 
 const CODES = { KeyE: 'E', KeyR: 'R', KeyF: 'F', KeyQ: 'Q', KeyX: 'X', KeyV: 'V', KeyZ: 'Z', Digit1: '1', Digit2: '2', Digit3: '3', Digit4: '4' };
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* приватный режим */ } } };
@@ -33,11 +34,19 @@ export async function startApp({ connect, solo = false }) {
   };
   function onClose() { net = null; A.play = false; document.exitPointerLock?.(); show('join'); say('Связь с сервером прервалась. Войдите ещё раз, комната ещё жива.'); }
   function show(id) { for (const s of ['join', 'lobby', 'final']) $('#' + s).hidden = s !== id; $('#menu').classList.toggle('off', !id); $('#hud').hidden = !!id; $('#touch').hidden = !!id || !touch; $('#menu').scrollTop = 0; }
-  const drawLobby = () => { if (A.lobby?.phase === 'lobby') { $('#lobby').innerHTML = lobbyHtml(A.lobby, A.id, mic, !solo, A.lan); show('lobby'); } };
+  const drawLobby = () => { if (A.lobby?.phase === 'lobby') { $('#lobby').innerHTML = lobbyHtml(A.lobby, A.id, mic, !solo, A.lan, faces); show('lobby'); snapFaces(); } };
+  // портреты лепим по одному, чтобы лобби открывалось сразу
+  const faces = {}; let snapping = false;
+  function snapFaces() {
+    if (snapping || !world) return; snapping = true;
+    const next = () => { const c = CREW.find((q) => !faces[q.key]); if (!c || A.play) { snapping = false; return; } faces[c.key] = world.portrait(c.key); const b = document.querySelector(`[data-look="${CREW.indexOf(c)}"]`), s = b?.querySelector('span'); if (s) { const i = new Image(); i.src = faces[c.key]; i.alt = ''; s.replaceWith(i); } setTimeout(next, 30); };
+    setTimeout(next, 60);
+  }
 
   $('#menu').addEventListener('click', async (e) => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.sab) net.send({ t: 'sab', v: b.dataset.sab });
+    if (b.dataset.look) net.send({ t: 'look', k: Number(b.dataset.look) });
     const d = b.dataset.do;
     if (d === 'start') { net.send({ t: 'start' }); lock(); }
     if (d === 'lobby') net.send({ t: 'lobby' });

@@ -19,8 +19,9 @@ const until = async (f, what) => { const end = Date.now() + 8000; while (Date.no
 test('трое заходят в комнату, начинают игру, один выходит', async () => {
   const s = await startServer({ seed: 5 });
   try {
-    const a = client(s.port, 'Аня', 'TEST'), b = client(s.port, 'Боря', 'test');
-    await a.ready; await b.ready; await until(() => a.last.lobby.players.length === 2, 'двое в лобби');
+    // Аня входит первой: хозяин тот, кто раньше открыл соединение, а параллельные соединения иногда меняются местами
+    const a = client(s.port, 'Аня', 'TEST'); await until(() => a.last.lobby.players.length === 1, 'хозяйка в лобби');
+    const b = client(s.port, 'Боря', 'test'); await b.ready; await until(() => a.last.lobby.players.length === 2, 'двое в лобби');
     const c = client(s.port, 'Боря', 'TEST'); await c.ready; await until(() => a.last.lobby.players.length === 3, 'трое в лобби');
     assert.equal(a.last.lobby.players.length, 3);
     assert.equal(new Set(a.last.lobby.players.map((p) => p.name)).size, 3, 'имена не повторяются');
@@ -44,6 +45,25 @@ test('трое заходят в комнату, начинают игру, од
     const d = client(s.port, 'Вася', 'TEST'); await d.ready; await until(() => d.last.begin && a.last.roster.p.length === 3, 'вход опоздавшего');
     assert.ok(d.last.begin, 'опоздавший сразу в игре');
     a.ws.close(); b.ws.close(); d.ws.close();
+  } finally { await s.close(); }
+});
+
+test('персонажа выбирают в лобби, двух одинаковых не бывает', async () => {
+  const s = await startServer({ seed: 5 });
+  try {
+    const a = client(s.port, 'Аня', 'LOOK'); await until(() => a.last.lobby.players.length === 1, 'первая в лобби');
+    const b = client(s.port, 'Боря', 'LOOK'); await until(() => a.last.lobby.players.length === 2, 'второй в лобби');
+    const look = (n) => a.last.lobby.players.find((p) => p.name === n).look;
+    assert.notEqual(look('Аня'), look('Боря'), 'по умолчанию разные');
+    b.send({ t: 'look', k: 5 }); await until(() => look('Боря') === 5, 'Боря стал тамадой');
+    a.send({ t: 'look', k: 5 }); a.send({ t: 'look', k: 99 }); a.send({ t: 'look', k: -1 }); a.send({ t: 'look', k: 'x' }); a.send({ t: 'look', k: 2 });
+    await until(() => look('Аня') === 2, 'занятого и несуществующего не дали, свободного дали');
+    assert.equal(look('Боря'), 5);
+    a.send({ t: 'start' }); await until(() => a.last.roster?.p.length === 2, 'начало игры');
+    assert.deepEqual(a.last.roster.p.map((p) => p.look), [2, 5], 'в игре те же персонажи');
+    b.send({ t: 'look', k: 1 }); const c = client(s.port, 'Вика', 'LOOK'); await until(() => a.last.roster.p.length === 3, 'опоздавшая');
+    const looks = a.last.roster.p.map((p) => p.look); assert.equal(new Set(looks).size, 3, 'у опоздавшей свой персонаж'); assert.equal(looks[1], 5, 'посреди игры не переодеться');
+    a.ws.close(); b.ws.close(); c.ws.close();
   } finally { await s.close(); }
 });
 
