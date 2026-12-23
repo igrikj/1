@@ -1,0 +1,23 @@
+{
+  "name": "gorko-prototype",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Прототип миссии «Банкет»",
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node --test",
+    "build:solo": "node build-solo.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.21.0",
+    "three": "^0.188.0",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><title>Просмотр зала</title><style>body{margin:0;background:#000}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.js","three/addons/":"/vendor/addons/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { buildHall } from './hall.js';
+import { thing, THING_KINDS } from './things.js';
+import { CHAIR_SPOTS, FOOD_SPOTS } from '../shared/props.js';
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(innerWidth, innerHeight); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.1; document.body.append(r.domElement);
+const s = new THREE.Scene(); s.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture; s.environmentIntensity = 0.45;
+const t0 = performance.now(); const h = buildHall(s); window.buildMs = performance.now() - t0;
+for (const q of [...CHAIR_SPOTS, ...FOOD_SPOTS]) { const m = thing(q.k); m.position.set(q.x, q.y, q.z); m.rotation.y = q.yaw || 0; s.add(m); }
+const cam = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.05, 150);
+window.shot = (p, l, open = '00000', fov = 70, party = false) => { cam.fov = fov; cam.updateProjectionMatrix(); cam.position.set(...p); cam.lookAt(...l); for (let i = 0; i < 30; i++) h.update(0.05, 3, open, { party }); r.info.reset(); r.render(s, cam); return { calls: r.info.render.calls, tris: r.info.render.triangles, ms: window.buildMs }; };
+window.row = () => { THING_KINDS.forEach((k, i) => { const m = thing(k); m.position.set(-1.6 + i * 0.36, 1.2, 0); m.rotation.set(0.35, 0.5, 0); s.add(m); }); };
+window.ready = true;
+</script>

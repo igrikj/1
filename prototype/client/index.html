@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Горько! Свадьба под угрозой</title>
+<link rel="stylesheet" href="./style.css">
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.js","three/addons/":"/vendor/addons/"}}</script>
+</head>
+<body>
+<!--BODY-->
+<canvas id="c"></canvas>
+<div id="fx"><canvas id="splat"></canvas><div id="lids"></div><div id="flash"></div></div>
+<div id="labels"></div>
+
+<div id="hud" hidden>
+  <div id="bars">
+    <div class="bar love"><b>Любовь</b><i><s></s></i><u></u></div>
+    <div class="bar sus"><b>Подозрение</b><i><s></s></i><u></u></div>
+  </div>
+  <div id="clock"><strong></strong><span></span></div>
+  <div id="goal" hidden><b></b><i><s></s></i></div>
+  <div id="right"><div id="tips"></div><div id="feed"></div></div>
+  <div id="cross"><svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="22" /></svg></div>
+  <div id="mid"><div id="count"></div><div id="float"></div></div>
+  <div id="low">
+    <div id="talk" hidden><b></b><i><s></s></i></div>
+    <div id="hold" hidden><b></b><i><s></s></i></div>
+    <div id="acts"></div>
+  </div>
+  <div id="me"><div id="carry"></div><div id="voice"><i></i><span></span></div><button id="gorko" type="button"><kbd>G</kbd> <b>Горько!</b> <span></span></button></div>
+  <div id="orders"></div>
+  <div id="role" hidden></div>
+</div>
+
+<div id="touch" hidden><div id="stick"><i></i></div><button type="button" data-t="Q">Болтать</button><button type="button" data-t="Tab">Анкета</button></div>
+
+<div id="note" class="card" hidden></div>
+<div id="pause" hidden><div class="card small"><h2>Кликните, чтобы играть</h2><p>Мышь вернётся по Esc</p></div></div>
+
+<main id="menu">
+  <section class="card" id="join">
+    <p class="kick">Свадебное агентство приглашает на смену</p>
+    <h1>Горько!</h1>
+    <p class="lead">Дотяните банкет до общего фото. Буянов укладывайте спать, тела прячьте, жениха не перепутайте.</p>
+    <form>
+      <label>Как вас зовут<input id="name" maxlength="14" autocomplete="off" required></label>
+      <label id="roomL">Код комнаты<input id="room" maxlength="8" autocomplete="off" placeholder="пусто – новая"></label>
+      <button class="big" type="submit">Войти</button>
+    </form>
+    <p id="err" role="alert"></p>
+  </section>
+  <section class="card wide" id="lobby" hidden></section>
+  <section class="card wide" id="final" hidden></section>
+</main>
+<!--/BODY-->
+<script type="module">import { startApp } from './main.js'; import { connectWs } from './net.js'; startApp({ connect: connectWs });</script>
+</body>
+</html>
