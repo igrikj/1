@@ -7,7 +7,8 @@ const COMMON = `precision highp float; varying vec2 vUv; uniform sampler2D tD; u
 float lin(float d){ return uNF.x * uNF.y / (uNF.y - d * (uNF.y - uNF.x)); }
 float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }`;
 export class Post {
-  constructor(r) {
+  constructor(r, low = false) {
+    this.low = low;
     this.r = r; this.q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.q.frustumCulled = false; this.s = new THREE.Scene(); this.s.add(this.q); this.c = new THREE.Camera();
     const u = this.u = { tS: { value: null }, tD: { value: null }, tA: { value: null }, tH: { value: null }, tB: { value: null }, tF: { value: null }, tM: { value: null }, uNF: { value: new V2(0.1, 300) }, uPx: { value: new V2() }, uTan: { value: new V2() }, uCam: { value: new THREE.Matrix4() }, uEye: { value: new THREE.Vector3() }, uSunC: { value: new THREE.Color(SUN_C) }, uTime: { value: 0 }, uFocus: { value: 8 }, uAp: { value: 0 }, uMaxC: { value: 8 }, uShock: { value: new THREE.Vector4(0, 0, 0, 0) }, uAsp: { value: 1 }, uExp: { value: 1.3 }, uHit: { value: 0 }, uFade: { value: 0 }, uBar: { value: 0 }, uDay: { value: 1 }, uEnv: { value: 1 }, uTint: { value: new THREE.Vector3(1, 1, 1) } };
     const m = (fs, own = {}) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: COMMON + fs, uniforms: { ...u, ...own }, depthTest: false, depthWrite: false, toneMapped: false });
@@ -42,7 +43,7 @@ export class Post {
   }
   size(w, h) {
     if (this.w === w && this.h === h) return; this.w = w; this.h = h; for (const t of this.all || []) t.dispose(); const o = { type: HF, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }, mk = (d) => new THREE.WebGLRenderTarget(Math.max(1, w / d | 0), Math.max(1, h / d | 0), o);
-    this.main = new THREE.WebGLRenderTarget(w, h, { type: HF, samples: 4 }); this.main.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType); this.a = mk(2); this.b = mk(2); this.h2 = mk(2); this.f = mk(2); this.dn = [4, 8, 16, 32, 64].map(mk); this.up = [4, 8, 16, 32].map(mk); this.all = [this.main, this.a, this.b, this.h2, this.f, ...this.dn, ...this.up]; this.u.uAsp.value = w / h;
+    this.main = new THREE.WebGLRenderTarget(w, h, { type: HF, samples: this.low ? 2 : 4 }); this.main.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType); this.a = mk(2); this.b = mk(2); this.h2 = mk(2); this.f = mk(2); this.dn = [4, 8, 16, 32, 64].map(mk); this.up = [4, 8, 16, 32].map(mk); this.all = [this.main, this.a, this.b, this.h2, this.f, ...this.dn, ...this.up]; this.u.uAsp.value = w / h;
   }
   pass(m, to, src) { this.q.material = m; if (src) this.u.uPx.value.set(1 / src.width, 1 / src.height); this.r.setRenderTarget(to); this.r.render(this.s, this.c); }
   /** Куда на экране попадает точка кадра после широкоугольного искажения; v – координаты −1…1. */

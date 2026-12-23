@@ -15,7 +15,7 @@ await writeFile(`dist/${name}.html`, `<!DOCTYPE html>
 <meta charset="utf-8">
 <title>Свои тараканы</title>
 <meta name="claude:search" content="Игра от третьего лица: вы таракан в толпе одинаковых тараканов на кухне. Среди них прячутся соперники. Нужно вычислить их, прицепить бомбу на спину и самому не выдать себя. Проба против ботов. Social deduction party game, hidden in a crowd, cockroach, WebGL, 3D.">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>${css}</style>
 </head>
 <body>${body}<script type="module">${js}</script>

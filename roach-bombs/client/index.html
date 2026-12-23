@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Свои тараканы</title>
 <link rel="stylesheet" href="/client/style.css">
 <script type="importmap">{"imports":{"three":"/vendor/three/three.module.js","three/addons/":"/vendor/addons/","cannon-es":"/vendor/cannon/cannon-es.js"}}</script>
@@ -24,6 +24,7 @@
   <div id="hint"></div>
   <div id="alarm" hidden><b></b><span></span></div>
   <div id="say"></div>
+  <div id="pad"><div id="stick"><i></i><b></b><span>бег</span></div><button type="button" id="tj">Прыжок</button><button type="button" id="te">Есть</button><button type="button" id="tn">Нюхать</button><button type="button" id="td">Танец</button><button type="button" id="tl">Глядеть</button><button type="button" id="ts" aria-label="Звук"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/></svg></button></div>
 </div>
 <div id="lobby" hidden>
   <div class="card">
@@ -37,7 +38,8 @@
       <button class="go" id="go">Начать раунд</button><p id="wait"></p>
     </div>
     <ol><li>Ты знаешь имя цели и три её блюда. Когда она поест, придёт сигнал: смотри, кто был у этого блюда.</li><li>Помечай подозреваемых. Кто второй раз оказался у нужной еды, тот и цель.</li><li>Обычные тараканы только ходят. Побежал или прыгнул – значит, игрок.</li><li>Погас свет – беги, никто не видит. Вспыхнул – замри, как вся толпа.</li><li>Пришёл кот – не бегай или прячься под стол.</li></ol>
-    <dl><dt>WASD, Shift, пробел</dt><dd>идти, бежать, запрыгивать</dd><dt>Левая кнопка</dt><dd>прицепить бомбу вплотную</dd><dt>Правая кнопка</dt><dd>пометить подозреваемого</dd><dt>Q</dt><dd>понюхать, есть ли рядом цель</dd><dt>E</dt><dd>есть (держать у еды)</dd><dt>1, 2, M</dt><dd>танец, озираться, звук</dd></dl>
+    <dl class="tc"><dt>Слева</dt><dd>веди пальцем, чтобы идти; дальше за круг – бежать</dd><dt>Справа</dt><dd>веди пальцем, чтобы смотреть</dd><dt>Тап по таракану</dt><dd>пометить подозреваемого</dd><dt>Бомба</dt><dd>прицепить или передать вплотную</dd><dt>Есть</dt><dd>нажми у еды, шагни, чтобы перестать</dd></dl>
+    <dl class="kb"><dt>WASD, Shift, пробел</dt><dd>идти, бежать, запрыгивать</dd><dt>Левая кнопка</dt><dd>прицепить бомбу вплотную</dd><dt>Правая кнопка</dt><dd>пометить подозреваемого</dd><dt>Q</dt><dd>понюхать, есть ли рядом цель</dd><dt>E</dt><dd>есть (держать у еды)</dd><dt>1, 2, M</dt><dd>танец, озираться, звук</dd></dl>
   </div>
 </div>
 <div id="final" hidden><div class="card"><h2></h2><p id="fw"></p><table><thead><tr><th>Игрок</th><th>Подрывы</th><th>Невиновные</th><th>Еда</th><th>Раунд</th><th>Всего</th></tr></thead><tbody></tbody></table><div class="row"><button class="go" id="next">Ещё раунд</button><button id="back">В лобби</button></div><p id="fwait"></p></div></div>

@@ -60,7 +60,7 @@ function skin() {
   }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4)); g.setAttribute('aFur', new THREE.BufferAttribute(fur, 1)); return g;
 }
-const LAYERS = 14;
+const LAYERS = matchMedia('(any-pointer: fine)').matches ? 14 : 7;
 function furMat(h) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 }); m.onBeforeCompile = (s) => {
     s.uniforms.uH = { value: h };
