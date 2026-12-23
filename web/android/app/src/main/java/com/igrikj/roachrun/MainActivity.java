@@ -4,8 +4,10 @@ import android.app.Activity;
 import android.os.Bundle;
 import android.view.View;
 import android.view.WindowManager;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.webkit.WebViewClient;
 
 /** Полноэкранная оболочка: вся игра лежит в assets/index.html и работает без интернета. */
 public class MainActivity extends Activity {
@@ -22,6 +24,14 @@ public class MainActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
+        // если система убила процесс с графикой, перезапускаем игру, а не вылетаем
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                recreate();
+                return true;
+            }
+        });
         setContentView(web);
         web.loadUrl("file:///android_asset/index.html");
     }

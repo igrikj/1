@@ -55,7 +55,7 @@ void main(){
   gl_FragColor = vec4(sqrt(clamp(c, 0.0, 1.0)), ro);
 }`;
 
-export function bakePeel(renderer, size) { return { n: bake(renderer, size, RELIEF), c: bake(renderer, size, COLOR) }; }
+export function bakePeel(renderer, size) { return { n: bake(renderer, size, RELIEF), c: bake(renderer, Math.round(size * 0.625), COLOR) }; }
 
 /** Наклейка с рынка. */
 export function sticker(aniso) {

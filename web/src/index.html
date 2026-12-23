@@ -29,7 +29,7 @@ h1,.big{font:italic 900 1em/0.86 Rubik,sans-serif;letter-spacing:-.035em}
 #crumbs svg{width:26px;height:26px}
 #lives{display:flex;gap:5px;margin-top:4px;width:max-content}
 #lives svg{width:26px;height:32px;filter:drop-shadow(0 2px 0 #0a2550);transition:opacity .3s,scale .3s}
-#lives svg.off{opacity:.28;scale:.72;filter:grayscale(1)}
+#lives b{position:relative;width:26px;height:32px}#lives b svg{position:absolute;inset:0}#lives .g,#lives .f{scale:.74}#lives .g{opacity:.38;filter:grayscale(1)}#lives .f{opacity:.8;clip-path:inset(calc(100% - var(--p)*100%) 0 0 0);transition:clip-path .25s}#lives b.new{animation:popn .5s both}
 #lives.hit{animation:lh .5s both}#lives.gain{animation:popn .5s both}
 @keyframes lh{0%,40%,80%{transform:translateX(-7px)}20%,60%{transform:translateX(7px)}100%{transform:none}}
 #osd{top:calc(var(--t) + 128px);left:18px;color:#5dff7a;text-shadow:0 0 8px #18a838,0 2px 0 #053;font:700 15px/1.2 Rubik,sans-serif;display:grid}
@@ -90,13 +90,18 @@ h1,.big{font:italic 900 1em/0.86 Rubik,sans-serif;letter-spacing:-.035em}
 #title span{display:block;font:italic 900 clamp(38px,12.4vw,66px)/.92 Rubik,sans-serif;letter-spacing:-.035em;text-wrap:balance}
 #title.on{animation:ttl 2.3s both}
 @keyframes ttl{0%{opacity:0;transform:translateX(60%) skewX(-18deg)}14%{opacity:1;transform:none}78%{opacity:1;transform:none}100%{opacity:0;transform:translateX(-60%) skewX(18deg)}}
-#fin{inset:0;background:#05060c;display:grid;place-content:center;justify-items:center;gap:18px;text-shadow:none;color:#fff;opacity:0;visibility:hidden}
-#fin div{display:flex;font:italic 900 clamp(64px,22vw,130px)/1 Rubik,sans-serif;letter-spacing:-.04em}
-#fin p{color:#9fb0d8}
-#fin.a{visibility:visible;animation:finin .5s both}
-#fin.b{visibility:visible;opacity:1;background:#05060c00;transition:background .9s}
+@property --r{syntax:'<length>';inherits:true;initial-value:0px}
+#fin{--x:50%;--y:36%;inset:0;background:radial-gradient(circle at var(--x) var(--y),#0000 calc(var(--r) - 2px),#05060c var(--r));text-shadow:none;color:#fff;visibility:hidden}
+#fin div,#fin p{position:absolute;left:0;right:0;text-align:center}
+#fin div{top:calc(var(--t) + 6%);font:italic 900 clamp(60px,21vw,112px)/1 Rubik,sans-serif;letter-spacing:-.04em}
+#fin p{top:58%;font-size:22px;font-weight:700}
+#fin.a{visibility:visible;--r:92px;animation:iris .65s cubic-bezier(.3,0,.3,1) both}
+#fin.b{visibility:visible;--r:150vmax;transition:--r .8s cubic-bezier(.6,0,.9,.6)}
+@keyframes iris{from{--r:110vmax}to{--r:92px}}
 #fin.b i{animation:drop .8s cubic-bezier(.5,0,.9,.5) both;animation-delay:calc(var(--i)*70ms)}
-#fin.b p{opacity:0;transition:opacity .3s}
+#fin.b p{opacity:0;transition:opacity .4s .5s}
+#fin p.joke{font:italic 900 30px/1.1 Rubik,sans-serif;animation:popn .3s both}
+#lost{inset:0;display:grid;place-content:center;text-align:center;background:#0b3563;color:#fff;font-size:20px;z-index:9}
 #fin i{font-style:inherit;display:inline-block}
 @keyframes finin{from{opacity:0}to{opacity:1}}
 @keyframes drop{18%{transform:translateY(-12px) rotate(6deg)}100%{transform:translateY(70vh) rotate(-50deg);opacity:0}}
@@ -120,7 +125,7 @@ h1,.big{font:italic 900 1em/0.86 Rubik,sans-serif;letter-spacing:-.035em}
 #menu{align-items:flex-start;justify-content:center;gap:min(6vh,44px);text-align:left;padding-left:max(7vw,24px)}
 #menu h1{font-size:min(8.6vw,19vh)}#menu .low{justify-items:start}#ws{justify-content:flex-start}
 #over{right:auto;top:0;width:52%;align-content:center;justify-items:start;text-align:left;padding-left:max(7vw,24px);background:none}
-#hud{grid-template-columns:auto 1fr}#hud>:nth-child(2){grid-area:1/1;justify-self:start}#dist,#best{text-align:left}#dist{font-size:min(9vw,17vh)}#hud .l{grid-area:2/1}#osd{top:auto;bottom:70px}#bub{bottom:36%;left:22%;max-width:36vw}#bub::after{left:auto;right:26px}#boss{top:14px}#btns{grid-area:1/2}
+#hud{grid-template-columns:auto 1fr}#hud>:nth-child(2){grid-area:1/1;justify-self:start}#dist,#best{text-align:left}#dist{font-size:min(9vw,17vh)}#hud .l{grid-area:2/1}#fin div{left:5%;right:auto;top:24%}#fin p{left:6%;right:auto;top:62%}#osd{top:auto;bottom:70px}#bub{bottom:36%;left:22%;max-width:36vw}#bub::after{left:auto;right:26px}#boss{top:14px}#btns{grid-area:1/2}
 #bam{left:26%;top:34%;width:min(40vw,60vh);margin-left:calc(min(40vw,60vh)/-2)}#bam b{font-size:min(10vw,16vh)}
 #say{right:auto;left:5vw;width:34vw;top:40%;text-align:left}}
 @media (max-height:520px){.go{padding:12px 34px;font-size:24px}#over .big{font-size:56px}#over{gap:8px}#menu{padding-top:14px;padding-bottom:16px;gap:16px}}
@@ -132,7 +137,7 @@ h1,.big{font:italic 900 1em/0.86 Rubik,sans-serif;letter-spacing:-.035em}
 <div class="ui">
   <div id="thumb"></div>
   <div id="hud" hidden>
-    <div class="l"><div id="crumbs"><svg viewBox="0 0 26 26"><path d="M13 2c2 2 5 1 6 4 2 1 5 3 5 7 0 6-5 11-11 11S2 19 2 13 7 2 13 2z" fill="#e8a03c"/><g fill="#5a2608"><circle cx="9" cy="10" r="2"/><circle cx="16" cy="9" r="1.7"/><circle cx="17" cy="16" r="2.1"/><circle cx="10" cy="17" r="1.8"/></g></svg><span id="cn">0</span></div><div id="lives" aria-label="Жизни"><svg viewBox="0 0 24 30"><path d="M9 7C8 3 5 1 2 1M15 7c1-4 4-6 7-6" fill="none" stroke="#8e2c18" stroke-width="2.2" stroke-linecap="round"/><ellipse cx="12" cy="18" rx="9.5" ry="11.5" fill="#a63418"/><ellipse cx="12" cy="18.5" rx="7.2" ry="9.6" fill="#e2a883"/><circle cx="9.2" cy="14.5" r="1.7" fill="#140a08"/><circle cx="14.8" cy="14.5" r="1.7" fill="#140a08"/><ellipse cx="12" cy="19.6" rx="1.7" ry="1.3" fill="#8c2a1c"/></svg><svg viewBox="0 0 24 30"><path d="M9 7C8 3 5 1 2 1M15 7c1-4 4-6 7-6" fill="none" stroke="#8e2c18" stroke-width="2.2" stroke-linecap="round"/><ellipse cx="12" cy="18" rx="9.5" ry="11.5" fill="#a63418"/><ellipse cx="12" cy="18.5" rx="7.2" ry="9.6" fill="#e2a883"/><circle cx="9.2" cy="14.5" r="1.7" fill="#140a08"/><circle cx="14.8" cy="14.5" r="1.7" fill="#140a08"/><ellipse cx="12" cy="19.6" rx="1.7" ry="1.3" fill="#8c2a1c"/></svg><svg viewBox="0 0 24 30"><path d="M9 7C8 3 5 1 2 1M15 7c1-4 4-6 7-6" fill="none" stroke="#8e2c18" stroke-width="2.2" stroke-linecap="round"/><ellipse cx="12" cy="18" rx="9.5" ry="11.5" fill="#a63418"/><ellipse cx="12" cy="18.5" rx="7.2" ry="9.6" fill="#e2a883"/><circle cx="9.2" cy="14.5" r="1.7" fill="#140a08"/><circle cx="14.8" cy="14.5" r="1.7" fill="#140a08"/><ellipse cx="12" cy="19.6" rx="1.7" ry="1.3" fill="#8c2a1c"/></svg></div></div>
+    <div class="l"><div id="crumbs"><svg viewBox="0 0 26 26"><path d="M13 2c2 2 5 1 6 4 2 1 5 3 5 7 0 6-5 11-11 11S2 19 2 13 7 2 13 2z" fill="#e8a03c"/><g fill="#5a2608"><circle cx="9" cy="10" r="2"/><circle cx="16" cy="9" r="1.7"/><circle cx="17" cy="16" r="2.1"/><circle cx="10" cy="17" r="1.8"/></g></svg><span id="cn">0</span></div><div id="lives" aria-label="Жизни"></div></div>
     <div><div id="dist" class="big"><span id="dn">0</span><small>м</small></div><span id="best"></span></div>
     <div id="btns"><button id="bp" aria-label="Пауза"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div>
   </div>
@@ -141,6 +146,8 @@ h1,.big{font:italic 900 1em/0.86 Rubik,sans-serif;letter-spacing:-.035em}
   <div id="bam"><svg viewBox="0 0 250 200"><path fill="#ff8a12" stroke="#3a1602" stroke-width="5" stroke-linejoin="round" d="M125 8l19 38 40-28-7 45 62-8-42 36 46 21-50 11 27 45-53-22-6 44-34-34-35 39-3-46-57 19 32-43-52-12 48-20-38-40 58 11-4-49 38 33z"/></svg><b id="bamt">БАМ!</b></div>
   <div id="title"><b></b><span></span></div>
   <div id="thief"><svg viewBox="0 0 58 46" width="58" height="46"><g class="ck"><circle cx="30" cy="36" r="9" fill="#e8a03c"/><circle cx="27" cy="34" r="2" fill="#5a2608"/><circle cx="33" cy="38" r="2" fill="#5a2608"/></g><ellipse cx="18" cy="8" rx="12" ry="5" fill="#dff1ffcc" transform="rotate(-20 18 8)"/><ellipse cx="38" cy="8" rx="12" ry="5" fill="#dff1ffcc" transform="rotate(20 38 8)"/><ellipse cx="29" cy="19" rx="13" ry="9" fill="#1c2b3f"/><circle cx="40" cy="17" r="6.5" fill="#d9200f"/><circle cx="36" cy="20" r="6" fill="#ff4a26"/></svg></div>
+  <svg width="0" height="0" style="position:absolute"><symbol id="rl" viewBox="0 0 24 30"><path d="M9 7C8 3 5 1 2 1M15 7c1-4 4-6 7-6" fill="none" stroke="#8e2c18" stroke-width="2.2" stroke-linecap="round"/><ellipse cx="12" cy="18" rx="9.5" ry="11.5" fill="#a63418"/><ellipse cx="12" cy="18.5" rx="7.2" ry="9.6" fill="#e2a883"/><circle cx="9.2" cy="14.5" r="1.7" fill="#140a08"/><circle cx="14.8" cy="14.5" r="1.7" fill="#140a08"/><ellipse cx="12" cy="19.6" rx="1.7" ry="1.3" fill="#8c2a1c"/></symbol></svg>
+  <div id="lost" hidden><p>Телефону не хватило памяти.<br>Перезапускаю игру полегче…</p></div>
   <div id="fin"><div></div><p>Спасибо за игру</p></div>
   <div id="osd" hidden></div>
   <div id="sub" hidden></div>

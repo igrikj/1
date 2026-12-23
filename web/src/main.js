@@ -27,6 +27,8 @@ import { Slipper } from './boss.js';
 const $ = (i) => document.getElementById(i), M = THREE.MathUtils, V3 = THREE.Vector3;
 const BAND = 0.60, WARN = 0.38, SPAWN = 2.3, GONE = -0.5, LANE = 0.70, ARC = 0.667;      // LANE/ARC — перевод «дорожек» узоров в углы большого мяча
 const W0 = 0.92, W1 = 1.78, JT = 0.76, JH = 1.42, DUCK = 0.66;
+const LIFE = 50, MAXL = 5;                                         // столько крошек стоит жизнь; больше пяти не копится
+const LOCK = { tile: 1.15, spikes: 0.95 };                          // на каком расстоянии плитка или иголки уже не передумают
 const HW = 0.058, HD = 0.05, TALL = 2.5, LOW = 1.85;
 const KIND = {                    // полуширина, полудлина (рад), низ, верх, что делать (j — прыгать, d — пригнуться, a — обходить, s — не опасно)
   pebble: [0.087, 0.067, 0, 0.42, 'a'], twig: [0.267, 0.03, 0, 0.3, 'j'], bug: [0.087, 0.087, 0, 0.45, 'a'], fly: [0.125, 0.087, 2.0, 3.0, 'd'],
@@ -60,7 +62,7 @@ let obs = [], t = 0, scale = 1;
 function reset() {
   for (const o of obs) if (o.m) { props.free(o.m); } obs = [];
   Object.assign(G, { phi: 0, vis: 0, h: 0, vy: 0, g: 0, air: false, om: 0, omT: W0, dist: 0, crumbs: 0, time: 0, duck: 0, gum: 0, wet: 0, steer: 0, streak: 0, streakT: 0, gap: 0.9,
-    wind: 0, windT: 0, windC: 5, sw: -1, hitN: 0, sq: 1, sqV: 0, toss: false, peekT: 0, coast: 1, zoomK: 0, camLag: 0, safe: 0, bub: 0, slv: 0, goal: null, edgeV: null, ranked: true, lives: 3, hurtT: 0, pull: 0, pullTo: 0, raw: 0, stat: 0, shake: 0, landT: 0, flip: false, dieT: 0, flash: 0, tumble: 0, dead: null, buzzT: 0, wPhase: Math.random() * 9 });
+    wind: 0, windT: 0, windC: 5, sw: -1, hitN: 0, sq: 1, sqV: 0, toss: false, peekT: 0, coast: 1, zoomK: 0, camLag: 0, safe: 0, bub: 0, slv: 0, goal: null, edgeV: null, ranked: true, lives: 3, prog: 0, hurtT: 0, pull: 0, pullTo: 0, raw: 0, stat: 0, shake: 0, landT: 0, flip: false, dieT: 0, flash: 0, tumble: 0, dead: null, buzzT: 0, wPhase: Math.random() * 9 });
 }
 
 // ---------------------------------------------------------------- размещение на мяче
@@ -111,7 +113,9 @@ const show = (id, v) => { $(id).hidden = !v; };
 
 function clearObs() { for (const o of obs) if (o.m) props.free(o.m); obs = []; }
 const UI = {
-  lives(gain) { const e = $('lives'); [...e.children].forEach((c, i) => c.classList.toggle('off', i >= G.lives)); e.classList.remove('hit', 'gain'); void e.offsetWidth; if (G.state === 'play') e.classList.add(gain ? 'gain' : 'hit'); },
+  /** Мордочки-жизни; следом — прозрачная, она наполняется крошками. */
+  lives(gain) { const e = $('lives'), u = (c) => `<svg class="${c}" viewBox="0 0 24 30"><use href="#rl"/></svg>`; e.innerHTML = Array.from({ length: G.lives }, (_, i) => `<b class="${gain && i === G.lives - 1 ? 'new' : ''}">${u('')}</b>`).join('') + (G.lives < MAXL ? `<b>${u('g')}${u('f')}</b>` : ''); UI.prog(); e.classList.remove('hit'); void e.offsetWidth; if (G.state === 'play' && !gain) e.classList.add('hit'); },
+  prog() { $('lives').style.setProperty('--p', Math.min(1, G.prog / LIFE)); if (!UI.broken) $('cn').textContent = G.crumbs; },
   osd(n, name) { const e = $('osd'); e.hidden = n === null; if (n !== null) e.innerHTML = `<b>${String(n).padStart(2, '0')}</b><span>${name}</span>`; },
   sub(s) { const e = $('sub'); e.textContent = s; e.hidden = !s; },
   /** Реплика зрителя. */
@@ -120,7 +124,10 @@ const UI = {
   wake() { const e = $('lids'); e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); },
   title(a, b) { const e = $('title'); e.children[0].textContent = a; e.children[1].textContent = b; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); $('say').classList.remove('on'); $('bam').classList.remove('on'); },
   titleOff() { $('title').classList.remove('on'); $('say').classList.remove('on'); $('bam').classList.remove('on'); },
-  fin(k) { const e = $('fin'); e.className = k === 1 ? 'a' : k === 2 ? 'b' : ''; if (k === 1) { e.children[0].innerHTML = [...'КОНЕЦ'].map((c, i) => `<i style="--i:${i}">${c}</i>`).join(''); $('title').classList.remove('on'); $('bam').classList.remove('on'); $('how').classList.remove('on'); } },
+  fin(k) { const e = $('fin'); e.className = k === 1 ? 'a' : k === 2 ? 'b' : ''; if (k === 1) { e.children[0].innerHTML = [...'КОНЕЦ'].map((c, i) => `<i style="--i:${i}">${c}</i>`).join(''); e.children[1].textContent = 'Спасибо за игру'; e.children[1].className = ''; UI.titleOff(); $('how').classList.remove('on'); } },
+  joke() { const p = $('fin').children[1]; p.textContent = 'Шутка! Беги дальше!'; p.className = 'joke'; },
+  /** Круг света держится на таракане. */
+  iris() { const v = roach.obj.position.clone().addScaledVector(YA, 1.3).project(gfx.cam), s = $('fin').style; s.setProperty('--x', `${(v.x * 50 + 50).toFixed(1)}%`); s.setProperty('--y', `${(50 - v.y * 50).toFixed(1)}%`); },
   /** Цифры счёта трясутся и падают, муха уносит печеньку. */
   breakHud() { const n = String(Math.floor(G.dist)), e = $('dn'); UI.broken = true; e.innerHTML = [...n].map((c, i) => `<i style="--i:${i}">${c}</i>`).join(''); e.className = 'shake'; const T = (f, ms) => setTimeout(() => { if (UI.broken) f(); }, ms); T(() => { e.className = 'fall'; }, 560); T(() => { const h = $('thief'); h.className = ''; void h.offsetWidth; h.className = 'on'; audio.buzz(); T(() => { h.className = 'on has'; $('crumbs').classList.add('gone'); $('cn').textContent = '0?!'; }, 1250); }, 1500); return [...n]; },
   fixHud() { if (!UI.broken) return; UI.broken = false; const e = $('dn'); e.className = ''; e.textContent = Math.floor(G.dist || 0); $('cn').textContent = G.crumbs || 0; $('crumbs').classList.remove('gone'); $('thief').className = ''; const d = $('dist'); d.classList.remove('pop'); void d.offsetWidth; d.classList.add('pop'); },
@@ -154,6 +161,11 @@ const FUZZ = [[0.35, 0.72, 0.02], [0.55, 0.9, 0.06], [0.75, 1, 0.25]];
 const footP = [new V3(), new V3()];
 function puff(n, big = 1) { if (skins?.name !== 'tennis' || G.geo !== 'ball') { for (const p of footP) for (let i = 0; i < n / 3; i++) footFx(p); return; } for (const p of footP) fx.burst(n, 0, p, 1.6 * big, { size: 0.16, color: FUZZ, up: 1.2, life: 0.7 }); }
 
+/** Крошки: каждые LIFE — плюс жизнь. Если жизней уже предел, запас ждёт, пока понадобится. */
+function gain(n) {
+  G.crumbs += n; G.prog = Math.min(LIFE + 20, G.prog + n); if (G.crumbs >= 8) hint('crumblife', `${LIFE} крошек — новая жизнь`);
+  if (G.prog >= LIFE && G.lives < MAXL) { G.prog -= LIFE; G.lives++; UI.lives(true); say('+1 жизнь!'); audio.life(); roach.face = 'happy'; G.faceT = 1.4; fx.burst(18, 1, roach.obj.position.clone().addScaledVector(YA, 1.3), 4, { size: 0.6, color: [2.0, 1.3, 0.4], g: 1.5, up: 2 }); } else UI.prog();
+}
 /** Минус жизнь. Возвращает true, если это была последняя. */
 function lose(kind) {
   if (G.state !== 'play') return true; if (G.god) { G.hits = (G.hits || 0) + 1; G.log?.push([+G.time.toFixed(2), kind, W.cur?.id, W.seenCh || '', +G.phi.toFixed(2), +G.h.toFixed(2)]); return false; } if (G.safe > 0) return false;
@@ -231,7 +243,7 @@ function play(dt) {
   const slope = (0.18 + 0.22 * d) * Math.sin(G.phi) / Math.sin(BAND), wob = (0.034 * Math.sin(G.time * 1.7 + G.wPhase) + 0.022 * Math.sin(G.time * 3.3)) * (1 + d);
   let drift = (md.edge ? slope : -slope) * md.drift + wob * md.drift + G.wind + W.drift; if (G.wet > 0) drift = drift * 1.9 + 0.12 * Math.sin(G.time * 9); if (G.air) drift *= 0.5; if (G.flip) drift *= 0.1;
   if (G.auto) autopilot(dt);
-  const mv = G.steer * (1 - Math.exp(-dt * 26)); G.steer -= mv; const p0 = G.phi; if (md.slip) { G.slv = (G.slv + mv * 2.1) * Math.exp(-dt * 2.4); G.phi += mv * 0.4 + G.slv * dt; } else { G.slv = 0; if (!md.lanes) G.phi += mv; } if (W.hold) { drift = 0; G.phi *= Math.exp(-dt * 4); } if (md.lanes) { G.raw = M.clamp(G.raw + mv, -0.46, 0.46); G.phi += (Math.round(G.raw / 0.2) * 0.2 - G.phi) * (1 - Math.exp(-dt * 24)); } if (G.pull > 0) { G.pull -= dt; G.phi += (G.pullTo - G.phi) * (1 - Math.exp(-dt * 4.5)); } else G.phi += drift * dt; G.hurtT = Math.max(0, G.hurtT - dt); if (G.flip || G.toss) G.phi = M.clamp(G.phi, -0.46, 0.46);
+  const mv = G.steer * (1 - Math.exp(-dt * 26)); G.steer -= mv; const p0 = G.phi; if (md.slip) { G.slv = (G.slv + mv * 1.7) * Math.exp(-dt * 3.2); G.phi += mv * 0.55 + G.slv * dt; } else { G.slv = 0; if (!md.lanes) G.phi += mv; } if (W.hold) { drift = 0; G.phi *= Math.exp(-dt * 4); } if (md.lanes) { G.raw = M.clamp(G.raw + mv, -0.46, 0.46); G.phi += (Math.round(G.raw / 0.2) * 0.2 - G.phi) * (1 - Math.exp(-dt * 24)); } if (G.pull > 0) { G.pull -= dt; G.phi += (G.pullTo - G.phi) * (1 - Math.exp(-dt * 4.5)); } else G.phi += drift * dt; G.hurtT = Math.max(0, G.hurtT - dt); if (G.flip || G.toss) G.phi = M.clamp(G.phi, -0.46, 0.46);
   G.vis += ((G.phi - p0) / dt - G.vis) * (1 - Math.exp(-dt * 14));
   G.gum = Math.max(0, G.gum - dt); G.wet = Math.max(0, G.wet - dt); G.duck = Math.max(0, G.duck - dt); G.landT = Math.max(0, G.landT - dt); G.safe = Math.max(0, G.safe - dt);
   if (G.bub > 0) {                                               // летим в мыльном пузыре
@@ -248,7 +260,7 @@ function play(dt) {
   for (const o of obs) {
     o.al -= (G.om + o.own) * dt; behave(o, dt); if (o.used) continue;
     const da = Math.abs(o.al), dp = Math.abs(o.phi - G.phi);
-    if (o.kind === 'crumb') { if (da < 0.12 && dp < 0.14 && Math.abs(o.h - G.h - 0.7) < 1.25) { o.used = o.gone = true; G.crumbs++; if (!UI.broken) $('cn').textContent = G.crumbs; G.streak = G.streakT > 0 ? G.streak + 1 : 0; G.streakT = 0.6; audio.crumb(G.streak); wpos(o, _w); fx.burst(5, 1, _w, 1.6, { size: 0.34, color: [1.7, 1.15, 0.35], g: 1, life: 0.45 }); if (roach.face === 'panic') { roach.face = 'happy'; G.faceT = 0.6; } } continue; }
+    if (o.kind === 'crumb') { if (da < 0.12 && dp < 0.14 && Math.abs(o.h - G.h - 0.7) < 1.25) { o.used = o.gone = true; gain(1); G.streak = G.streakT > 0 ? G.streak + 1 : 0; G.streakT = 0.6; audio.crumb(G.streak); wpos(o, _w); fx.burst(5, 1, _w, 1.6, { size: 0.34, color: [1.7, 1.15, 0.35], g: 1, life: 0.45 }); if (roach.face === 'panic') { roach.face = 'happy'; G.faceT = 0.6; } } continue; }
     if (da > o.hd + HD || dp > o.hw + HW) continue;
     if (SOFT[o.kind]) { SOFT[o.kind](o); continue; } if (!o.on || o.vh > 0.4) continue;
     if (o.kind === 'gum') { if (!G.air) { o.used = true; G.gum = 1.25; audio.gum(); hint('gum', 'Жвачка — липко!'); } continue; }
@@ -276,7 +288,7 @@ function behave(o, dt) {
   if (o.vh > 0) { if ((o.fd -= dt) < 0 && o.al < 1.9) { const v = o.kind === 'meteor' ? 15 : 19; o.vh -= dt * v; if (o.kind === 'meteor' && Math.random() < 0.6) { place(dummy, o.al, o.phi, o.vh + 0.6); fx.emit(2, dummy.position, { x: M.randFloatSpread(1), y: 5, z: 0 }, { size: 0.7, life: 0.45, color: [2.2, 0.8, 0.15], g: -2 }); } if (o.vh <= 0) { o.vh = 0; place(dummy, o.al, o.phi, 0.1); const mt = o.kind === 'meteor'; G.shake = Math.max(G.shake, mt ? 0.42 : 0.2); audio.land(); fx.burst(mt ? 10 : 4, 2, dummy.position, mt ? 4 : 2, { size: 0.7, life: 0.6, color: mt ? [0.8, 0.75, 0.45] : [0.8, 0.85, 1], g: 2 }); } } }
   if (o.kind === 'flea') { o.ph += dt * 5.2; o.vh = Math.abs(Math.sin(o.ph)) * 1.15; o.lo = o.vh; o.hi = o.vh + 0.75; }
   if (o.kind === 'button') { o.phi += o.vx * dt; if (Math.abs(o.phi) > 0.56) o.vx = -Math.sign(o.phi) * Math.abs(o.vx); }
-  if (o.kind === 'tile' || o.kind === 'spikes') { const was = o.on; if (o.al > 0.62) o.on = ((W.beat / (o.kind === 'tile' ? 0.5 : 0.85) + o.ph * 1.0) | 0) % 2 === 0; else o.on = o.fin; if (o.on && !was && o.al < 0.7) audio.duck(); }
+  if (o.kind === 'tile' || o.kind === 'spikes') { const was = o.on; if (o.al > LOCK[o.kind]) o.on = ((W.beat / (o.kind === 'tile' ? 0.5 : 0.85) + o.ph * 1.0) | 0) % 2 === 0; else o.on = o.fin; if (o.on && !was && o.al < LOCK[o.kind] + 0.06) audio.duck(); }
 }
 const SOFT = {
   banana(o) { if (G.air) return; o.used = true; G.wet = 1.5; audio.water(); G.steer += (Math.random() < 0.5 ? -1 : 1) * 0.10; hint('banana', 'Банан! Скользко'); },
@@ -429,7 +441,7 @@ async function boot() {
   for (const k in PAINT) papers[k] = new CanvasBg(PAINT[k]); room = gfx.room = new Room(wgeo, gfx.envs.plain); boss = new Slipper(wgeo); gfx.scene.add(boss.root);
   knife = new THREE.Mesh(wgeo.knife, props.m.metal); knife.castShadow = true; knife.scale.setScalar(1.25); knife.visible = false; gfx.scene.add(knife);
   arrowM = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.8, 4).rotateX(Math.PI), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.9, 0.2) })); arrowM.on = 0; arrowM.visible = false; gfx.scene.add(arrowM);
-  W = makeWorlds({ onSticker: (phi) => { place(dummy, SPAWN, phi, 0); const p = dummy.position.clone().normalize(); return STICKERS.some((v) => v.clone().applyQuaternion(ball.q).dot(p) > 0.86); }, G, lose, boss, knife, jump, duck, tvMode: (m, k, x) => { G.tvm = m; G.tvk = k; G.tvx = x; }, arrow: (x, tt) => { arrowM.on = 0.05; arrowM.position.set(x * R, R * Math.cos(x) + 3.6 + Math.sin(tt * 9) * 0.3, 0.6); arrowM.rotation.y = tt * 3; },
+  W = makeWorlds({ gain, MAXL, onSticker: (phi) => { place(dummy, SPAWN, phi, 0); const p = dummy.position.clone().normalize(); return STICKERS.some((v) => v.clone().applyQuaternion(ball.q).dot(p) > 0.86); }, G, lose, boss, knife, jump, duck, tvMode: (m, k, x) => { G.tvm = m; G.tvk = k; G.tvx = x; }, arrow: (x, tt) => { arrowM.on = 0.05; arrowM.position.set(x * R, R * Math.cos(x) + 3.6 + Math.sin(tt * 9) * 0.3, 0.6); arrowM.rotation.y = tt * 3; },
     dust: (x, big) => { place(dummy, 0, x, 0.1); fx.burst(big ? 22 : 16, 2, dummy.position, 5, { size: 1.0, life: 0.6, color: [0.95, 0.85, 0.7], g: 1 }); if (big) fx.burst(14, 1, dummy.position, 5, { size: 0.6, color: [2, 1.5, 0.4], g: 3, up: 3 }); }, fluff: (p) => fx.burst(2, 2, p, 2.5, { size: 0.9, life: 0.9, color: [1.1, 1.0, 0.9], g: 0.5 }),
     rain: (w) => { fx.emit(3, { x: M.randFloatSpread(9), y: 13, z: M.randFloatSpread(5) }, { x: w * 22, y: -17, z: 0 }, { size: 0.10, life: 0.7, color: [0.5, 0.8, 1.2], g: 6, drag: 0 }); }, rally, SPAWN, spawn, ui: UI, say, hint, bam, show, launch, strike, die, clear: clearObs, skins, dog, drum, floor, gfx, ball, audio, roach, fx, look: (l, now) => gfx.look(l, now || G.state !== 'play'), seen: (id) => { const w = store.get('worlds', {}); w[id] = 1; store.set('worlds', w); },
     bounce: (k) => { roachU.uBounce.value.set(...({ tennis: [0.32, 0.5, 0.06], orange: [0.62, 0.26, 0.03], hedgehog: [0.3, 0.19, 0.1], disco: [0.35, 0.16, 0.55], egg: [0.5, 0.43, 0.32], planet: [0.26, 0.3, 0.14], chick: [0.62, 0.42, 0.04], drum: [0.28, 0.38, 0.5], globe: [0.1, 0.28, 0.55], meatball: [0.35, 0.14, 0.05], toon: [0.3, 0.45, 0.1], flat: [0.08, 0.2, 0.5] }[k] || [0.3, 0.3, 0.3])); gfx.scene.environment = k === 'tennis' ? gfx.envs.green : gfx.envs.plain; },
@@ -439,7 +451,9 @@ async function boot() {
     fire: () => { const a = M.randFloatSpread(2.2), r = R * 1.02; fx.emit(2, { x: Math.sin(a) * r, y: Math.cos(a) * r * 0.9 - 0.6, z: 2 - Math.random() * 3 }, { x: Math.sin(a) * 2, y: 7 + Math.random() * 5, z: -4 }, { size: 1.4, life: 0.5, color: [2.6, 0.85, 0.12], g: -3 }); } }); gfx.scene.add(props.crumbs); streams = new Streams(gfx.scene); fx = new Fx(gfx.scene); racket = makeRacket(); gfx.scene.add(racket);
   roach.onDrip = (b) => { if (G.state === 'menu') return; b.getWorldPosition(_v); fx.emit(3, _v, { x: M.randFloatSpread(1.4), y: 1.6 + Math.random(), z: -5 }, { size: 0.12, life: 0.6, color: [0.6, 0.85, 1.1], g: 5 }); };
   Object.assign(G, { W, skins, dog, gfx, ball, roach, props, rally, psi: 0.12, psiT: 0.12, spawn, start, doJump: jump, doDuck: duck, step, die, setTier, THREE, getObs: () => obs, render: () => gfx.render(t), clear() { for (const o of obs) if (o.m) props.free(o.m); obs = []; } });
-  toMenu(); bindInput(); setTier(TEST ? +(qs.get('tier') ?? 1) : mob ? 1 : 0);
+  // видеопамять отобрали (бывает на слабых телефонах) — сохраняем результат и перезапускаемся с настройками полегче
+  $('c').addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (G.lostGL) return; G.lostGL = true; if (G.ranked && G.dist > store.get('best', 0)) store.set('best', Math.floor(G.dist)); store.set('light', Math.min(TIERS.length - 1, tier + 1)); show('lost', true); setTimeout(() => location.reload(), 1800); });
+  toMenu(); bindInput(); setTier(TEST ? +(qs.get('tier') ?? 1) : Math.max(mob ? 1 : 0, store.get('light', 0)));
   addEventListener('resize', () => gfx.resize(innerWidth, innerHeight));
   // прогрев шейдеров: показываем всё по разу, чтобы не дёргалось в забеге
   const warm = Object.keys(KIND).filter((k) => k !== 'crumb').map((k) => { const m = props.make(k); m.userData.init?.({ ch: 'Я', seed: 0, vh: 0 }); place(m, 0.5, 0, 0); gfx.scene.add(m); return m; }); racket.visible = true; props.crumbs.count = 1; 
