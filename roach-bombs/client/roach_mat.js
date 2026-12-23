@@ -6,8 +6,8 @@ import { GLSL_NOISE } from './glsl.js';
 export const roachU = {
   uSunV: { value: new THREE.Vector3(0, 1, 0) },     // направление на солнце (в системе вида)
   uSunC: { value: new THREE.Color(1, 1, 1) },
-  uRimC: { value: new THREE.Color(0.75, 0.9, 1.2) },
-  uBounce: { value: new THREE.Color(0.32, 0.5, 0.06) },
+  uRimC: { value: new THREE.Color(0.55, 0.6, 0.7) },
+  uBounce: { value: new THREE.Color(0.30, 0.13, 0.05) },
   uUpV: { value: new THREE.Vector3(0, 1, 0) },
   uPupil: { value: 1 },
   uTime: { value: 0 },
@@ -42,6 +42,7 @@ export function patch(mat, { vs = '', vsMain = '', fs = '', color = '', normal =
         float ndv = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
         float ndl = dot(normal, uSunV);
         float up = dot(normal, uUpV);
+        float amb = clamp(dot(probeE(worldP, inverseTransformDirection(normal, viewMatrix)), vec3(0.33)) * 0.6, 0.0, 1.2);
         ${light}`)
       .replace('#include <opaque_fragment>', `outgoingLight += uFlash * vec3(1.0, 0.9, 0.8) * (0.3 + pow(1.0 - ndv, 2.0));\n#include <opaque_fragment>`);
   };
@@ -52,11 +53,11 @@ export function patch(mat, { vs = '', vsMain = '', fs = '', color = '', normal =
 // мягкое рассеяние под кожей + контровой свет + зелёный отсвет мяча снизу
 export const SKIN_LIGHT = `
   float wrap = clamp((ndl + 0.55) / 1.55, 0.0, 1.0) - clamp(ndl, 0.0, 1.0);
-  reflectedLight.directDiffuse += diffuseColor.rgb * uSunC * wrap * vec3(1.0, 0.52, 0.16) * 0.7 * bakedAO;
+  reflectedLight.directDiffuse += diffuseColor.rgb * uSunC * gobo * wrap * vec3(1.0, 0.52, 0.16) * 0.7 * bakedAO;
   float fr = pow(1.0 - ndv, 3.0);
-  reflectedLight.directSpecular += uRimC * fr * smoothstep(-0.35, 0.8, up) * 0.55 * bakedAO;
-  reflectedLight.indirectDiffuse += diffuseColor.rgb * uBounce * smoothstep(0.2, -0.9, up) * 0.55 * bakedAO;
-  reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(1.0, 0.62, 0.15) * fr * 0.22;`;
+  reflectedLight.directSpecular += uRimC * amb * fr * smoothstep(-0.35, 0.8, up) * 0.55 * bakedAO;
+  reflectedLight.indirectDiffuse += diffuseColor.rgb * uBounce * amb * smoothstep(0.2, -0.9, up) * 0.55 * bakedAO;
+  reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(1.0, 0.62, 0.15) * fr * 0.22 * amb;`;
 
 // зернистость: возмущаем нормаль градиентом шума
 const BUMP = (freq, amp, k2 = 2.3) => `
@@ -97,7 +98,7 @@ export function makeRoachMaterials() {
     rough: `roughnessFactor = clamp(roughnessFactor + (vnoise(vBind * 30.0) - 0.5) * 0.2, 0.25, 1.0);`,
     light: SKIN_LIGHT + `
       // персиковый пушок по краю силуэта
-      reflectedLight.directDiffuse += diffuseColor.rgb * (uSunC * (0.25 + 0.75 * clamp(ndl + 0.4, 0.0, 1.0)) + vec3(0.12, 0.16, 0.22)) * pow(1.0 - ndv, 2.2) * 0.55 * (0.7 + 0.6 * vnoise(vBind * 120.0));`,
+      reflectedLight.directDiffuse += diffuseColor.rgb * (uSunC * gobo * (0.25 + 0.75 * clamp(ndl + 0.4, 0.0, 1.0)) + vec3(0.05, 0.05, 0.06)) * pow(1.0 - ndv, 2.2) * 0.55 * (0.7 + 0.6 * vnoise(vBind * 120.0));`,
   });
 
   const shell = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.34, envMapIntensity: 1.15 }), {
@@ -105,10 +106,10 @@ export function makeRoachMaterials() {
     rough: `roughnessFactor = clamp(roughnessFactor + (vnoise(vBind * 22.0) - 0.5) * 0.3 + (1.0 - vColor.a) * 0.3, 0.16, 1.0);`,
     light: `
       float wrap = clamp((ndl + 0.35) / 1.35, 0.0, 1.0) - clamp(ndl, 0.0, 1.0);
-      reflectedLight.directDiffuse += diffuseColor.rgb * uSunC * wrap * vec3(1.0, 0.42, 0.2) * 0.6 * bakedAO;
+      reflectedLight.directDiffuse += diffuseColor.rgb * uSunC * gobo * wrap * vec3(1.0, 0.42, 0.2) * 0.6 * bakedAO;
       float fr = pow(1.0 - ndv, 3.5);
-      reflectedLight.directSpecular += uRimC * fr * smoothstep(-0.4, 0.8, up) * 0.75 * bakedAO;
-      reflectedLight.indirectDiffuse += diffuseColor.rgb * uBounce * smoothstep(0.2, -0.9, up) * 0.4 * bakedAO;`,
+      reflectedLight.directSpecular += uRimC * amb * fr * smoothstep(-0.4, 0.8, up) * 0.75 * bakedAO;
+      reflectedLight.indirectDiffuse += diffuseColor.rgb * uBounce * amb * smoothstep(0.2, -0.9, up) * 0.4 * bakedAO;`,
   });
 
   const membrane = patch(new THREE.MeshStandardMaterial({ color: 0xffe2b0, roughness: 0.2, transparent: true, depthWrite: false, side: THREE.DoubleSide }), {

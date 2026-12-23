@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { Game } from '../server/game.js'; import { stepBody, newBody } from '../shared/body.js'; import { CFG } from '../shared/config.js';
+import { Game } from '../shared/game.js'; import { stepBody, newBody } from '../shared/body.js'; import { CFG } from '../shared/config.js';
 const g = new Game({ seed: 3, people: [{ id: 1, name: 'a' }, { id: 2, name: 'b' }] }), p = g.players.get(1); const up = [], dn = []; let pend = [], body = null, seq = 0, max = 0; const L = 3;
 for (let t = 0; t < 900; t++) {
   while (up.length && up[0].at <= t) g.input(1, up.shift().m); g.step(); if (t % 2 === 0) dn.push({ at: t + L, m: g.personal(p) });

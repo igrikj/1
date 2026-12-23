@@ -1,9 +1,10 @@
 // Проба в одиночку: та же комната и те же правила, но внутри браузера.
 import glb from './assets/roach.glb';
 import lods from './assets/roach-lods.bin';
+import light from './assets/light.bin';
 import { startApp } from './main.js';
 import { Room } from '../server/room.js';
-globalThis.__FILES = { 'roach.glb': glb, 'roach-lods.bin': lods };
+globalThis.__FILES = { 'roach.glb': glb, 'roach-lods.bin': lods, 'light.bin': light };
 startApp({ solo: true, connect: async (onMsg) => {
   const room = new Room('SOLO', { fakes: 4 }); let id = null, last = performance.now();
   setInterval(() => { const n = performance.now(); room.tick((n - last) / 1000); last = n; }, 1000 / 60);

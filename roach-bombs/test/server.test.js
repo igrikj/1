@@ -15,4 +15,4 @@ test('двое играют по сети, ввод доходит, чужая �
     b.ws.send('{{{'); b.send(null); b.send({ t: 'bomb', i: 'x' }); b.send({ t: 'emo' }); b.ws.close(); await until(() => a.last.final, 'финал'); assert.equal(a.last.final.rows.length, 1); a.ws.close();
   } finally { await s.close(); }
 });
-test('сервер отдаёт только игру', async () => { const s = await startServer(); try { const get = (u) => fetch(`http://localhost:${s.port}${u}`).then((r) => r.status); assert.equal(await get('/client/..%2fpackage.json'), 403); assert.equal(await get('/server/game.js'), 404); assert.equal(await get('/shared/map.js'), 200); assert.equal(await get('/client/assets/roach.glb'), 200); } finally { await s.close(); } });
+test('сервер отдаёт только игру', async () => { const s = await startServer(); try { const get = (u) => fetch(`http://localhost:${s.port}${u}`).then((r) => r.status); assert.equal(await get('/client/..%2fpackage.json'), 403); assert.equal(await get('/server/index.js'), 404); assert.equal(await get('/shared/map.js'), 200); assert.equal(await get('/client/assets/roach.glb'), 200); } finally { await s.close(); } });

@@ -1,7 +1,7 @@
 // Правила раунда. Ничего не знает о сети: этот же код работает и в одиночной пробе внутри браузера.
-import { CFG, ACT, BTN } from '../shared/config.js';
-import { HX, HZ, FOODS, free, near } from '../shared/map.js';
-import { newBody, stepBody } from '../shared/body.js';
+import { CFG, ACT, BTN } from './config.js';
+import { HX, HZ, FOODS, free, near } from './map.js';
+import { newBody, stepBody } from './body.js';
 import { botBrain, fakeBrain, dist } from './brain.js';
 
 const rng = (a) => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -44,7 +44,7 @@ export class Game {
     o.bomb = { t: CFG.FUSE, own: p, passed: false }; p.cd = CFG.CD; p.ev.push({ k: 'planted', i }); return true;
   }
   pass(e, o) {
-    const b = e.bomb; if (!b || o.bomb || o.dead) return false;
+    const b = e.bomb; if (!b || b.keep || o.bomb || o.dead) return false; // keep: бомба по клику в заставке
     e.bomb = null; o.bomb = b; b.t = Math.max(b.t, CFG.PASS); b.passed = true; if (e.pl) b.own = e.pl;
     this.ev.push({ k: 'pass', i: e.i, o: o.i }); return true;
   }
@@ -89,7 +89,7 @@ export class Game {
     }
     for (const o of this.ents) {
       if (o.dead) continue; const d = dist(o, e), ux = (o.b.x - e.b.x) / (d || 1), uz = (o.b.z - e.b.z) / (d || 1);
-      if (d < CFG.BLAST) { o.stun = CFG.STUN; o.b.vx += ux * 9; o.b.vz += uz * 9; }
+      if (d < CFG.BLAST) { o.stun = CFG.STUN; if (o.b.y === 0) { o.b.y = 0.01; o.b.vy = 4 + 5 * (1 - d / CFG.BLAST); } o.b.vx += ux * 9; o.b.vz += uz * 9; }
       if (d < CFG.FLEE && (!o.pl || o.pl.fake) && this.rnd() < 0.75) { const a = Math.atan2(ux, uz) + (this.rnd() - 0.5) * 1.4; Object.assign(o.mind, { flee: 0.6 + this.rnd() * 1.6, fx: Math.sin(a), fz: Math.cos(a), wait: 0 }); }
     }
   }

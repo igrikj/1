@@ -1,5 +1,5 @@
 // Комната: лобби, раунд, раскрытие, таблица. Соединение – любой объект с методом send(строка).
-import { Game } from './game.js';
+import { Game } from '../shared/game.js';
 import { CFG } from '../shared/config.js';
 export const MAX = 10;
 const FAKES = ['Геннадий', 'Зинаида', 'Аркадий', 'Лариса', 'Валера', 'Тамара'];

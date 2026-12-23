@@ -53,3 +53,7 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;marg
 #load{position:fixed;inset:0;display:grid;place-items:center;background:#3a2418;font-size:26px;padding:20px;text-align:center}
 @media(max-width:640px){#list{font-size:15px}#say{font-size:28px}th{font-size:11px}td{font-size:15px}}
 @media(prefers-reduced-motion:reduce){#alarm b,#feed div{animation:none}}
+#toy{position:fixed;right:28px;bottom:24px;font-size:18px;text-shadow:var(--sh);pointer-events:none}#lobby[hidden]~#toy{display:none}
+#fps{position:fixed;left:10px;top:8px;font-size:14px;text-shadow:var(--sh);pointer-events:none}
+@media(max-width:900px){#toy{display:none}}
+#lobby{pointer-events:none}#lobby .card{pointer-events:auto}

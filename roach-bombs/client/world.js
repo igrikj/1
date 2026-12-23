@@ -1,22 +1,24 @@
 // Кухня с точки зрения таракана: пол, стены, предметы, еда, свет.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { DOOR, SUN, SUN_I, SUN_C } from './light.js';
+import { GLSL_NOISE } from './glsl.js';
 import { HX, HZ, SOLID } from '../shared/map.js';
 
 const M = (color, rough = 0.7, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, ...o });
+/** Живая поверхность: зерно по месту в мире. f – частота, c – разброс цвета, b – рельеф, pit – поры */
+const G = (m, f, c, b = 0, pit = 0, st = [1, 1, 1]) => { m.onBeforeCompile = (s) => {
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG = position;');
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vG; ${GLSL_NOISE} float gH(vec3 p){ p *= vec3(${st.map((v) => v.toFixed(2))}) * ${f.toFixed(2)}; float n = vnoise(p) * 0.6 + vnoise(p * 2.7) * 0.4; return n - ${pit.toFixed(2)} * smoothstep(0.62, 0.74, vnoise(p * 0.8 + 7.0)); }`)
+    .replace('#include <color_fragment>', `#include <color_fragment>\nfloat gN = gH(vG); diffuseColor.rgb *= 1.0 + (gN - 0.5) * ${c.toFixed(2)};`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + (0.5 - gN) * 0.25, 0.05, 1.0);')
+    .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n{ float H = gN * ${b.toFixed(4)}; vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1); vec3 g = sign(det) * (dFdx(H) * r1 + dFdy(H) * r2); normal = normalize(abs(det) * normal - g); }`); };
+  const k = 'g' + [f, c, b, pit, st]; m.customProgramCacheKey = () => k; return m; };
 const seed = (a) => () => { a = Math.imul(a ^ a >>> 15, a | 1) + 0x9e3779b9 | 0; return ((a ^ a >>> 14) >>> 0) / 4294967296; };
 function canvas(w, h, draw, rep) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep); } return t; }
 const lathe = (pts, m, seg = 40) => new THREE.Mesh(new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), seg), m);
 const mesh = (g, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); return o; };
 const box = (w, h, d, m, r = 0.12) => new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 3, r), m);
 
-function tiles() {
-  const r = seed(5);
-  return canvas(1024, 1024, (g, W) => { const n = 4, s = W / n; g.fillStyle = '#6f5a45'; g.fillRect(0, 0, W, W);
-    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const a = (i + j) % 2; const k = r() * 10 - 5; g.fillStyle = a ? `hsl(12 48% ${43 + k}%)` : `hsl(38 58% ${82 + k * 0.5}%)`; g.beginPath(); g.roundRect(i * s + 5, j * s + 5, s - 10, s - 10, 9); g.fill(); g.save(); g.clip();
-      for (let q = 0; q < 70; q++) { g.fillStyle = a ? `rgba(255,190,150,${r() * 0.07})` : `rgba(130,80,40,${r() * 0.07})`; g.beginPath(); g.ellipse(i * s + r() * s, j * s + r() * s, 6 + r() * 34, 3 + r() * 10, r() * 3, 0, 7); g.fill(); }
-      g.strokeStyle = 'rgba(255,255,255,.22)'; g.lineWidth = 5; g.strokeRect(i * s + 7, j * s + 7, s - 14, s - 14); g.restore(); } });
-}
 const wood = (c1, c2, rep) => canvas(512, 512, (g, W, H) => { const r = seed(9); g.fillStyle = c1; g.fillRect(0, 0, W, H); g.strokeStyle = c2; for (let i = 0; i < 90; i++) { g.globalAlpha = 0.08 + r() * 0.25; g.lineWidth = 1 + r() * 4; const x = r() * W; g.beginPath(); g.moveTo(x, 0); g.bezierCurveTo(x + r() * 30 - 15, H / 3, x + r() * 30 - 15, H * 0.66, x, H); g.stroke(); } }, rep);
 const label = (w, h, bg, draw) => canvas(w, h, (g) => { g.fillStyle = bg; g.fillRect(0, 0, w, h); g.textAlign = 'center'; draw(g, w, h); });
 const txt = (g, s, x, y, size, fill, st) => { g.font = `900 ${size}px Rubik, sans-serif`; if (st) { g.lineWidth = size * 0.16; g.lineJoin = 'round'; g.strokeStyle = st; g.strokeText(s, x, y); } g.fillStyle = fill; g.fillText(s, x, y); };
@@ -24,84 +26,133 @@ const txt = (g, s, x, y, size, fill, st) => { g.font = `900 ${size}px Rubik, san
 const FOOD = {
   pizza(g, r) { // кусок пиццы лежит на полу
     const sh = new THREE.Shape(); sh.moveTo(0, -r * 1.25); sh.lineTo(r * 0.95, r * 0.75); sh.quadraticCurveTo(0, r * 1.15, -r * 0.95, r * 0.75); sh.closePath();
-    const base = mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.22, bevelSize: 0.08, bevelThickness: 0.08 }), M('#d9973f', 0.8)); base.rotation.x = -Math.PI / 2; base.position.y = 0.08; g.add(base);
-    const top = mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.1, bevelSize: 0.05, bevelThickness: 0.06 }), M('#ffc94d', 0.35)); top.rotation.x = -Math.PI / 2; top.scale.setScalar(0.9); top.position.y = 0.36; g.add(top);
-    const cr = mesh(new THREE.CapsuleGeometry(0.36, r * 1.65, 6, 16), M('#c67a2c', 0.75), 0, 0.42, -r * 0.92); cr.rotation.z = Math.PI / 2; g.add(cr);
-    for (const [x, z] of [[-0.7, -0.75], [0.75, -0.6], [0.05, 0.35], [-0.1, 1.5], [0.1, -1.1]]) g.add(mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.1, 24), M('#b8321f', 0.4), x, 0.56, z));
+    const base = mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.22, bevelSize: 0.08, bevelThickness: 0.08 }), G(M('#c98534', 0.85), 2.5, 0.6, 0.08, 0.4)); base.rotation.x = -Math.PI / 2; base.position.y = 0.08; g.add(base);
+    const top = mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.1, bevelSize: 0.05, bevelThickness: 0.06 }), G(M('#f0a92f', 0.34), 1.3, 0.9, 0.2)); top.rotation.x = -Math.PI / 2; top.scale.setScalar(0.9); top.position.y = 0.36; g.add(top);
+    const cr = mesh(new THREE.CapsuleGeometry(0.36, r * 1.65, 6, 16), G(M('#b26a24', 0.8), 2.2, 0.8, 0.12, 0.4), 0, 0.42, -r * 0.92); cr.rotation.z = Math.PI / 2; g.add(cr);
+    for (const [x, z] of [[-0.7, -0.75], [0.75, -0.6], [0.05, 0.35], [-0.1, 1.5], [0.1, -1.1]]) g.add(mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.1, 24), G(M('#a02a1a', 0.36), 5, 0.6, 0.05), x, 0.56, z));
     for (const [x, z] of [[0.55, 0.45], [-0.55, 0.15], [0.3, -0.35]]) { const o = mesh(new THREE.TorusGeometry(0.17, 0.075, 8, 18), M('#29331a', 0.3), x, 0.56, z); o.rotation.x = Math.PI / 2; g.add(o); }
   },
   cheese(g, r) {
     const sh = new THREE.Shape(); sh.moveTo(-r, -r * 0.8); sh.lineTo(r * 1.05, 0); sh.lineTo(-r, r * 0.8); sh.closePath(); for (const [x, y, q] of [[-1.1, 0.5, 0.33], [-0.2, -0.1, 0.4], [-1.2, -0.7, 0.25], [0.8, 0.05, 0.2]]) { const h = new THREE.Path(); h.absellipse(x, y, q, q, 0, 6.3); sh.holes.push(h); }
-    const m = mesh(new THREE.ExtrudeGeometry(sh, { depth: 1.7, bevelSize: 0.08, bevelThickness: 0.08, curveSegments: 20 }), M('#ffc53a', 0.45)); m.rotation.x = -Math.PI / 2; m.position.y = 0.1; g.add(m);
+    const m = mesh(new THREE.ExtrudeGeometry(sh, { depth: 1.7, bevelSize: 0.08, bevelThickness: 0.08, curveSegments: 20 }), G(M('#f5b52e', 0.42), 1.6, 0.35, 0.1, 1.1)); m.rotation.x = -Math.PI / 2; m.position.y = 0.1; g.add(m);
     g.add(mesh(new THREE.BoxGeometry(r * 1.4, 0.3, r), M('#e3a01c', 0.6), -0.4, 0.3, 0));
   },
   melon(g, r) { // ломоть арбуза стоит дугой вниз
-    const slice = (R, d, c, ro) => { const sh = new THREE.Shape(); sh.absarc(0, 0, R, Math.PI, 0, false); sh.closePath(); const m = mesh(new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: false, curveSegments: 40 }), M(c, ro)); m.position.z = -d / 2; return m; };
+    const slice = (R, d, c, ro) => { const sh = new THREE.Shape(); sh.absarc(0, 0, R, Math.PI, 0, false); sh.closePath(); const m = mesh(new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: false, curveSegments: 40 }), G(M(c, ro), 6, c === '#e8353b' ? 0.7 : 0.3, 0.03)); m.position.z = -d / 2; return m; };
     const s = new THREE.Group(); [[1.15, 0.9, '#2c7a34', 0.4], [1.07, 0.96, '#e9f2c4', 0.6], [0.98, 1.02, '#e8353b', 0.45]].forEach(([k, d, c, ro], i) => { const m = slice(r * k, d, c, ro); m.position.y = i * 0.035; s.add(m); });
     for (let i = 0; i < 9; i++) for (const q of [-0.5, 0.5]) { const a = Math.PI + 0.35 + i * 0.3, k = r * (i % 2 ? 0.75 : 0.5), o = mesh(new THREE.SphereGeometry(0.09, 10, 8), M('#1d0f0b', 0.3), Math.cos(a) * k, Math.sin(a) * k, q); o.scale.set(0.8, 1.5, 0.5); s.add(o); }
     s.position.y = r * 1.13; s.rotation.y = 0.4; g.add(s);
   },
   cookie(g, r) {
-    const m = mesh(new THREE.CylinderGeometry(r * 0.94, r, 0.55, 40), M('#c98a45', 0.9), 0, 0.3, 0); g.add(m); const d = mesh(new THREE.SphereGeometry(r * 0.95, 32, 12, 0, 7, 0, 1.4), M('#d39a55', 0.95), 0, 0.5, 0); d.scale.y = 0.16; g.add(d);
+    const m = mesh(new THREE.CylinderGeometry(r * 0.94, r, 0.55, 40), G(M('#b9783a', 0.95), 3, 0.7, 0.12, 0.5), 0, 0.3, 0); g.add(m); const d = mesh(new THREE.SphereGeometry(r * 0.95, 32, 12, 0, 7, 0, 1.4), G(M('#c98d4b', 0.95), 3, 0.7, 0.14, 0.6), 0, 0.5, 0); d.scale.y = 0.16; g.add(d);
     const q = seed(3); for (let i = 0; i < 12; i++) { const a = q() * 6.28, k = Math.sqrt(q()) * r * 0.8; const c = mesh(new THREE.SphereGeometry(0.17 + q() * 0.1, 10, 8), M('#3a1a0e', 0.4), Math.cos(a) * k, 0.72, Math.sin(a) * k); c.scale.y = 0.6; g.add(c); }
   },
   donut(g, r) {
-    const a = mesh(new THREE.TorusGeometry(r * 0.64, r * 0.36, 20, 48), M('#d99a4e', 0.7), 0, r * 0.36, 0); a.rotation.x = Math.PI / 2; g.add(a);
+    const a = mesh(new THREE.TorusGeometry(r * 0.64, r * 0.36, 20, 48), G(M('#c98840', 0.75), 2.5, 0.5, 0.05), 0, r * 0.36, 0); a.rotation.x = Math.PI / 2; g.add(a);
     const b = mesh(new THREE.TorusGeometry(r * 0.64, r * 0.375, 20, 48), M('#ff7fae', 0.25), 0, r * 0.42, 0); b.rotation.x = Math.PI / 2; b.scale.z = 0.95; g.add(b); a.scale.z = 0.9;
     const q = seed(8), cs = ['#fff', '#ffe04a', '#57c7ff', '#7be07b']; for (let i = 0; i < 46; i++) { const t = q() * 6.28, f = q() * 2 - 1, R = r * (0.64 + 0.3 * f), s = mesh(new THREE.CapsuleGeometry(0.045, 0.16, 3, 6), M(cs[i % 4], 0.4), Math.cos(t) * R, r * 0.42 + Math.sqrt(1 - f * f * 0.64) * r * 0.36, Math.sin(t) * R); s.rotation.set(1.57, 0, q() * 6); g.add(s); }
   },
   egg(g, r) {
     const sh = new THREE.Shape(); for (let i = 0; i <= 60; i++) { const a = i / 60 * 6.2832, k = r * (0.95 + 0.09 * Math.sin(a * 3) + 0.06 * Math.sin(a * 5 + 1)); i ? sh.lineTo(Math.cos(a) * k, Math.sin(a) * k) : sh.moveTo(Math.cos(a) * k, Math.sin(a) * k); }
-    const w = mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.1, bevelSize: 0.14, bevelThickness: 0.12, bevelSegments: 5 }), M('#fffaf0', 0.25)); w.rotation.x = -Math.PI / 2; w.position.y = 0.12; g.add(w);
+    const w = mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.1, bevelSize: 0.14, bevelThickness: 0.12, bevelSegments: 5 }), G(M('#fbf5ea', 0.24), 0.9, 0.12, 0.12)); w.rotation.x = -Math.PI / 2; w.position.y = 0.12; g.add(w);
     const y = mesh(new THREE.SphereGeometry(r * 0.42, 32, 16, 0, 7, 0, 1.57), M('#ffab17', 0.12), 0.2, 0.3, 0.1); y.scale.y = 0.62; g.add(y);
   },
   sausage(g, r) {
-    const a = mesh(new THREE.CapsuleGeometry(0.62, 2.3, 10, 24), M('#c4492e', 0.28), 0, 0.62, 0); a.rotation.set(0, 0.5, Math.PI / 2); g.add(a); for (const s of [-1, 1]) { const t = mesh(new THREE.ConeGeometry(0.2, 0.35, 10), M('#8d2f1e', 0.5), Math.cos(0.5) * s * 1.88, 0.62, -Math.sin(0.5) * s * 1.88); t.rotation.z = s * 1.57; g.add(t); }
+    const a = mesh(new THREE.CapsuleGeometry(0.62, 2.3, 10, 24), G(M('#a93a24', 0.3), 2.5, 0.35, 0.04, 0, [0.4, 1, 1]), 0, 0.62, 0); a.rotation.set(0, 0.5, Math.PI / 2); g.add(a); for (const s of [-1, 1]) { const t = mesh(new THREE.ConeGeometry(0.2, 0.35, 10), M('#8d2f1e', 0.5), Math.cos(0.5) * s * 1.88, 0.62, -Math.sin(0.5) * s * 1.88); t.rotation.z = s * 1.57; g.add(t); }
     const c = new THREE.CatmullRomCurve3(Array.from({ length: 14 }, (_, i) => { const u = -1.3 + i * 0.2; return new THREE.Vector3(u * Math.cos(0.5) + Math.sin(i * 1.8) * 0.12, 1.24, -u * Math.sin(0.5) + Math.sin(i * 1.8) * 0.22); })); g.add(new THREE.Mesh(new THREE.TubeGeometry(c, 60, 0.08, 8), M('#ffc21f', 0.25)));
   },
-  sugar(g, r) { const m = M('#ffffff', 0.55), q = seed(4); for (const [x, y, z] of [[-0.75, 0, -0.5], [0.7, 0, -0.6], [0, 0, 0.75], [-0.05, 1.15, -0.1]]) { const o = box(1.12, 1.12, 1.12, m, 0.1); o.position.set(x, y + 0.57, z); o.rotation.y = q() * 1.5; g.add(o); } },
+  sugar(g, r) { const m = G(M('#f7f4ee', 0.6), 14, 0.12, 0.05), q = seed(4); for (const [x, y, z] of [[-0.75, 0, -0.5], [0.7, 0, -0.6], [0, 0, 0.75], [-0.05, 1.15, -0.1]]) { const o = box(1.12, 1.12, 1.12, m, 0.1); o.position.set(x, y + 0.57, z); o.rotation.y = q() * 1.5; g.add(o); } },
 };
 
 const THING = {
   leg(g, s, W) { g.add(mesh(new THREE.CylinderGeometry(s.r * 1.15, s.r * 0.85, s.h, 32), W.oak, 0, s.h / 2, 0), mesh(new THREE.CylinderGeometry(s.r, s.r, 0.35, 32), M('#2b2320', 0.9), 0, 0.17, 0)); },
   chair(g, s, W) { g.add(mesh(new THREE.CylinderGeometry(s.r * 0.95, s.r * 0.75, s.h, 24), W.dark, 0, s.h / 2, 0), mesh(new THREE.CylinderGeometry(s.r, s.r, 0.3, 24), M('#ded3c0', 0.9), 0, 0.15, 0)); },
   cereal(g, s) { const t = label(600, 850, '#ffbf1c', (c, w, h) => { c.fillStyle = '#e5381f'; c.beginPath(); c.ellipse(w / 2, 210, 290, 130, -0.1, 0, 7); c.fill(); c.save(); c.translate(w / 2, 245); c.rotate(-0.09); txt(c, 'ХРУМ', 0, 0, 170, '#fff', '#7a1408'); c.restore(); c.fillStyle = '#fff'; c.beginPath(); c.ellipse(w / 2, 620, 230, 90, 0, 0, 7); c.fill(); const q = seed(6); for (let i = 0; i < 40; i++) { c.lineWidth = 13; c.strokeStyle = i % 2 ? '#c9741b' : '#e59a3a'; c.beginPath(); c.arc(w / 2 + (q() - 0.5) * 340, 610 + (q() - 0.5) * 90, 22, 0, 7); c.stroke(); } txt(c, 'колечки', w / 2, 420, 70, '#7a1408'); txt(c, '300 г', w - 90, h - 36, 42, '#7a1408'); });
-    const f = M('#fff', 0.6, { map: t }), sd = M('#e5381f', 0.6), m = new THREE.Mesh(new THREE.BoxGeometry(s.hx * 2, s.h, s.hz * 2), [sd, sd, sd, sd, f, f]); m.position.y = s.h / 2; g.add(m); },
+    const f = M('#fff', 0.6, { map: t }), sd = M('#e5381f', 0.6), m = new THREE.Mesh(new THREE.BoxGeometry(s.hx * 2, s.h, s.hz * 2), [sd, sd, sd, sd, f, f]); m.position.y = s.h / 2 - 0.1; g.add(m); },
   milk(g, s) { const t = label(512, 900, '#f4f8ff', (c, w, h) => { c.fillStyle = '#2f7fd8'; c.fillRect(0, h * 0.62, w, h); c.beginPath(); for (let i = 0; i <= 8; i++) c.arc(i * w / 8, h * 0.62, 44, 0, 7); c.fill(); txt(c, 'МОЛОКО', w / 2, 330, 104, '#2f7fd8'); txt(c, '3,2 %', w / 2, 760, 110, '#fff'); });
-    const m = new THREE.Mesh(new THREE.BoxGeometry(s.hx * 2, s.h * 0.8, s.hz * 2), M('#fff', 0.5, { map: t })); m.position.y = s.h * 0.4; g.add(m); const roof = mesh(new THREE.CylinderGeometry(0.02, s.hx * 1.414, s.h * 0.2, 4, 1), M('#e8f0fc', 0.5), 0, s.h * 0.9, 0); roof.rotation.y = Math.PI / 4; g.add(roof); },
-  mug(g, s) { const m = M('#1f8f86', 0.2); g.add(lathe([[0, 0.05], [s.r * 0.85, 0.05], [s.r * 0.93, 0.25], [s.r * 0.95, s.h], [s.r * 0.85, s.h], [s.r * 0.82, 0.4], [0, 0.4]], m, 48)); const h = mesh(new THREE.TorusGeometry(1.15, 0.27, 14, 32, Math.PI), m, s.r * 0.86, s.h * 0.5, 0); h.rotation.z = -Math.PI / 2; g.add(h); for (const y of [0.75, 0.88]) { const b = mesh(new THREE.TorusGeometry(s.r * 0.95, 0.07, 8, 48), M('#ffe9c2', 0.3), 0, s.h * y, 0); b.rotation.x = Math.PI / 2; g.add(b); } },
+    const m = new THREE.Mesh(new THREE.BoxGeometry(s.hx * 2, s.h * 0.8, s.hz * 2), M('#fff', 0.5, { map: t })); m.position.y = s.h * 0.4 - 0.1; g.add(m); const roof = mesh(new THREE.CylinderGeometry(0.02, s.hx * 1.414, s.h * 0.2, 4, 1), M('#e8f0fc', 0.5), 0, s.h * 0.9, 0); roof.rotation.y = Math.PI / 4; g.add(roof); },
+  mug(g, s) { const m = G(M('#2b9b8f', 0.18), 1.2, 0.2, 0.02); g.add(lathe([[0, 0.05], [s.r * 0.85, 0.05], [s.r * 0.93, 0.25], [s.r * 0.95, s.h], [s.r * 0.85, s.h], [s.r * 0.82, 0.4], [0, 0.4]], m, 48)); const h = mesh(new THREE.TorusGeometry(1.15, 0.27, 14, 32, Math.PI), m, s.r * 0.86, s.h * 0.5, 0); h.rotation.z = -Math.PI / 2; g.add(h); for (const y of [0.75, 0.88]) { const b = mesh(new THREE.TorusGeometry(s.r * 0.95, 0.07, 8, 48), M('#ffe9c2', 0.3), 0, s.h * y, 0); b.rotation.x = Math.PI / 2; g.add(b); } },
   matches(g, s) { const t = label(700, 380, '#c93524', (c, w, h) => { c.lineWidth = 12; c.strokeStyle = '#ffe2a8'; c.strokeRect(22, 22, w - 44, h - 44); txt(c, 'СПИЧКИ', w / 2, 165, 116, '#ffe2a8'); txt(c, 'не игрушка', w / 2, 270, 62, '#fff'); });
-    const a = M('#fff', 0.8, { map: t }), b = M('#5b3523', 1), m = new THREE.Mesh(new THREE.BoxGeometry(s.hx * 2, s.h, s.hz * 2), [M('#e6c899', 0.9), M('#e6c899', 0.9), a, a, b, b]); m.position.y = s.h / 2; g.add(m); for (let i = 0; i < 3; i++) { const x = mesh(new THREE.BoxGeometry(0.16, 0.16, 3), M('#e8c98f', 0.9), 4 + i * 0.4, 0.1, 0.6 - i * 0.5); x.rotation.y = 0.5 + i * 0.7; const h = mesh(new THREE.SphereGeometry(0.17, 12, 8), M('#a3231a', 0.8), 0, 0, 1.5); h.scale.z = 1.5; x.add(h); g.add(x); } },
+    const a = M('#fff', 0.8, { map: t }), b = G(M('#4a2a1c', 1), 16, 0.9, 0.05), m = new THREE.Mesh(new THREE.BoxGeometry(s.hx * 2, s.h, s.hz * 2), [G(M('#d8b680', 0.95), 5, 0.5, 0.03, 0, [1, 0.3, 1]), G(M('#d8b680', 0.95), 5, 0.5, 0.03, 0, [1, 0.3, 1]), a, a, b, b]); m.position.y = s.h / 2 - 0.1; g.add(m); for (let i = 0; i < 3; i++) { const x = mesh(new THREE.BoxGeometry(0.16, 0.16, 3), G(M('#dcb97c', 0.9), 9, 0.6, 0.02, 0, [1, 1, 0.12]), 4 + i * 0.4, 0.1, 0.6 - i * 0.5); x.rotation.y = 0.5 + i * 0.7; const h = mesh(new THREE.SphereGeometry(0.17, 12, 8), M('#a3231a', 0.8), 0, 0, 1.5); h.scale.z = 1.5; x.add(h); g.add(x); } },
   can(g, s) { const t = label(1024, 512, '#d8382b', (c, w, h) => { c.fillStyle = '#fff3d6'; c.fillRect(0, 150, w, 210); for (const x of [w * 0.25, w * 0.75]) txt(c, 'ТОМАТЫ', x, 295, 104, '#b01e14'); }); g.add(mesh(new THREE.CylinderGeometry(s.r, s.r, s.h, 48, 1, true), M('#fff', 0.35, { map: t }), 0, s.h / 2, 0)); const m = M('#cfd3d6', 0.25, { metalness: 0.9 }); g.add(mesh(new THREE.CylinderGeometry(s.r * 0.95, s.r * 0.95, 0.1, 48), m, 0, s.h - 0.06, 0)); for (const y of [0.08, s.h]) { const q = mesh(new THREE.TorusGeometry(s.r, 0.1, 8, 48), m, 0, y, 0); q.rotation.x = Math.PI / 2; g.add(q); } },
   bottle(g, s) { const m = M('#3f8a3a', 0.08, { transparent: true, opacity: 0.82 }); g.add(lathe([[0, 0.05], [s.r * 0.9, 0.05], [s.r * 0.95, 0.4], [s.r * 0.95, s.h * 0.55], [s.r * 0.42, s.h * 0.75], [s.r * 0.4, s.h * 0.97], [0, s.h * 0.97]], m, 40)); const t = label(1024, 300, '#fff1cc', (c, w) => { for (const x of [w * 0.25, w * 0.75]) txt(c, 'МАСЛО', x, 190, 120, '#3b6b1f'); }); g.add(mesh(new THREE.CylinderGeometry(s.r * 0.97, s.r * 0.97, 2.4, 40, 1, true), M('#fff', 0.7, { map: t }), 0, 2.5, 0), mesh(new THREE.CylinderGeometry(s.r * 0.48, s.r * 0.48, 0.8, 24), M('#e8b21d', 0.4), 0, s.h, 0)); },
-  cork(g, s) { g.add(mesh(new THREE.CylinderGeometry(s.r, s.r * 0.88, s.h, 28), M('#cfa06a', 0.95), 0, s.h / 2, 0), mesh(new THREE.CylinderGeometry(s.r * 0.89, s.r * 0.885, 0.4, 28), M('#7d1f3c', 0.8), 0, 0.2, 0)); },
-  onion(g, s) { g.add(lathe([[0, 0], [1.2, 0.1], [2.2, 1], [2.35, 1.9], [1.7, 3], [0.6, 3.7], [0.25, 4.6], [0, 4.7]], M('#cf8a35', 0.35), 40)); for (let i = 0; i < 9; i++) { const c = new THREE.CatmullRomCurve3([[0.9, 0.05], [2.22, 1], [2.38, 1.9], [1.73, 3], [0.62, 3.7]].map(([r, y]) => new THREE.Vector3(Math.cos(i * 0.698) * r, y, Math.sin(i * 0.698) * r))); g.add(new THREE.Mesh(new THREE.TubeGeometry(c, 24, 0.025, 5), M('#8f5418', 0.6))); } },
+  cork(g, s) { g.add(mesh(new THREE.CylinderGeometry(s.r, s.r * 0.88, s.h, 28), G(M('#c08d55', 0.95), 5, 0.9, 0.05, 0.9), 0, s.h / 2, 0), mesh(new THREE.CylinderGeometry(s.r * 0.89, s.r * 0.885, 0.4, 28), M('#7d1f3c', 0.8), 0, 0.2, 0)); },
+  onion(g, s) { g.add(lathe([[0, 0], [1.2, 0.1], [2.2, 1], [2.35, 1.9], [1.7, 3], [0.6, 3.7], [0.25, 4.6], [0, 4.7]], G(M('#c07a2a', 0.32), 2.2, 0.7, 0.05, 0, [1, 0.25, 1]), 40)); for (let i = 0; i < 9; i++) { const c = new THREE.CatmullRomCurve3([[0.9, 0.05], [2.22, 1], [2.38, 1.9], [1.73, 3], [0.62, 3.7]].map(([r, y]) => new THREE.Vector3(Math.cos(i * 0.698) * r, y, Math.sin(i * 0.698) * r))); g.add(new THREE.Mesh(new THREE.TubeGeometry(c, 24, 0.025, 5), M('#8f5418', 0.6))); } },
   food(g, s) { FOOD[s.id](g, s.r); const q = seed(s.id.length * 77 + Math.round(s.x * 3)), m = M({ pizza: '#d9973f', cheese: '#ffc53a', melon: '#e8353b', cookie: '#c98a45', donut: '#ff9cc0', egg: '#fffaf0', sausage: '#c4492e', sugar: '#fff' }[s.id], 0.8), im = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.14), m, 60), o = new THREE.Object3D(); for (let i = 0; i < 60; i++) { const a = q() * 6.28, r = s.r + 0.2 + q() * q() * 2.4; o.position.set(Math.cos(a) * r, 0.07, Math.sin(a) * r); o.rotation.set(q() * 6, q() * 6, 0); o.scale.setScalar(0.4 + q() * 1.1); o.updateMatrix(); im.setMatrixAt(i, o.matrix); } g.add(im); },
 };
 
-export function makeWorld(renderer) {
-  const scene = new THREE.Scene(); scene.background = new THREE.Color('#3a2418'); scene.fog = new THREE.Fog('#4a2f1e', 45, 120);
-  const es = new THREE.Scene(); es.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, vertexShader: 'varying vec3 p; void main(){p=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec3 p; void main(){ vec3 d=normalize(p); vec3 c=mix(vec3(.55,.34,.2),vec3(.85,.72,.55),smoothstep(-.3,.5,d.y)); c+=vec3(7.,5.6,3.8)*smoothstep(.9,.96,dot(d,normalize(vec3(-.55,.7,.45)))); c+=vec3(1.2,1.5,2.)*smoothstep(.8,.95,dot(d,normalize(vec3(.9,.35,-.3)))); gl_FragColor=vec4(c,1.);}' })));
-  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(es, 0.02).texture; scene.environmentIntensity = 0.6;
-  const sun = new THREE.DirectionalLight('#ffe9c8', 2.9), dir = new THREE.Vector3(-0.5, 0.78, 0.42).normalize(); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -25, right: 25, top: 25, bottom: -25, near: 1, far: 110 }); sun.shadow.normalBias = 0.05; sun.shadow.bias = -0.0005; scene.add(sun, sun.target);
-  const flash = new THREE.PointLight('#ffb45a', 0, 26, 1.6); scene.add(flash);
-  const W = { oak: M('#fff', 0.45, { map: wood('#b06a34', '#5f3013', [2, 6]) }), dark: M('#fff', 0.5, { map: wood('#5f7f86', '#2e484f', [1, 6]) }) };
+// Глазурованная плитка: рисунок, швы, фаска, царапины и потёртость считаются в шейдере, поэтому резкие вплотную.
+export const FLOOR = { w: HX * 2 + 4, d: HZ * 2 + 4, tile: 7 };
+function floorMat(bake) {
+  const m = new THREE.MeshStandardMaterial({ color: '#fff', roughness: 0.3 });
+  m.onBeforeCompile = (s) => {
+    if (bake) s.uniforms.tFloor = { value: bake.floor };
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.0)).xyz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW; ${bake ? 'uniform sampler2D tFloor;' : ''}\n${GLSL_NOISE}
+      float tRough; vec3 tN;
+      vec3 tileAt(vec2 p){ vec2 g = p / ${FLOOR.tile.toFixed(1)}, id = floor(g), q = (fract(g) - 0.5) * ${FLOOR.tile.toFixed(1)}; float chk = mod(id.x + id.y, 2.0), h = hash13(vec3(id, 1.7)), h2 = hash13(vec3(id, 5.1));
+        vec2 a = abs(q), rr = max(a - 3.02, 0.0); float d = length(rr) - 0.3 + min(max(a.x - 3.02, a.y - 3.02), 0.0), px = fwidth(p.x) + fwidth(p.y);
+        float tile = smoothstep(0.03 + px, -0.03 - px, d), far = smoothstep(0.5, 0.05, px);
+        float cloud = vnoise(vec3(p * 0.3 + h * 40.0, h)) * 0.75 + vnoise(vec3(p * 0.9 + h * 9.0, 3.0)) * 0.25, fine = mix(0.5, vnoise(vec3(p * 9.0, 1.0)), far), grit = mix(0.5, vnoise(vec3(p * 42.0, 2.0)), smoothstep(0.08, 0.01, px));
+        vec3 terra = mix(vec3(0.36, 0.085, 0.036), vec3(0.62, 0.20, 0.085), cloud * 0.75 + h * 0.35), cream = mix(vec3(0.72, 0.6, 0.43), vec3(0.86, 0.77, 0.61), cloud * 0.6 + h * 0.4);
+        vec3 c = mix(cream, terra, chk); c *= 0.95 + 0.1 * fine; c *= 1.0 - 0.2 * smoothstep(0.8, 0.95, vnoise(vec3(p * 2.6, h2 * 7.0))) * fine;
+        c *= mix(1.0, 0.72, smoothstep(-0.55, 0.0, d) * (0.5 + 0.5 * fine));
+        vec3 grout = vec3(0.20, 0.135, 0.085) * (0.6 + 0.6 * grit) * (0.75 + 0.5 * cloud);
+        float worn = smoothstep(0.35, 0.8, vnoise(vec3(p * 0.16, 9.0)) + 0.3 * (fine - 0.5));
+        tRough = mix(0.92, mix(0.12, 0.34, worn) + 0.07 * (fine - 0.5) + 0.05 * grit, tile);
+        // наклон: каждая плитка лежит чуть криво, у кромки фаска, глазурь слегка волнистая
+        vec2 bev = normalize(rr * sign(q) + 1e-4) * smoothstep(-0.34, 0.02, d) * tile * 0.32; if (rr.x + rr.y < 0.001) bev = (a.x > a.y ? vec2(sign(q.x), 0.0) : vec2(0.0, sign(q.y))) * smoothstep(-0.3, 0.02, d) * tile * 0.32;
+        vec2 wav = vec2(vnoise(vec3(p * 1.3, 4.0)) - vnoise(vec3(p * 1.3 + vec2(0.35, 0.0), 4.0)), vnoise(vec3(p * 1.3, 4.0)) - vnoise(vec3(p * 1.3 + vec2(0.0, 0.35), 4.0))) * 0.016 * far;
+        vec2 gr = vec2(grit - 0.5, vnoise(vec3(p * 42.0, 8.0)) - 0.5) * (1.0 - tile) * 0.8 * far;
+        tN = normalize(vec3((vec2(h, h2) - 0.5) * 0.012 + bev + wav + gr, 1.0)).xzy;
+        return mix(grout, c, tile); }`)
+      .replace('#include <color_fragment>', 'diffuseColor.rgb = tileAt(vW.xz);')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(tRough, 0.08, 1.0);')
+      .replace('#include <normal_fragment_maps>', 'normal = normalize(mat3(viewMatrix) * tN);');
+    if (bake) s.fragmentShader = s.fragmentShader.replace('#include <envmap_physical_pars_fragment>', THREE.ShaderChunk.envmap_physical_pars_fragment.replace('return probeE(worldP, worldNormal);', `return texture2D(tFloor, worldP.xz / vec2(${FLOOR.w.toFixed(1)}, ${FLOOR.d.toFixed(1)}) + 0.5).rgb;`));
+  };
+  return m;
+}
+const outside = () => canvas(512, 1024, (g, w, h) => { // размытый двор за стеклом
+  const q = seed(21), a = g.createLinearGradient(0, 0, 0, h); a.addColorStop(0, '#9cc6f4'); a.addColorStop(0.7, '#d5e6f6'); a.addColorStop(0.88, '#fff3da'); a.addColorStop(1, '#8d8a4a'); g.fillStyle = a; g.fillRect(0, 0, w, h); g.filter = 'blur(16px)';
+  for (let i = 0; i < 60; i++) { const y = h * (0.9 + q() * 0.1); g.fillStyle = ['#7f9a3e', '#a8b552', '#5e7c35', '#d4c766'][i % 4]; g.globalAlpha = 0.5; g.beginPath(); g.arc(q() * w, y, 10 + q() * 30, 0, 7); g.fill(); } });
 
-  const ft = tiles(); ft.wrapS = ft.wrapT = THREE.RepeatWrapping; ft.repeat.set((HX * 2 + 4) / 28, (HZ * 2 + 4) / 28); const floor = mesh(new THREE.PlaneGeometry(HX * 2 + 4, HZ * 2 + 4), M('#fff', 0.38, { map: ft })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
-  // стены: сзади шкафы, по бокам обои с плинтусом, холодильник слева
-  const paper = canvas(256, 256, (g) => { g.fillStyle = '#e9b44c'; g.fillRect(0, 0, 256, 256); g.fillStyle = '#f4cb74'; for (let i = 0; i < 4; i++) g.fillRect(i * 64, 0, 30, 256); g.fillStyle = '#c9742e'; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { g.beginPath(); g.arc(i * 64 + 15, j * 64 + (i % 2) * 32 + 16, 6, 0, 7); g.fill(); } }, [7, 5]);
-  const wallM = M('#fff', 0.9, { map: paper }), skirt = M('#fff4df', 0.5);
-  const wall = (len, x, z, ry) => { const w = mesh(new THREE.PlaneGeometry(len, 50), wallM, x, 25, z); w.rotation.y = ry; const s = box(len, 3.4, 0.9, skirt, 0.2); s.position.set(x, 1.6, z); s.rotation.y = ry; s.receiveShadow = true; scene.add(w, s); };
-  wall(HZ * 2 + 4, -HX - 0.9, 0, Math.PI / 2); wall(HZ * 2 + 4, HX + 0.9, 0, -Math.PI / 2); wall(HX * 2 + 4, 0, HZ + 0.9, Math.PI);
-  const door = M('#2f7a72', 0.35), dk = M('#1c2a2a', 0.9), brass = M('#e0b04a', 0.25, { metalness: 0.9 }); const kick = mesh(new THREE.BoxGeometry(HX * 2 + 4, 4, 1), dk, 0, 2, -HZ - 1.6); scene.add(kick);
-  for (let i = 0; i < 4; i++) { const x = -25.5 + i * 17, d = box(16.4, 34, 1.6, door, 0.3); d.position.set(x, 21.5, -HZ - 0.9); const p = box(12, 28, 0.5, M('#38897f', 0.35), 0.2); p.position.set(x, 21.5, -HZ - 0.05); const h = mesh(new THREE.CapsuleGeometry(0.4, 5, 6, 14), brass, x + (i % 2 ? -7 : 7), 22, -HZ + 0.8); scene.add(d, p, h); }
+/** bake: запечённый свет; без него мир годится только как геометрия для tools/bake.js */
+export function makeWorld(bake) {
+  const scene = new THREE.Scene(); scene.background = new THREE.Color('#2a1a10');
+  const sun = new THREE.DirectionalLight(SUN_C, SUN_I), dir = SUN; sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 24, bottom: -24, near: 1, far: 120 }); sun.shadow.normalBias = 0.02; sun.shadow.bias = -0.0005; sun.shadow.radius = 2.2; scene.add(sun, sun.target);
+  const flash = new THREE.PointLight('#ffa040', 0, 30, 1.7); scene.add(flash);
+  const W = { oak: M('#fff', 0.42, { map: wood('#a8622f', '#5a2c11', [2, 6]) }), dark: M('#fff', 0.45, { map: wood('#5f7f86', '#2a434a', [1, 6]) }) };
+
+  const floor = mesh(new THREE.PlaneGeometry(FLOOR.w, FLOOR.d), floorMat(bake)); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; floor.userData.albedo = [0.56, 0.34, 0.2]; scene.add(floor);
+  const H = 120, paper = canvas(256, 256, (g) => { g.fillStyle = '#dfa83f'; g.fillRect(0, 0, 256, 256); g.fillStyle = '#ecc06a'; for (let i = 0; i < 4; i++) g.fillRect(i * 64, 0, 30, 256); g.fillStyle = '#b9652a'; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { g.beginPath(); g.arc(i * 64 + 15, j * 64 + (i % 2) * 32 + 16, 6, 0, 7); g.fill(); } }, [1, 1]);
+  const wallM = M('#fff', 0.92, { map: paper }), skirt = G(M('#efe3cb', 0.38), 0.6, 0.14, 0.02), add = (...o) => { for (const q of o) { q.traverse((k) => { k.receiveShadow = true; }); scene.add(q); } };
+  const wall = (len, x, y, h, z, ry) => { const g = new THREE.PlaneGeometry(len, h), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * len / 10, uv.getY(i) * h / 10); const w = mesh(g, wallM, x, y + h / 2, z); w.rotation.y = ry; add(w); };
+  const plinth = (len, x, z, ry) => { const s = box(len, 3.1, 0.7, skirt, 0.18), t = box(len, 0.5, 1, skirt, 0.2), c = new THREE.Group(); s.position.y = 1.55; t.position.y = 0.25; c.add(s, t); c.position.set(x, 0, z); c.rotation.y = ry; add(c); };
+  wall(HZ * 2 + 4, HX + 0.9, 0, H, 0, -Math.PI / 2); plinth(HZ * 2 + 4, HX + 0.9, 0, -Math.PI / 2); wall(HX * 2 + 4, 0, 0, H, HZ + 0.9, Math.PI); plinth(HX * 2 + 4, 0, HZ + 0.9, Math.PI); wall(HX * 2 + 4, 0, 56, H - 56, -HZ - 0.9, 0);
+  const ceil = mesh(new THREE.PlaneGeometry(FLOOR.w, FLOOR.d), M('#f3ead8', 0.95), 0, H, 0); ceil.rotation.x = Math.PI / 2; add(ceil);
+  // три балконные двери: источник всего света
+  const X = -HX - 0.9, pane = M('#f4ead6', 0.32), sky = new THREE.MeshBasicMaterial({ map: outside(), color: new THREE.Color(5.2, 5.4, 6), fog: false }), O = DOOR.half + 0.7;
+  for (const z of [-DOOR.step, 0, DOOR.step]) {
+    const bar = (w, h, y, dz, dx = 0.9) => { const b = box(dx, h, w, pane, 0.14); b.position.set(X, y, z + dz); add(b); };
+    bar(0.8, DOOR.y1, DOOR.y1 / 2, -DOOR.half - 0.3, 1.5); bar(0.8, DOOR.y1, DOOR.y1 / 2, DOOR.half + 0.3, 1.5); bar(0.84, DOOR.y1, DOOR.y1 / 2, 0, 1.3); bar(DOOR.half * 2, DOOR.y0, DOOR.y0 / 2, 0); for (const k of [-1, 1]) { const p = box(0.5, DOOR.y0 * 0.55, DOOR.half * 0.72, pane, 0.2); p.position.set(X + 0.45, DOOR.y0 * 0.5, z + k * DOOR.half * 0.5); add(p); }
+    for (let y = DOOR.y0 + DOOR.bar; y < DOOR.y1; y += DOOR.bar) bar(DOOR.half * 2, 0.48, y, 0, 0.7);
+    const g = mesh(new THREE.PlaneGeometry(DOOR.half * 2, DOOR.y1), sky, X - 0.6, DOOR.y1 / 2, z); g.rotation.y = Math.PI / 2; g.userData.sky = true; scene.add(g);
+    const kn = mesh(new THREE.SphereGeometry(0.55, 20, 14), M('#d9a441', 0.22, { metalness: 1 }), X + 1.3, 37, z - 1); add(kn);
+  }
+  for (const [a, b] of [[-HZ - 2, -DOOR.step - O], [-DOOR.step + O, -O], [O, DOOR.step - O], [DOOR.step + O, HZ + 2]]) { wall(b - a, X, 0, H, (a + b) / 2, Math.PI / 2); plinth(b - a, X, (a + b) / 2, Math.PI / 2); }
+  wall(HZ * 2 + 4, X, DOOR.y1, H - DOOR.y1, 0, Math.PI / 2);
+  const door = G(M('#1f6a5f', 0.3), 0.8, 0.16, 0.02), dk = G(M('#23211e', 0.62), 0.7, 0.8, 0.02), brass = M('#d9a441', 0.24, { metalness: 1 }), kick = mesh(new THREE.BoxGeometry(HX * 2 + 4, 4, 1), dk, 0, 2, -HZ - 1.6); add(kick);
+  for (let i = 0; i < 4; i++) { const x = -25.5 + i * 17, d = box(16.6, 52, 1.6, door, 0.3); d.position.set(x, 30, -HZ - 0.9); const fr = [[0, 5.9, 11.9, 1.5], [0, 54, 11.9, 1.5], [-6.6, 30, 1.5, 49.6], [6.6, 30, 1.5, 49.6]].map(([dx, y, w, h]) => { const b = box(w, h, 0.5, door, 0.2); b.position.set(x + dx, y, -HZ - (dx ? 0 : 0.04)); return b; }); const h = mesh(new THREE.CapsuleGeometry(0.4, 5, 6, 14), brass, x + (i % 2 ? -6.6 : 6.6), 27, -HZ + 1); add(d, ...fr, h); }
+  const top = box(36, 2.4, 25, W.oak, 0.5); top.position.set(0, 61, 1.5); add(top); for (const [w, d, z] of [[24, 1.2, -5], [24, 1.2, 8]]) { const a = box(w, 5, d, W.oak, 0.2); a.position.set(0, 57, z); add(a); }
 
   const posts = [];
   for (const s of SOLID) { const g = new THREE.Group(); g.position.set(s.x, 0, s.z); THING[s.kind](g, s, W); g.traverse((o) => { if (o.isMesh) { o.castShadow = !o.isInstancedMesh; o.receiveShadow = true; } }); scene.add(g);
-    if (s.h > 40) { const ms = []; g.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); ms.push(o.material); } }); posts.push({ s, ms, k: 1 }); } }
+    if (s.h > 40) { const ms = []; g.traverse((o) => { if (o.isMesh) { const b = o.material; o.material = b.clone(); o.material.onBeforeCompile = b.onBeforeCompile; o.material.transparent = true; o.renderOrder = -1; ms.push(o.material); } }); posts.push({ s, ms, k: 1 }); } }
   // мелочи на полу, сквозь них можно ходить
   const q = seed(12), pea = new THREE.InstancedMesh(new THREE.SphereGeometry(0.2, 12, 8), M('#6da83a', 0.5), 26), rice = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.06, 0.26, 3, 8), M('#fff8e6', 0.5), 160), o = new THREE.Object3D();
   for (const [im, n, y] of [[pea, 26, 0.2], [rice, 160, 0.06]]) { for (let i = 0; i < n; i++) { o.position.set((q() * 2 - 1) * (HX - 1), y, (q() * 2 - 1) * (HZ - 1)); o.rotation.set(1.57, 0, q() * 6); o.updateMatrix(); im.setMatrixAt(i, o.matrix); } im.castShadow = im.receiveShadow = true; scene.add(im); }
-  scene.add(new THREE.HemisphereLight('#ffe8c9', '#8a5a38', 0.75));
-  return { scene, sun, dir, flash, posts };
+  // снимок комнаты для отражений: делается один раз, когда свет уже на месте
+  const reflect = (renderer) => { const g = new THREE.PMREMGenerator(renderer), tiny = new THREE.Scene(); tiny.background = new THREE.Color(0.3, 0.2, 0.13); scene.environment = g.fromScene(tiny).texture; renderer.shadowMap.enabled = false; scene.position.y = -6; scene.updateMatrixWorld(true); const t = g.fromScene(scene, 0.008, 0.1, 300).texture; scene.position.y = 0; scene.updateMatrixWorld(true); scene.environment = t; renderer.shadowMap.enabled = true; };
+  return { scene, sun, dir, flash, posts, reflect };
 }

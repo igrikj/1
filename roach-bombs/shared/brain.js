@@ -1,6 +1,6 @@
 // Мозги: обычные тараканы толпы и подсадные, которые играют как люди.
-import { CFG, BTN } from '../shared/config.js';
-import { HX, HZ, FOODS, clear, free, near, R } from '../shared/map.js';
+import { CFG, BTN } from './config.js';
+import { HX, HZ, FOODS, clear, free, near, R } from './map.js';
 
 const NODES = [];
 for (let x = -HX + 3; x < HX - 1; x += 4) for (let z = -HZ + 3; z < HZ - 1; z += 4) if (free(x, z, R + 0.5)) NODES.push([x, z]);

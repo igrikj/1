@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Game } from '../server/game.js';
+import { Game } from '../shared/game.js';
 import { CFG, ACT, BTN } from '../shared/config.js';
 import { FOODS, free } from '../shared/map.js';
 const mk = (n = 3, o = {}) => new Game({ seed: 7, people: Array.from({ length: n }, (_, i) => ({ id: i + 1, name: 'И' + (i + 1) })), ...o });
