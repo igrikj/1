@@ -27,8 +27,9 @@ import { Slipper } from './boss.js';
 const $ = (i) => document.getElementById(i), M = THREE.MathUtils, V3 = THREE.Vector3;
 const BAND = 0.60, WARN = 0.38, SPAWN = 2.3, GONE = -0.5, LANE = 0.70, ARC = 0.667;      // LANE/ARC — перевод «дорожек» узоров в углы большого мяча
 const W0 = 0.92, W1 = 1.78, JT = 0.76, JH = 1.42, DUCK = 0.66;
+const LAND = 1.0;                                                   // всё, что падает сверху, лежит на мяче минимум за столько секунд до таракана
 const LIFE = 50, MAXL = 5;                                         // столько крошек стоит жизнь; больше пяти не копится
-const LOCK = { tile: 1.15, spikes: 0.95 };                          // на каком расстоянии плитка или иголки уже не передумают
+const LOCK = { tile: 1.15, spikes: 1.25 };                          // на каком расстоянии плитка или иголки уже не передумают
 const HW = 0.058, HD = 0.05, TALL = 2.5, LOW = 1.85;
 const KIND = {                    // полуширина, полудлина (рад), низ, верх, что делать (j — прыгать, d — пригнуться, a — обходить, s — не опасно)
   pebble: [0.087, 0.067, 0, 0.42, 'a'], twig: [0.267, 0.03, 0, 0.3, 'j'], bug: [0.087, 0.087, 0, 0.45, 'a'], fly: [0.125, 0.087, 2.0, 3.0, 'd'],
@@ -265,7 +266,7 @@ function play(dt) {
     if (SOFT[o.kind]) { SOFT[o.kind](o); continue; } if (!o.on || o.vh > 0.4) continue;
     if (o.kind === 'gum') { if (!G.air) { o.used = true; G.gum = 1.25; audio.gum(); hint('gum', 'Жвачка — липко!'); } continue; }
     if (o.kind === 'water') { if (!G.air) { o.used = true; G.wet = 1.8; audio.water(); hint('wet', 'Скользко — держись!'); for (const p of footP) fx.burst(12, 3, p, 3, { size: 0.16, color: [0.5, 0.85, 1.1], up: 2.4, g: 11 }); } continue; }
-    if (G.bub <= 0 && G.safe <= 0 && !W.hold && G.h + tall > o.lo + 0.05 && G.h < o.hi - 0.04) { o.used = true; if (lose(o.kind)) return; continue; }
+    if (G.bub <= 0 && G.safe <= 0 && !W.hold && G.h + tall > o.lo + 0.05 && G.h < o.hi - 0.04) { o.used = true; if (o.free) { bam('ОЙ!'); audio.bonk(); G.shake = Math.max(G.shake, 0.4); hint('letters', 'Через буквы надо прыгать'); continue; } if (lose(o.kind)) return; continue; }
   }
   G.streakT -= dt;
   if (!md.edge) G.phi = M.clamp(G.phi, -0.56, 0.56); else if (G.pull <= 0 && Math.abs(G.phi) > BAND) { if (!G.god) { if (lose('fall')) return; if (G.pull <= 0) G.phi = Math.sign(G.phi) * BAND * 0.97; } else if (G.god) G.phi = Math.sign(G.phi) * BAND * 0.98; else { die('fall'); return; } }
@@ -285,7 +286,8 @@ function play(dt) {
 }
 /** Собственная жизнь препятствий: падают, скачут, мигают, катятся. */
 function behave(o, dt) {
-  if (o.vh > 0) { if ((o.fd -= dt) < 0 && o.al < 1.9) { const v = o.kind === 'meteor' ? 15 : 19; o.vh -= dt * v; if (o.kind === 'meteor' && Math.random() < 0.6) { place(dummy, o.al, o.phi, o.vh + 0.6); fx.emit(2, dummy.position, { x: M.randFloatSpread(1), y: 5, z: 0 }, { size: 0.7, life: 0.45, color: [2.2, 0.8, 0.15], g: -2 }); } if (o.vh <= 0) { o.vh = 0; place(dummy, o.al, o.phi, 0.1); const mt = o.kind === 'meteor'; G.shake = Math.max(G.shake, mt ? 0.42 : 0.2); audio.land(); fx.burst(mt ? 10 : 4, 2, dummy.position, mt ? 4 : 2, { size: 0.7, life: 0.6, color: mt ? [0.8, 0.75, 0.45] : [0.8, 0.85, 1], g: 2 }); } } }
+  if (o.vh > 0) { if (!o.fv) { const T = (o.al - o.hd) / (G.om + o.own) - LAND; o.fd = M.clamp(T - 0.3, 0, o.fd); o.fv = Math.max(o.kind === 'meteor' ? 15 : 19, o.vh / Math.max(0.2, T - o.fd)); }
+    if ((o.fd -= dt) < 0) { o.vh -= dt * o.fv; if (o.kind === 'meteor' && Math.random() < 0.6) { place(dummy, o.al, o.phi, o.vh + 0.6); fx.emit(2, dummy.position, { x: M.randFloatSpread(1), y: 5, z: 0 }, { size: 0.7, life: 0.45, color: [2.2, 0.8, 0.15], g: -2 }); } if (o.vh <= 0) { o.vh = 0; place(dummy, o.al, o.phi, 0.1); const mt = o.kind === 'meteor'; G.shake = Math.max(G.shake, mt ? 0.42 : 0.2); audio.land(); fx.burst(mt ? 10 : 4, 2, dummy.position, mt ? 4 : 2, { size: 0.7, life: 0.6, color: mt ? [0.8, 0.75, 0.45] : [0.8, 0.85, 1], g: 2 }); } } }
   if (o.kind === 'flea') { o.ph += dt * 5.2; o.vh = Math.abs(Math.sin(o.ph)) * 1.15; o.lo = o.vh; o.hi = o.vh + 0.75; }
   if (o.kind === 'button') { o.phi += o.vx * dt; if (Math.abs(o.phi) > 0.56) o.vx = -Math.sign(o.phi) * Math.abs(o.vx); }
   if (o.kind === 'tile' || o.kind === 'spikes') { const was = o.on; if (o.al > LOCK[o.kind]) o.on = ((W.beat / (o.kind === 'tile' ? 0.5 : 0.85) + o.ph * 1.0) | 0) % 2 === 0; else o.on = o.fin; if (o.on && !was && o.al < LOCK[o.kind] + 0.06) audio.duck(); }
@@ -299,18 +301,24 @@ const SOFT = {
 function wpos(o, v) { place(dummy, o.al, o.phi, o.h); return v.copy(dummy.position); }
 
 function autopilot(dt) {
-  let tgt = G.goal ?? (G.mod.lanes ? G.raw : 0), act = null;
+  // G.react — играть как человек: видеть только то, что уже легло и на экране, и отвечать с задержкой (для проверки честности)
+  const re = G.react || 0; if (re) { for (const o of obs) { o.seen = o.al < 1.5 && !(o.fall && o.vh > 0.3) && !(LOCK[o.kind] && o.al > LOCK[o.kind]) ? (o.seen || 0) + dt : 0; } if (G.goal !== G.goalWas) { G.goalAge = Math.abs((G.goal ?? 9) - (G.goalWas ?? 9)) > 0.15 ? 0 : G.goalAge; G.goalWas = G.goal; } G.goalAge = (G.goalAge || 0) + dt; }
+  const goal = re && G.goalAge < re ? null : G.goal;
+  // человек, увернувшись, стоит где встал, а к середине возвращается, только когда впереди пусто
+  if (re && !obs.some((o) => !o.used && o.act !== 's' && o.al > -0.15 && o.al < 1.3)) G.stay = 0;
+  let tgt = goal ?? (G.mod.lanes ? G.raw : re ? G.stay || 0 : 0), act = null;
   for (const o of obs) {
-    if (o.used || o.al < -0.1 || o.al > 0.95 || o.act === 's' || o.fin === false) continue; const w = o.hw + HW + 0.03, tt = (o.al - o.hd - HD) / (G.om + o.own);
+    if (re && !(o.seen >= re)) continue;
+    if (o.used || o.al < -0.1 || o.al > (re ? 1.3 : 0.95) || o.act === 's' || o.fin === false) continue; const w = o.hw + HW + 0.03, tt = (o.al - o.hd - HD) / (G.om + o.own);
     const op = o.phi + (o.vx || 0) * Math.max(0, tt);
     if (Math.abs(op - G.phi) < w || Math.abs(o.phi - G.phi) < w) {
       if (o.act === 'd') { if (tt < 0.12) act = 'duck'; } else if (o.act === 'j') { if (tt < 0.13) act = 'jump'; }
-      else { let best = null; for (const c of [op + w + 0.05, op - w - 0.05, -0.42, -0.21, 0, 0.21, 0.42]) { if (Math.abs(c) > 0.47) continue; if (obs.some((q) => !q.used && q.act === 'a' && q.fin !== false && Math.abs(q.al - o.al) < 0.32 && Math.abs(q.phi - c) < q.hw + HW + 0.015)) continue; if (best === null || Math.abs(c - G.phi) < Math.abs(best - G.phi)) best = c; } if (best !== null && G.goal == null) tgt = best; if (tt < 0.1 && o.hi < 1.15) act = 'jump'; }
+      else { let best = null; for (const c of [op + w + 0.05, op - w - 0.05, -0.42, -0.21, 0, 0.21, 0.42]) { if (Math.abs(c) > 0.47) continue; if (obs.some((q) => !q.used && q.act === 'a' && q.fin !== false && Math.abs(q.al - o.al) < 0.32 && Math.abs(q.phi - c) < q.hw + HW + 0.015)) continue; if (best === null || Math.abs(c - G.phi) < Math.abs(best - G.phi)) best = c; } if (best !== null && goal == null) tgt = best; if (tt < 0.1 && o.hi < 1.15) act = 'jump'; }
       break;
     }
   }
-  if (act === 'jump') jump(); if (act === 'duck' && G.duck < 0.15) duck();
-  if (G.mod.lanes) G.raw = tgt; else G.phi += M.clamp((tgt - G.phi) * (W.cur?.id === 'slipper' ? 7 : 5), -1.3, 1.3) * dt;
+  if (re) G.stay = tgt; if (act === 'jump') jump(); if (act === 'duck' && G.duck < 0.15) duck();
+  if (G.mod.lanes) G.raw = tgt; else G.phi += M.clamp((tgt - G.phi) * (re ? 9 : W.cur?.id === 'slipper' ? 7 : 5), re ? -2.2 : -1.3, re ? 2.2 : 1.3) * dt;
 }
 
 function dying(dt) {
@@ -445,7 +453,7 @@ async function boot() {
     dust: (x, big) => { place(dummy, 0, x, 0.1); fx.burst(big ? 22 : 16, 2, dummy.position, 5, { size: 1.0, life: 0.6, color: [0.95, 0.85, 0.7], g: 1 }); if (big) fx.burst(14, 1, dummy.position, 5, { size: 0.6, color: [2, 1.5, 0.4], g: 3, up: 3 }); }, fluff: (p) => fx.burst(2, 2, p, 2.5, { size: 0.9, life: 0.9, color: [1.1, 1.0, 0.9], g: 0.5 }),
     rain: (w) => { fx.emit(3, { x: M.randFloatSpread(9), y: 13, z: M.randFloatSpread(5) }, { x: w * 22, y: -17, z: 0 }, { size: 0.10, life: 0.7, color: [0.5, 0.8, 1.2], g: 6, drag: 0 }); }, rally, SPAWN, spawn, ui: UI, say, hint, bam, show, launch, strike, die, clear: clearObs, skins, dog, drum, floor, gfx, ball, audio, roach, fx, look: (l, now) => gfx.look(l, now || G.state !== 'play'), seen: (id) => { const w = store.get('worlds', {}); w[id] = 1; store.set('worlds', w); },
     bounce: (k) => { roachU.uBounce.value.set(...({ tennis: [0.32, 0.5, 0.06], orange: [0.62, 0.26, 0.03], hedgehog: [0.3, 0.19, 0.1], disco: [0.35, 0.16, 0.55], egg: [0.5, 0.43, 0.32], planet: [0.26, 0.3, 0.14], chick: [0.62, 0.42, 0.04], drum: [0.28, 0.38, 0.5], globe: [0.1, 0.28, 0.55], meatball: [0.35, 0.14, 0.05], toon: [0.3, 0.45, 0.1], flat: [0.08, 0.2, 0.5] }[k] || [0.3, 0.3, 0.3])); gfx.scene.environment = k === 'tennis' ? gfx.envs.green : gfx.envs.plain; },
-    setBg: (b) => { if (papers[b]) { gfx.fine(false); gfx.bg = papers[b]; gfx.bg.first = true; return; } gfx.fine(b === 'space' || b === 'credits'); gfx.bg = b === 'space' ? spaceBg : b === 'credits' ? credBg : b === 'court' ? gfx.court : null; if (gfx.bg) gfx.bg.first = true; }, mark: (i, phi, k, bad, sz) => { const m = marks[i]; m.visible = phi !== null; m.sz = sz || 1; m.material.color.setRGB(...(bad ? [2.6, 0.25, 0.10] : [1.2, 2.2, 0.5])); if (phi !== null) m.phi = phi; else m.k = 0; }, logHit: (k) => { G.hits = (G.hits || 0) + 1; G.log?.push([+G.time.toFixed(2), k]); },
+    setBg: (b) => { if (papers[b]) { gfx.fine(false); gfx.bg = papers[b]; gfx.bg.first = true; return; } gfx.fine(b === 'space' || b === 'credits'); gfx.bg = b === 'space' ? spaceBg : b === 'credits' ? credBg : b === 'court' ? gfx.court : null; if (gfx.bg) gfx.bg.first = true; }, mark: (i, phi, k, bad, sz) => { const m = marks[i]; m.visible = phi !== null; m.sz = sz || 1; m.material.color.setRGB(...(bad === 'aim' ? [2.4, 1.5, 0.15] : bad ? [2.8, 0.15, 0.08] : [1.2, 2.2, 0.5])); if (phi !== null) m.phi = phi; else m.k = 0; }, logHit: (k) => { G.hits = (G.hits || 0) + 1; G.log?.push([+G.time.toFixed(2), k]); },
     shards: () => { for (let i = 0; i < 34; i++) { const a = Math.random() * 6.28, u = Math.random(), r = R * 1.02; _v.set(Math.cos(a) * r * Math.sqrt(1 - u * u), u * r, Math.sin(a) * r * Math.sqrt(1 - u * u)); fx.emit(4, _v, { x: _v.x * 1.6, y: 3 + Math.random() * 6, z: _v.z * 1.6 }, { size: 0.9 + Math.random() * 0.9, life: 1.5, color: [0.95, 0.84, 0.68], g: 13, spin: 9, drag: 0.4 }); } },
     foamFx: (one) => { _v.set(M.randFloatSpread(7), R + 1 + Math.random() * 7, -4 - Math.random() * 6 + (one ? 0 : 5)); fx.emit(2, _v, { x: M.randFloatSpread(1), y: 0.6, z: 1.5 }, { size: 0.5 + Math.random() * 1.1, life: 1.8, color: [1.1, 1.2, 1.3], g: -0.3 }); },
     fire: () => { const a = M.randFloatSpread(2.2), r = R * 1.02; fx.emit(2, { x: Math.sin(a) * r, y: Math.cos(a) * r * 0.9 - 0.6, z: 2 - Math.random() * 3 }, { x: Math.sin(a) * 2, y: 7 + Math.random() * 5, z: -4 }, { size: 1.4, life: 0.5, color: [2.6, 0.85, 0.12], g: -3 }); } }); gfx.scene.add(props.crumbs); streams = new Streams(gfx.scene); fx = new Fx(gfx.scene); racket = makeRacket(); gfx.scene.add(racket);

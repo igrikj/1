@@ -50,14 +50,16 @@ export function makeWorlds(A) {
       enter() { A.audio.beat(true); A.gfx.court.u.uDisco.value = 1; A.hint('disco', 'Скользко! Красное бьёт током'); }, leave() { A.audio.beat(false); A.gfx.court.u.uDisco.value = 0; },
       pattern(d) { if (rnd() < 0.75) { const s = [-0.42, -0.14, 0.14, 0.42], a = this.a = M.clamp((this.a ?? 1) + pick([-1, 0, 1]), 0, 2); s.forEach((p, i) => put('tile', p, 0, 0, { fin: i !== a && i !== a + 1, ph: i })); crumbs((s[a] + s[a + 1]) / 2, 4, -0.1); return 1.1; } const p = rp(0.3); crumbs(p, 7, 0, arc(1.2)); return 0.8; } },
 
-    credits: { time: 15.5, look: 'void', skin: 'tennis', bg: 'credits', mod: { wind: false, drift: 0.6 },
-      enter() { A.show('hud', false); A.ui.fin(1); A.audio.sad(); this.st = 0; this.jk = false; G.gap = 9; A.roach.face = 'scream'; G.faceT = 2.4; },
+    credits: { time: 17, look: 'void', skin: 'tennis', bg: 'credits', mod: { wind: false, drift: 0.5, speed: 0.78 },
+      enter() { A.show('hud', false); A.ui.fin(1); A.audio.sad(); this.st = 0; this.jk = this.first = false; G.gap = 9; A.roach.face = 'scream'; G.faceT = 2.4; },
       leave() { A.ui.fin(0); },
       // круг света сжался на таракане — через полторы секунды выясняется, что это шутка; тап открывает сразу
       jump() { if (this.st === 0 && W.t > 0.8) { W.t = Math.max(W.t, 2.7); return true; } return false; },
       update() { if (this.st === 0) { A.ui.iris(); if (W.t > 1.55 && !this.jk) { this.jk = true; A.ui.joke(); A.audio.pop(); A.roach.face = 'happy'; G.faceT = 1.6; } }
-        if (this.st === 0 && W.t > 2.7) { this.st = 1; G.shake = 0.4; A.audio.whoosh(); A.ui.fin(2); A.show('hud', true); word('КОНЕЦ', 1.75); G.gap = G.om * 1.5; A.audio.court(); } W.cred = Math.max(0, (W.t - 2.2) / 13); if (this.st === 1 && W.t > 14.3) { this.st = 2; A.audio.bark(); A.say('ГАВ!'); } },
-      pattern() { if (rnd() < 0.45) { word(pick(['ТИТРЫ', 'ФИНАЛ', 'СТОП', 'КОНЕЦ', 'УХОДИ', 'ХВАТИТ']), 2.15); return 1.35; } const a = rp(), L = 'АБВГДЖКМНПРСТФХЯ'; put('letter', a, 0, 0, { ch: pick(L), fall: true, face: rp(0.5) }); put('letter', other(a), 0.1, 0, { ch: pick(L), fall: true, face: rp(0.5) }); crumbs(rp(), 4, 0.25); return 0.95; } },
+        if (this.st === 0 && W.t > 2.7) { this.st = 1; G.shake = 0.4; A.audio.whoosh(); A.ui.fin(2); A.show('hud', true); G.gap = 9; A.audio.court(); }
+        // сначала экран полностью открывается, потом падает первое слово — оно никого не ранит
+        if (this.st === 1 && W.t > 3.5 && !this.first) { this.first = true; word('КОНЕЦ', A.SPAWN, true); A.say('Прыгай через буквы!'); G.gap = G.om * 1.7; } W.cred = Math.max(0, (W.t - 2.2) / 13); if (this.st === 1 && W.t > 15.8) { this.st = 2; A.audio.bark(); A.say('ГАВ!'); } },
+      pattern() { if (rnd() < 0.45) { word(pick(['ТИТРЫ', 'ФИНАЛ', 'СТОП', 'КОНЕЦ', 'УХОДИ', 'ХВАТИТ']), A.SPAWN); return 1.35; } const a = rp(), L = 'АБВГДЖКМНПРСТФХЯ'; put('letter', a, 0, 0, { ch: pick(L), fall: true, face: rp(0.5) }); put('letter', other(a), 0.1, 0, { ch: pick(L), fall: true, face: rp(0.5) }); crumbs(rp(), 4, 0.25); return 0.95; } },
 
     dog: { num: 3, name: 'Пасть собаки', time: 23, look: 'mouth', skin: 'tennis', set: 'dog', mod: { wind: false, drift: 0.8, zoom: 0.10 },
       enter() { this.path = path(() => 95 + Math.abs(Math.sin(W.t * 6)) * 14, 300, 120); this.in = false; this.ch = [6.2, 10.6, 14.8, 18.6].map((t) => ({ t, g: (rnd() * 6) | 0, s: 0 })); this.toss = [8.4, 16.7]; this.open = 0.8; A.dog.root.position.z = -150; A.roach.play('peek', 0.1, { once: true }); A.roach.face = 'scream'; G.peekT = 1.2; G.gap = 9; A.audio.bark(); },
@@ -109,30 +111,30 @@ export function makeWorlds(A) {
       leave() { A.ball.u.uPos.value.set(0, 0, 0); G.goal = null; G.edgeV = null; },
       pattern(d) { const r = rnd(), a = rp(0.4); if (r < 0.4) { put('twig', this.bx + rp(0.1), 0, 0, { s: 1 }); return 1.3; } if (r < 0.65) { put('pebble', this.bx + 0.33); put('pebble', this.bx - 0.33, 0.1); return 1.15; } crumbs(this.bx, 6, 0, null, rp(0.03)); return 1.0; } },
 
-    space: { num: 5, name: 'Слишком сильно', time: 27, look: 'space', skin: 'planet', bg: 'space', mod: { jt: 1.75, jh: 3.0, wind: false, drift: 0.45, zoom: 0.14, run: 0.62, blow: 0.12, speed: 0.92 },
+    space: { num: 5, name: 'Слишком сильно', time: 27, look: 'space', skin: 'planet', bg: 'space', mod: { jt: 1.75, jh: 3.0, wind: false, drift: 0.45, zoom: 0.14, run: 0.62, blow: 0.12, speed: 0.84 },
       enter() { G.gap = G.om * 0.9; this.hot = false; A.hint('space', 'Невесомость: прыжок длинный'); A.audio.space(true); },
       update(dt) { const left = this.time - W.t; if (left < 2.6) { if (!this.hot) { this.hot = true; A.say('Падаем домой!'); A.audio.spinUp(); } const h = 1 - left / 2.6; A.skins.U.uHeat.value = h; G.shake = Math.max(G.shake, 0.25 * h); for (let i = 0; i < 3; i++) if (rnd() < h) A.fire(); } },
       leave() { A.audio.space(false); },
       blocked(ta) { return ta + W.t > this.time - 1.6; },
       pattern(d) { const r = rnd(), a = rp();
         if (r < 0.34) { put('crater', a); crumbs(a, 7, -0.42, arc(2.9), 0, 0.16); return 1.5; }
-        if (r < 0.62) { put('meteor', a, -0.25, 0, { fall: true }); if (rnd() < 0.6) put('meteor', other(a), 0.05, 0, { fall: true }); A.hint('meteor', 'Метеориты!'); return 1.2; }
+        if (r < 0.62) { put('meteor', a, 0, 0, { fall: true }); if (rnd() < 0.6) put('meteor', other(a), 0.18, 0, { fall: true }); A.hint('meteor', 'Метеориты!'); return 1.2; }
         if (r < 0.84) { put('sat', rp(0.12)); crumbs(rp(0.2), 5, -0.14); A.hint('sat', 'Спутник! Пригнись'); return 1.2; } crumbs(rp(0.3), 9, 0, arc(2.6), rp(0.03), 0.17); return 1.3; } },
   };
 
   // -------------------------------------------------------------- телевизор
   const CH = {
-    silent: { no: 3, name: 'Немое кино', T: 7.4, mode: 1, skin: 'tennis', bg: 'court', look: 'day', mod: { speed: 1.22, run: 1.45 }, song: 'silent',
+    silent: { no: 3, name: 'Немое кино', T: 7.4, mode: 1, skin: 'tennis', bg: 'court', look: 'day', mod: { speed: 1.04, run: 1.5 }, song: 'silent',
       sub: ['— Какая прыть!', '— Осторожно, сударь, банан!', '— Ах, торт!', '(драматичная музыка)'],
       pattern() { const r = rnd(), a = rp(); if (r < 0.3) { put('banana', a); put('bomb', other(a), 0.05); return 1.05; } if (r < 0.6) { put('cake', rp(0.25)); crumbs(rp(0.3), 4, 0.1); return 1.15; } if (r < 0.8) { put('bomb', a); put('bomb', other(a), 0.12); return 1.05; } put('twig', rp(0.2), 0, 0, { s: 1.05 }); return 1.1; } },
     pixel: { no: 8, name: '8 бит', T: 7.6, mode: 2, skin: 'toon', bg: 'pixel', look: 'studio', mod: { lanes: 1, wind: false, drift: 0, edge: false }, song: 'pixel', sub: ['Ход конём: только по дорожкам'],
       pattern() { const L = [-0.4, -0.2, 0, 0.2, 0.4], g = (rnd() * 5) | 0, two = rnd() < 0.6 ? (g + pick([1, 4])) % 5 : g; L.forEach((p, i) => { if (i !== g && i !== two) put('block', p); }); crumbs(L[g], 4, 0.08); return 1.15; } },
-    weather: { no: 11, name: 'Прогноз погоды', T: 9, skin: 'globe', bg: 'weather', look: 'studio', mod: { edge: true, drift: 0.7 }, sub: ['Сегодня ветрено. Местами — очень', 'Грозы бьют туда, где кружок', 'Возможны осадки в виде тараканов'],
-      enter(c) { c.w = pick([1, -1]); c.wt = 0.8; }, update(c, t) { G.windC = 9; if (t > c.wt) { c.wt = t + 2.1; c.w = -c.w; G.windT = c.w * 0.22; } if (rnd() < 0.35) A.rain(G.wind); },
-      pattern() { const r = rnd(), a = rp(); if (r < 0.55) { put('bolt', a); if (rnd() < 0.6) put('bolt', other(a), 0.12); return 1.1; } if (r < 0.8) { put('cloud', rp(0.2)); crumbs(rp(0.3), 4); return 1.15; } put('water', a); crumbs(other(a), 5); return 0.95; } },
+    weather: { no: 11, name: 'Прогноз погоды', T: 9, skin: 'globe', bg: 'weather', look: 'studio', mod: { edge: true, drift: 0.7, speed: 0.88 }, sub: ['Сегодня ветрено. Местами — очень', 'Грозы бьют туда, где кружок', 'Возможны осадки в виде тараканов'],
+      enter(c) { c.w = pick([1, -1]); c.wt = 0.8; }, update(c, t) { G.windC = 9; if (t > c.wt) { c.wt = t + 2.1; c.w = -c.w; G.windT = c.w * 0.18; } if (rnd() < 0.35) A.rain(G.wind); },
+      pattern() { const r = rnd(), a = rp(); if (r < 0.55) { put('bolt', a); if (rnd() < 0.4) put('bolt', other(a), 0.12); return 1.1; } if (r < 0.8) { put('cloud', rp(0.2)); crumbs(rp(0.3), 4); return 1.15; } put('water', a); crumbs(other(a), 5); return 0.95; } },
     nosig: { no: 0, name: 'Нет сигнала', T: 4.4, mode: 5, mir: 1, skin: 'tennis', bg: 'court', look: 'day', mod: { wind: false, drift: 0.2 }, sub: ['Приносим извинения. Лево — это право'], pattern() { crumbs(rp(0.36), 7, 0, null, rp(0.05)); return 0.9; } },
-    cook: { no: 21, name: 'Кулинарное шоу', T: 9.6, skin: 'meatball', bg: 'kitchen', look: 'studio', mod: { wind: false, drift: 0.8 }, song: 'cook', sub: ['Берём одну большую фрикадельку', 'И шинкуем. Быстро-быстро!', 'Щепотку таракана по вкусу'],
-      enter(c) { const s = pick([1, -1]); c.k = [2.6, 6.3].flatMap((t, j) => [0, 1, 2].map((i) => ({ t: t + i * 0.62, x: (j ? -s : s) * (0.36 - i * 0.36), s: 0 }))); }, update(c, t) { knife(c, t); }, leave() { A.knife.visible = false; A.mark(0, null); G.goal = null; },
+    cook: { no: 21, name: 'Кулинарное шоу', T: 11.4, skin: 'meatball', bg: 'kitchen', look: 'studio', mod: { wind: false, drift: 0.8 }, song: 'cook', sub: ['Берём одну большую фрикадельку', 'И шинкуем. Быстро-быстро!', 'Щепотку таракана по вкусу'],
+      enter(c) { const s = pick([1, -1]); c.k = [2.8, 7.2].flatMap((t, j) => [0, 1, 2].map((i) => ({ t: t + i * 1.15, x: (j ? -s : s) * (0.36 - i * 0.36), s: 0 }))); }, update(c, t) { knife(c, t); }, leave() { A.knife.visible = false; A.mark(0, null); G.goal = null; },
       blocked: (c, ta, t) => c.k.some((k) => near(ta, k.t - t, 0.55, 0.45)),
       pattern() { const r = rnd(), a = rp(); if (r < 0.5) { put('tomato', a); put('tomato', other(a), 0.1); return 1.0; } if (r < 0.8) { put('pin', 0); crumbs(rp(0.2), 5, -0.18, arc(1.15)); return 1.1; } crumbs(a, 6); return 0.9; } },
     nature: { no: 34, name: 'Дикая природа', T: 8.6, skin: 'tennis', bg: 'nature', look: 'day', mod: {}, sub: ['Перед нами таракан. Прекрасный бегун', 'Глупый, но очень быстрый', 'Его главный враг — тапок', 'Не дышите. Он нас заметил'],
@@ -178,10 +180,10 @@ export function makeWorlds(A) {
       if (this.st === 'in') { hov(0, R + 4.3 + Math.sin(t * 3) * 0.3, 3); open = u > 1.0 && u < 1.9 ? 0.55 : 0.1; if (u > 1.0 && !this.f) { this.f = 1; A.audio.roar(); G.shake = 0.6; } if (u > 2.3) this.pick(); }
       else if (this.st === 'idle') { hov(Math.sin(t * 1.3) * 1.6, R + 4.3 + Math.sin(t * 3) * 0.35); if (u > 0.75) this.pick(); }
       else if (this.st === 'slap' || this.st === 'triple') {                              // целится тенью, замирает и шлёпает
-        const aim = this.st === 'triple' && this.k ? 0.62 : 1.05, lock = 0.40, hit = aim + lock, last = this.st === 'slap' || this.k === 2, stay = last ? 1.75 : 0.16;
+        const aim = this.st === 'triple' && this.k ? 0.62 : 1.05, lock = 0.66 * V, hit = aim + lock, last = this.st === 'slap' || this.k === 2, stay = last ? 1.75 : 0.16;
         if (u < aim) this.x += (M.clamp(G.phi, -0.46, 0.46) - this.x) * (1 - Math.exp(-dt * 6.5));
-        if (u < hit) { hov(this.x * R, R + 4.1 + (u > aim ? 0.7 : 0), 9); rx = u > aim ? -0.35 : 0.1; open = u > aim ? 0.35 : 0.12; mark = this.x; if (u > hit - 0.10) { const k = (u - hit + 0.10) / 0.10; p.y = M.lerp(R + 4.8, top(this.x), k * k); p.z = M.lerp(-2.6, -2.0, k); rx = 0; } if (u > aim) G.goal = this.x > 0 ? this.x - 0.42 : this.x + 0.42; }
-        else { if (!this.f) { this.f = 1; p.set(this.x * R, top(this.x) - 0.05, -2.0); B.bump(-9); G.shake = Math.max(G.shake, 0.85); G.sqV = -6; A.audio.slap(); A.dust(this.x); if (Math.abs(G.phi - this.x) < 0.30 && G.h < 2.2) A.lose('slipper'); }
+        if (u < hit) { hov(this.x * R, R + 4.1 + (u > aim ? 0.7 : 0), 9); rx = u > aim ? -0.35 : 0.1; open = u > aim ? 0.35 : 0.12; mark = this.x; if (u > hit - 0.10) { const k = (u - hit + 0.10) / 0.10; p.y = M.lerp(R + 4.8, top(this.x), k * k); p.z = M.lerp(-2.6, -2.0, k); rx = 0; } if (u > aim) { G.goal = this.x > 0 ? this.x - 0.42 : this.x + 0.42; if (this.lk !== this.n * 10 + this.k) { this.lk = this.n * 10 + this.k; A.audio.click(); } } }
+        else { if (!this.f) { this.f = 1; p.set(this.x * R, top(this.x) - 0.05, -2.0); B.bump(-9); G.shake = Math.max(G.shake, 0.85); G.sqV = -6; A.audio.slap(); A.dust(this.x); if (Math.abs(G.phi - this.x) < 0.25 && G.h < 2.2) A.lose('slipper'); }
           p.y = top(this.x) - 0.05; rz = -this.x; mood = last ? -0.7 : 1; open = last ? 0.05 + 0.06 * Math.abs(Math.sin(t * 17)) : 0.05;
           if (last) { p.x = this.x * R + Math.sin(t * 34) * 0.05; this.stuck = u < hit + stay - 0.25; if (this.stuck) { G.goal = this.x * 0.92; if (this.f === 1 && u > hit + 0.15) { this.f = 2; A.hint('stomp', 'Застрял! Прыгни на него'); } A.arrow(this.x, t); if (G.auto && Math.abs(G.phi - this.x) < 0.34 && u > hit + 0.35) A.jump(); } }
           if (u > hit + stay) { this.stuck = false; if (this.st === 'triple' && this.k < 2) { this.k++; this.u = 0; this.f = 0; } else { this.n++; this.go('idle'); } } } }
@@ -194,7 +196,7 @@ export function makeWorlds(A) {
           if (k > 1) { this.s = 0; this.n++; this.go('idle'); } } }
       if (this.st === 'hurt') { const u = this.u; mood = -1; if (u < 0.34) { p.y = top(this.x) - 0.05; rz = -this.x; open = 0; } else { open = 0.6; p.y += (R + 4.6 - p.y) * dt * 5; p.z += (-7 - p.z) * dt * 6; p.x += (Math.sign(this.x || 1) * 4 - p.x) * dt * 4; rz = Math.sin(t * 40) * 0.3; if (u > 1.35) this.go('idle'); } }
       if (this.st === 'dead') { const u = this.u; mood = -1; open = 0.7; this.vy = (this.vy ?? 9) - dt * 3; p.x += dt * 5.5 * Math.sign(this.x || 1); p.y += this.vy * dt; p.z -= dt * 16; this.sp = (this.sp || 0) + dt * 13; if (rnd() < dt * 26) A.fluff(p); if (u > 1.0 && !this.love) { this.love = 1; if (G.lives < A.MAXL) { G.lives++; A.ui.lives(true); A.say('Победа! +1 жизнь'); } else { A.gain(20); A.say('Победа! +20 крошек'); } A.audio.life(); A.roach.face = 'happy'; G.faceT = 3; for (let i = 0; i < 3; i++) crumbs(-0.3 + i * 0.3, 7, -0.6 + i * 0.1, arc(1.6)); } if (u > 4.6) W.next(); }
-      if (this.st !== 'dead') this.sp = 0; A.mark(0, mark, 1, true, 1.7); const q = B.root.rotation, z = 1 - Math.exp(-dt * 14); q.x += (rx - q.x) * z; q.y += (ry - q.y) * z; q.z = this.sp ? this.sp : q.z + (rz - q.z) * z; B.look = M.clamp((G.phi * R - p.x) * 0.12, -0.5, 0.5) - q.y * 0.55; B.update(dt, t, open, mood);
+      if (this.st !== 'dead') this.sp = 0; A.mark(0, mark, 1, u > (this.st === 'triple' && this.k ? 0.62 : 1.05) ? true : 'aim', 1.45); const q = B.root.rotation, z = 1 - Math.exp(-dt * 14); q.x += (rx - q.x) * z; q.y += (ry - q.y) * z; q.z = this.sp ? this.sp : q.z + (rz - q.z) * z; B.look = M.clamp((G.phi * R - p.x) * 0.12, -0.5, 0.5) - q.y * 0.55; B.update(dt, t, open, mood);
       if (t > 75 && this.st === 'idle') { this.hp = 0; A.ui.boss(0); this.die(); }
     },
     /** Прыжок рядом с застрявшим тапком — топчем его. */
@@ -205,7 +207,7 @@ export function makeWorlds(A) {
   for (const k in S) Object.assign(S[k], { id: k, geo: S[k].geo || 'ball', bg: S[k].bg === undefined ? 'court' : S[k].bg });
 
   /** Слово из объёмных букв падает поперёк пути: перепрыгнуть или обежать с краю. */
-  function word(s, al) { const w = 0.182, n = s.length, k = Math.min(1, 6 / n) * (n > 5 ? 0.92 : 1), c = n > 4 ? 0 : rp(0.15); [...s].forEach((ch, i) => put('letter', c + (i - (n - 1) / 2) * w * k, al - A.SPAWN + Math.abs(i - (n - 1) / 2) * 0.012, 0, { ch, fall: true, d: i * 0.07, s: 1.02 * k, face: 0, big: true })); }
+  function word(s, al, free) { const w = 0.182, n = s.length, k = Math.min(1, 6 / n) * (n > 5 ? 0.92 : 1), c = n > 4 ? 0 : rp(0.15); [...s].forEach((ch, i) => put('letter', c + (i - (n - 1) / 2) * w * k, al - A.SPAWN + Math.abs(i - (n - 1) / 2) * 0.012, 0, { ch, fall: true, d: i * 0.07, s: 1.02 * k, face: 0, big: true, free })); }
 
   // -------------------------------------------------------------- подлянка: счётчик отваливается, муха тащит печеньку
   function hudBreak() { const ds = A.ui.breakHud(); A.audio.crack(); setTimeout(() => { if (G.state !== 'play') return; ds.forEach((ch, i) => put('letter', (i - (ds.length - 1) / 2) * 0.24, 1.55 - A.SPAWN + i * 0.05, 0, { ch, fall: true, s: 1.15, face: rp(0.4), hud: true })); A.say('Счётчик отвалился!'); }, 620); W.fix = 8.5; }
