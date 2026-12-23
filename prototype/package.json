@@ -5,9 +5,10 @@
   "type": "module",
   "description": "Прототип миссии «Банкет»",
   "scripts": {
-    "start": "node server/index.js",
+    "start": "node server/start.js",
     "test": "node --test",
-    "build:solo": "node build-solo.js"
+    "build:solo": "node build-solo.js",
+    "build:windows": "node build-windows.js"
   },
   "engines": {
     "node": ">=20"

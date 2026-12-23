@@ -1,11 +1,11 @@
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { networkInterfaces } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { initPhysics } from './ragdoll.js';
 import { Room } from './room.js';
+import { lanAddresses } from './lan.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.png': 'image/png', '.svg': 'image/svg+xml' };
@@ -14,7 +14,7 @@ const PUBLIC = { '/shared/': 'shared', '/vendor/three/': 'node_modules/three/bui
 
 export async function startServer({ port = 0, seed } = {}) {
   await initPhysics();
-  const rooms = new Map();
+  const rooms = new Map(), lan = await lanAddresses();
 
   const server = http.createServer(async (req, res) => {
     let url;
@@ -33,9 +33,12 @@ export async function startServer({ port = 0, seed } = {}) {
   });
 
   const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 16 * 1024, perMessageDeflate: { threshold: 512, zlibDeflateOptions: { level: 3 } } });
-  wss.on('connection', (ws) => {
+  wss.on('error', () => {}); // о занятом порте сообщает server.listen
+  wss.on('connection', (ws, req) => {
     let room = null, id = null;
     const conn = { send: (s) => { if (ws.readyState === 1 && ws.bufferedAmount < 2e6) ws.send(s); } };
+    // хозяин сидит на localhost ради микрофона, а друзьям нужен адрес в сети
+    if (lan.length && /^(localhost|127\.0\.0\.1)(:|$)/.test(req.headers.host || '')) conn.send(JSON.stringify({ t: 'lan', url: `http://${lan[0]}:${server.address().port}` }));
     ws.isAlive = true;
     ws.on('pong', () => { ws.isAlive = true; });
     ws.on('error', () => {});
@@ -76,16 +79,9 @@ export async function startServer({ port = 0, seed } = {}) {
   }, 1000 / 60);
   const ping = setInterval(() => wss.clients.forEach((ws) => { if (!ws.isAlive) return ws.terminate(); ws.isAlive = false; ws.ping(); }), 15000);
 
-  await new Promise((ok) => server.listen(port, ok));
+  await new Promise((ok, no) => { server.once('error', no); server.listen(port, ok); }).catch((e) => { clearInterval(loop); clearInterval(ping); throw e; });
   return {
-    port: server.address().port, rooms,
+    port: server.address().port, rooms, lan,
     close: () => { clearInterval(loop); clearInterval(ping); wss.clients.forEach((c) => c.terminate()); return new Promise((ok) => server.close(ok)); },
   };
-}
-
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const s = await startServer({ port: Number(process.env.PORT) || 3000 });
-  console.log(`\n«Горько!» запущена.\n  На этом компьютере: http://localhost:${s.port}`);
-  for (const list of Object.values(networkInterfaces())) for (const a of list || []) if (a.family === 'IPv4' && !a.internal) console.log(`  В одной сети Wi-Fi:  http://${a.address}:${s.port}  (микрофон в браузере там не включится, играйте клавишей Q)`);
-  console.log('');
 }

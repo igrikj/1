@@ -32,7 +32,7 @@ export async function startApp({ connect, solo = false }) {
   };
   function onClose() { net = null; A.play = false; document.exitPointerLock?.(); show('join'); say('Связь с сервером прервалась. Войдите ещё раз, комната ещё жива.'); }
   function show(id) { for (const s of ['join', 'lobby', 'final']) $('#' + s).hidden = s !== id; $('#menu').classList.toggle('off', !id); $('#hud').hidden = !!id; $('#touch').hidden = !!id || !touch; $('#menu').scrollTop = 0; }
-  const drawLobby = () => { if (A.lobby?.phase === 'lobby') { $('#lobby').innerHTML = lobbyHtml(A.lobby, A.id, mic, !solo); show('lobby'); } };
+  const drawLobby = () => { if (A.lobby?.phase === 'lobby') { $('#lobby').innerHTML = lobbyHtml(A.lobby, A.id, mic, !solo, A.lan); show('lobby'); } };
 
   $('#menu').addEventListener('click', async (e) => {
     const b = e.target.closest('button'); if (!b) return;
@@ -40,12 +40,13 @@ export async function startApp({ connect, solo = false }) {
     const d = b.dataset.do;
     if (d === 'start') { net.send({ t: 'start' }); lock(); }
     if (d === 'lobby') net.send({ t: 'lobby' });
-    if (d === 'copy') { const u = `${location.origin}${location.pathname}#${encodeURIComponent(A.lobby.room)}`; try { await navigator.clipboard.writeText(u); b.textContent = 'Ссылка скопирована'; } catch { prompt('Скопируйте ссылку:', u); } }
+    if (d === 'copy') { const u = `${A.lan || location.origin}${location.pathname}#${encodeURIComponent(A.lobby.room)}`; try { await navigator.clipboard.writeText(u); b.textContent = 'Ссылка скопирована'; } catch { prompt('Скопируйте ссылку:', u); } }
     if (d === 'mic') { if (mic.on) mic.stop(); else await mic.start(audio()); if (mic.on !== micSent) { micSent = mic.on; net.send({ t: 'mic', on: mic.on }); } drawLobby(); }
   });
 
   // ---------- сообщения ----------
   function onMsg(m) {
+    if (m.t === 'lan') { A.lan = m.url; return; }
     if (m.t === 'full') say('В комнате уже 8 человек.');
     else if (m.t === 'welcome') { A.id = m.id; if (!solo) history.replaceState(null, '', '#' + encodeURIComponent(m.room)); $('#room').value = m.room; }
     else if (m.t === 'lobby') { A.lobby = m; drawLobby(); if (m.phase === 'final' && final) drawFinal(); }

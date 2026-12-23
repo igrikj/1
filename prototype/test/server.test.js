@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import WebSocket from 'ws';
 import { startServer } from '../server/index.js';
+import { score } from '../server/lan.js';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 function client(port, name, room) {
@@ -55,4 +56,30 @@ test('сервер не отдаёт чужие файлы', async () => {
     assert.equal(await get('/shared/map.js'), 200);
     assert.equal(await get('/vendor/three/three.module.js'), 200);
   } finally { await s.close(); }
+});
+
+test('хозяину на localhost приходит адрес для друзей, гостям – нет', async () => {
+  const s = await startServer();
+  try {
+    s.lan.length || s.lan.push('192.168.0.10'); // машина без сети
+    const first = (host) => new Promise((ok, no) => {
+      const w = new WebSocket(`ws://127.0.0.1:${s.port}/ws`, { headers: { host } });
+      w.on('error', no); w.on('open', () => w.send(JSON.stringify({ t: 'join', name: 'Х', room: host.includes('local') ? 'AAA' : 'BBB' })));
+      w.on('message', (m) => { w.close(); ok(JSON.parse(m)); });
+    });
+    assert.deepEqual(await first(`localhost:${s.port}`), { t: 'lan', url: `http://${s.lan[0]}:${s.port}` });
+    assert.notEqual((await first(`192.168.0.10:${s.port}`)).t, 'lan');
+  } finally { await s.close(); }
+});
+
+test('домашняя сеть важнее виртуальных', () => {
+  const list = [{ name: 'vEthernet (WSL)', address: '172.20.0.1' }, { name: 'Ethernet 3', address: '192.168.56.1' }, { name: 'Беспроводная сеть', address: '192.168.1.23' }, { name: 'NordVPN', address: '10.5.0.2' }];
+  const best = (main) => [...list].sort((a, b) => score(a, main) - score(b, main))[0].address;
+  assert.equal(best('192.168.1.23'), '192.168.1.23');
+  assert.equal(best('10.5.0.2'), '192.168.1.23', 'даже если интернет идёт через VPN');
+});
+
+test('занятый порт – понятная ошибка, а не падение', async () => {
+  const s = await startServer();
+  try { await assert.rejects(startServer({ port: s.port }), { code: 'EADDRINUSE' }); } finally { await s.close(); }
 });

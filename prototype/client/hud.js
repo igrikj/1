@@ -99,10 +99,10 @@ export class Hud {
 }
 
 // ---------- лобби и финал ----------
-export function lobbyHtml(l, me, mic, link) {
+export function lobbyHtml(l, me, mic, link, lan) {
   const host = l.host === me, opt = [['auto', 'Как повезёт'], ['on', 'Есть'], ['off', 'Нет']];
   return `<h2>Команда агентства</h2>
-  ${link ? `<div class="code">Код комнаты <b>${esc(l.room)}</b><button class="ghost" type="button" data-do="copy">Скопировать ссылку</button></div>` : ''}
+  ${link ? `<div class="code">Код комнаты <b>${esc(l.room)}</b><button class="ghost" type="button" data-do="copy">Скопировать ссылку</button></div>${lan ? `<p>Друзьям в вашей сети Wi-Fi: <b>${esc(lan)}/#${esc(encodeURIComponent(l.room))}</b></p>` : ''}` : ''}
   <div class="cols"><div><ul class="who">${l.players.map((p, i) => `<li><i style="background:${APRON[i % 8]}"></i>${esc(p.name)}${p.id === l.host ? ' <small>хозяин</small>' : p.noMic ? '<small>без микрофона</small>' : '<small>с микрофоном</small>'}</li>`).join('')}</ul>
   <div class="row"><button class="ghost" type="button" data-do="mic">${mic.on ? 'Выключить микрофон' : 'Включить микрофон'}</button>${mic.on ? '<span class="meter"><i></i></span>' : ''}</div>
   <p style="margin-top:9px">${mic.err ? `<b>${esc(mic.err)}</b> Без него жмите Q, чтобы болтать.` : mic.on ? 'Скажите что-нибудь: полоска должна прыгать. Игра меряет только громкость, звук никуда не уходит.' : 'С микрофоном тосты и болтовню надо говорить вслух. Без него хватит клавиши Q.'}</p>
