@@ -1,3 +1,4 @@
+import { Clock } from './clock.js';
 import { World } from './world.js';
 import { Hud, $, lobbyHtml, finalHtml } from './hud.js';
 import { Mic } from './mic.js';
@@ -15,7 +16,7 @@ export async function startApp({ connect, solo = false }) {
   const hud = A.hud = new Hud(A);
   const touch = matchMedia('(pointer: coarse)').matches; document.body.classList.toggle('touch', touch);
   const q = new URLSearchParams(location.search); if (q.get('q')) { world.auto = false; world.quality({ high: 0, mid: 1, low: 3 }[q.get('q')] ?? 1); }
-  let net = null, seq = 0, acc = 0, pend = [], final = null, stage = 0, gHold = 0, micSent = false;
+  let net = null, seq = 0, pend = [], final = null, stage = 0, gHold = 0, micSent = false;
   const pos = { x: 14.5, z: -2.6 }, prev = { x: 14.5, z: -2.6 }, err = { x: 0, z: 0 };
   const look = { yaw: 0.6, pitch: 0 }, keys = new Set(), stick = { x: 0, y: 0 };
   let speed = 0, third = false, swingT = 0, menuYaw = 0;
@@ -148,19 +149,19 @@ export async function startApp({ connect, solo = false }) {
     net?.send({ t: 'in', s: [s], v: mic.talking ? 1 : 0 });
   }
 
-  let lastT = performance.now();
+  const clock = new Clock(performance.now(), CFG.TICK);
   function frame(now) {
     requestAnimationFrame(frame);
-    const dt = Math.max(0, Math.min(0.1, (now - lastT) / 1000)); // первый кадр бывает «раньше» загрузки lastT = now;
+    const dt = clock.frame(now);
     mic.update(dt); if (mic.on) { const i = $('.meter i'); if (i) i.style.width = `${mic.level * 100}%`; }
     const v = $('#voice'); if (A.play) { v.className = mic.talking || keys.has('KeyQ') ? 'on' : ''; v.lastElementChild.textContent = mic.on ? 'Микрофон слышит вас' : 'Без микрофона: Q – болтать'; }
     if (gHold > 0) { gHold += dt; if (mic.loud && gHold > 0.25) { net.send({ t: 'gorko' }); gHold = 0; } else if (gHold > 1.2) { hud.feed('Громче! Кричите «Горько!», пока держите G', 'big'); gHold = 0.3; } }
-    if (A.play) { acc += dt; let n = 0; while (acc >= CFG.TICK && n++ < 5) { acc -= CFG.TICK; tick(); } if (n >= 5) acc = 0; }
+    if (A.play) for (let n = clock.steps(dt); n > 0; n--) tick();
     const e = Math.exp(-dt * 12); err.x *= e; err.z *= e; swingT = Math.max(0, swingT - dt); A.flash = Math.max(0, (A.flash || 0) - dt * 2.2); $('#flash').style.opacity = A.flash;
     $('#pause').hidden = !A.play || touch || locked() || hud.note || (noLock && A.go) || !!q.get('bot');
     const me = A.last?.me;
     if (A.play && me) {
-      const k = Math.min(1, acc / CFG.TICK), x = prev.x + (pos.x - prev.x) * k + err.x, z = prev.z + (pos.z - prev.z) * k + err.z;
+      const k = clock.part, x = prev.x + (pos.x - prev.x) * k + err.x, z = prev.z + (pos.z - prev.z) * k + err.z;
       listener(x, z, look.yaw); world.frame(dt, { x, z, yaw: look.yaw, pitch: look.pitch, v: speed, third, sleep: me.sleep, held: me.item, charge: me.charge, swing: Math.sin((swingT / 0.35) * Math.PI), drunk: me.drunk }); hud.drawLabels(world, A.id);
     } else if (!final || stage < 2) { menuYaw += dt * 0.05; world.fp = false; world.frame(dt, { x: Math.sin(menuYaw) * 5, z: Math.cos(menuYaw) * 3.5, yaw: menuYaw + 0.4, pitch: -0.06, v: 0, third: false }); world.fp = true; hud.drawLabels(world, -1); }
   }

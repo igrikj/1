@@ -6,7 +6,7 @@ import { Person, Dog, npcLook, playerLook, skinMat } from './people.js';
 import { thing } from './things.js';
 import { Baker, sph, blob } from './geo.js';
 import { KIND_IDS } from '../shared/props.js';
-import { WALLS } from '../shared/map.js';
+import { WALLS, DOORS } from '../shared/map.js';
 
 const DELAY = 0.13;
 const lerpA = (a, b, t) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return a + d * t; };
@@ -130,7 +130,9 @@ export class World {
         if (mine) this.myRag = rag;
       }
       this.moveProps(T);
-      this.hall.update(dt, now, this.last.d, { party: this.last.mu || (this.last.goal?.s.startsWith('ТАНЕЦ')) });
+      // дверь перед собой открываем сразу, остальные – по слову сервера
+      const doors = DOORS.map((d, i) => (this.last.d[i] === '1' || (!o.sleep && Math.hypot(o.x - d.x, o.z - d.z) < 1.9) ? '1' : '0')).join('');
+      this.hall.update(dt, now, doors, { party: this.last.mu || (this.last.goal?.s.startsWith('ТАНЕЦ')) });
       if (this.ck !== this.last.ck) { this.ck = this.last.ck; this.hall.cake.set(this.ck); }
     } else this.hall.update(dt, now, '00000', { party: false });
     this.stepSplats(dt);
