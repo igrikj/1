@@ -1,9 +1,9 @@
 // Кот. Спрыгивает со столешницы, обходит кухню вокруг стола и ловит тех, кто заметнее движется.
-// Между ножками стола и стульев ему не пролезть: под столом безопасно.
+// Под стол он не лезет: там безопасно.
 import { CFG } from './config.js';
 import { HX, HZ, SOLID, clear } from './map.js';
 export const CAT = { in: 1, prowl: 2, crouch: 3, leap: 4, hold: 5, out: 6 };
-const A = 23, Z0 = -13, Z1 = 16, POSTS = SOLID.filter((s) => s.h > 40), UP = 58, PAW = 8; // PAW: на сколько передние лапы впереди середины тела
+const A = 23, Z0 = -13, Z1 = 16, POSTS = SOLID.filter((s) => s.h > 40), TABLE = [...POSTS, { x: 0, z: 1.5, hx: 12, hz: 6.5, c: 1, s: 0 }], UP = 58, PAW = 8; // PAW: на сколько передние лапы впереди середины тела
 export const underTable = (x, z) => Math.abs(x) < 13.5 && z > -6.5 && z < 9.5;
 const turn = (a, b, k) => { let q = b - a; q = Math.atan2(Math.sin(q), Math.cos(q)); return a + Math.max(-k, Math.min(k, q)); };
 export class Cat {
@@ -31,9 +31,9 @@ export class Cat {
   /** Следующая точка обхода: по прямоугольнику вокруг стола. */
   next() {
     const { x, z, dir, side } = this, e = 4; if (side) return Math.abs(x) > 18 || z < -10 ? [side, Z0 - 1] : [side, z > 1 ? Z1 : z];  const c = [[A, Z0], [A, Z1], [-A, Z1], [-A, Z0]];
-    if (this.wp === undefined) { let b = 1e9; c.forEach(([u, v], i) => { const d = Math.hypot(u - x, v - z); if (d < b && clear(x, z, u, v, 3, POSTS)) { b = d; this.wp = i; } }); this.wp ??= 0; }
+    if (this.wp === undefined) { let b = 1e9; c.forEach(([u, v], i) => { const d = Math.hypot(u - x, v - z); if (d < b && clear(x, z, u, v, 3, TABLE)) { b = d; this.wp = i; } }); this.wp ??= 0; }
     if (Math.hypot(c[this.wp][0] - x, c[this.wp][1] - z) < e) this.wp = (this.wp + dir + 4) % 4;
-    if (!clear(x, z, ...c[this.wp], 2.5, POSTS)) return [Math.abs(x) > 13 ? Math.sign(x) * A : x, Math.abs(x) > 13 ? z : z > 1 ? Z1 : Z0]; // сначала выйти к обходу
+    if (!clear(x, z, ...c[this.wp], 2.5, TABLE)) return [Math.abs(x) > 13 ? Math.sign(x) * A : x, Math.abs(x) > 13 ? z : z > 1 ? Z1 : Z0]; // сначала выйти к обходу
     return c[this.wp];
   }
   keep() { this.x = Math.max(-HX + 5, Math.min(HX - 5, this.x)); this.z = Math.max(-HZ + 5, Math.min(HZ - 5, this.z)); for (const s of POSTS) { const dx = this.x - s.x, dz = this.z - s.z, d = Math.hypot(dx, dz) || 1, m = s.r + 4; if (d < m) { this.x = s.x + dx / d * m; this.z = s.z + dz / d * m; } } }
