@@ -23,7 +23,7 @@ export class Game {
     const mix = this.ents.map((_, i) => i % KINDS.length).sort(() => this.rnd() - 0.5); this.ents.forEach((e, i) => { e.kind = mix[i]; });
     this.players = new Map(); const spots = [...this.ents].sort(() => this.rnd() - 0.5);
     for (const p of people) {
-      const e = spots.pop(), pl = { id: p.id, name: p.name, fake: !!p.fake, e, q: [], last: NONE, miss: 0, ack: 0, cd: 3, eat: 0, list: [], pts: 0, kills: 0, bots: 0, ate: 0, by: null, ev: [], hun: 0, nose: 0, seen: [] };
+      const e = spots.pop(), pl = { id: p.id, name: p.name, fake: !!p.fake, e, q: [], last: NONE, miss: 0, ack: 0, cd: 3, eat: 0, list: [], pts: 0, kills: 0, bots: 0, ate: 0, by: null, ev: [], hp: CFG.HP, gut: 0, hun: 0, nose: 0, seen: [] };
       e.pl = pl; this.newList(pl); this.players.set(p.id, pl);
     }
     this.men = people.length; this.ring = [...this.players.values()].sort(() => this.rnd() - 0.5); this.late = [];
@@ -73,15 +73,15 @@ export class Game {
       e.stun -= dt; e.shame -= dt; const held = e.stun > 0 || e.shame > 0, move = Math.hypot(i.mx, i.mz) > 0.1;
       const food = !held && !move && i.btn & BTN.eat && !e.b.fly ? this.foods.findIndex((f) => near(f, e.b.x, e.b.z)) : -1;
       if (e.emo) { e.emoT -= dt; if (move || held || i.btn & (BTN.jump | BTN.eat) || e.emoT <= 0) e.emo = null; }
-      stepBody(e.b, { mx: i.mx, mz: i.mz, run: i.btn & BTN.run, jump: i.btn & BTN.jump }, held, dt, this.props.solids, { list: this.ents, me: e, r: girth(e.kind) });
+      stepBody(e.b, { mx: i.mx, mz: i.mz, run: i.btn & BTN.run, jump: i.btn & BTN.jump, slow: p ? this.slow(p) : 0 }, held, dt, this.props.solids, { list: this.ents, me: e, r: girth(e.kind) });
       e.jam = !e.b.fly && this.props.solids.some((q) => within(q, e.b.x, e.b.z, 0.35) && (crown(q, e.b.x, e.b.z) < 0 ? q.h : crown(q, e.b.x, e.b.z)) > e.b.y + 0.3) ? (e.jam || 0) + 1 : 0; if (e.jam > 12) { e.jam = 0; e.b.fly = 1; e.b.vy = CFG.JUMP * 0.9; } // зажало между предметами: выпрыгивает наверх
       const v = Math.hypot(e.b.vx, e.b.vz), tick = e.bomb && e.bomb.t <= CFG.TICK;
       e.act = e.stun > 0 ? ACT.hit : e.shame > 0 ? ACT.tired : e.b.fly ? ACT.jump : v > CFG.WALK * 1.35 ? ACT.run : v > 0.6 ? ACT.walk : food >= 0 ? ACT.eat : e.emo ? ACT[e.emo] : tick ? ACT.bomb : ACT.idle;
       if (p) {
         if (lit && !p.shown && this.lt > CFG.GRACE && e.fright <= 0 && !held && !tick && ![ACT.idle, ACT.jump].includes(e.act)) { p.shown = true; this.ev.push({ k: 'caught', i: e.i }); }
-        p.cd = Math.max(0, p.cd - dt); p.nose = Math.max(0, p.nose - dt); p.hun += dt; if (p.hun >= CFG.HUNGER) { p.hun -= CFG.GROWL; this.ev.push({ k: 'growl', i: e.i }); }
+        p.cd = Math.max(0, p.cd - dt); p.nose = Math.max(0, p.nose - dt); p.hun += dt; p.gut += dt; if (p.hun >= CFG.HUNGER) { p.hun -= CFG.GROWL; this.ev.push({ k: 'growl', i: e.i }); }
         const k = p.list.indexOf(food);
-        if (k >= 0) { p.eat += dt; if (p.eat >= CFG.EAT) { p.eat = 0; p.hun = 0; this.late.push({ t: CFG.TRACE, p, f: food }); p.list.splice(k, 1); p.ate++; p.pts += CFG.PTS.food; const all = !p.list.length; if (all) { p.pts += CFG.PTS.list; this.newList(p); } p.ev.push({ k: 'ate', f: food, all }); } } else p.eat = 0;
+        if (k >= 0) { p.eat += dt; if (p.eat >= CFG.EAT) { p.eat = 0; p.hun = p.gut = 0; const heal = Math.min(CFG.HEAL, CFG.HP - p.hp); p.hp += heal; this.late.push({ t: CFG.TRACE, p, f: food }); p.list.splice(k, 1); p.ate++; p.pts += CFG.PTS.food; const all = !p.list.length; if (all) { p.pts += CFG.PTS.list; this.newList(p); } p.ev.push({ k: 'ate', f: food, all, heal }); } } else p.eat = 0;
       }
     }
     for (const e of this.ents) if (e.bomb && !e.dead) { const b = e.bomb, was = b.t; b.t -= dt; if (was > CFG.TICK && b.t <= CFG.TICK && e.pl) e.pl.ev.push({ k: 'onme' }); if (b.t <= 0) this.boom(e); }
@@ -106,6 +106,14 @@ export class Game {
     if (this.light) { this.lt += dt; if (this.lt > [0, CFG.WARN, CFG.DARK, CFG.LIT][this.light]) { this.light = (this.light + 1) % 4; this.lt = 0; if (this.light === 3) for (const p of this.players.values()) { p.shown = false; p.slip = p.fake && this.rnd() < 0.3; } } return; }
     if ((this.show -= dt) > 0 || this.t < 25) return; this.show = CFG.EVENT[0] + this.rnd() * (CFG.EVENT[1] - CFG.EVENT[0]); this.was = this.was === undefined ? this.rnd() < 0.5 : !this.was; if (this.was) this.cat = new Cat(this); else { this.light = 1; this.lt = 0; }
   }
+  /** Насколько ослаб от голода: 0 – сыт, 1 – еле ползёт. */
+  slow(p) { return r2(Math.max(0, Math.min(1, (p.gut - CFG.STARVE[0]) / (CFG.STARVE[1] - CFG.STARVE[0])))); }
+  /** Взрыв рядом ранит игроков, может и убить. Толпу волна только сбивает с ног. tg – чья голова была заказана хозяину бомбы. */
+  hurt(o, own, tg, d) {
+    const p = o.pl; if (!p || d >= CFG.HURT_R) return; p.hp = Math.max(0, Math.round(p.hp - CFG.HURT * (1 - d / CFG.HURT_R))); if (p.hp > 0) { p.ev.push({ k: 'hurt', hp: p.hp }); return; }
+    o.bomb = null; o.dead = true; p.by = own === p ? null : own.name; p.ev.push({ k: 'dead', by: 'волна' }); this.ev.push({ k: 'splat', i: o.i, x: r2(o.b.x), z: r2(o.b.z), who: p.name });
+    if (own !== p) { own.pts += tg === p ? CFG.PTS.target : CFG.PTS.kill; own.kills++; own.ev.push({ k: 'kill', name: p.name, hit: tg === p }); }
+  }
   /** Попался коту. */
   caught(e) { const p = e.pl; e.bomb = null; e.dead = true; if (p) { p.by = 'кот'; p.ev.push({ k: 'dead', by: 'кот' }); } this.ev.push({ k: 'eaten', i: e.i, x: r2(e.b.x), z: r2(e.b.z), who: p ? p.name : null }); }
   /** Отбросить от точки; k – сила от 0 до 1. */
@@ -113,7 +121,7 @@ export class Game {
   scare(o, x, z, R) { if (Math.hypot(o.b.x - x, o.b.z - z) > R) return; o.fright = 2.4; if ((!o.pl || o.pl.fake) && this.rnd() < 0.75) { const a = Math.atan2(o.b.x - x, o.b.z - z) + (this.rnd() - 0.5) * 1.4; Object.assign(o.mind, { flee: 0.6 + this.rnd() * 1.6, fx: Math.sin(a), fz: Math.cos(a), wait: 0 }); } }
 
   boom(e) {
-    const b = e.bomb, own = b.own, hit = e.pl && this.target(own) === e.pl; e.bomb = null; e.dead = true;
+    const b = e.bomb, own = b.own, tg = this.target(own), hit = e.pl && tg === e.pl; e.bomb = null; e.dead = true;
     if (e.pl) {
       const p = e.pl; p.by = own === p ? null : own.name; p.ev.push({ k: 'dead', by: own === p ? 'своя же бомба' : '' });
       if (own !== p) { own.pts += hit ? CFG.PTS.target : CFG.PTS.kill; own.kills++; own.ev.push({ k: 'kill', name: p.name, hit }); }
@@ -124,7 +132,7 @@ export class Game {
     }
     this.props.blast(e.b.x, e.b.z);
     for (const o of this.ents) {
-      if (o.dead) continue; const d = dist(o, e); if (d < CFG.WAVE) this.throwOff(o, e.b.x, e.b.z, 1 - d / CFG.WAVE); this.scare(o, e.b.x, e.b.z, CFG.FLEE);
+      if (o.dead) continue; const d = dist(o, e); this.hurt(o, own, tg, d); if (o.dead) continue; if (d < CFG.WAVE) this.throwOff(o, e.b.x, e.b.z, 1 - d / CFG.WAVE); this.scare(o, e.b.x, e.b.z, CFG.FLEE);
     }
   }
   finish(live) {
@@ -139,7 +147,7 @@ export class Game {
     return { left: Math.max(0, Math.ceil(this.t)), men: this.alive().length, all: this.men, e, p: this.props.changed(), l: this.light, ...(this.cat ? { c: this.cat.pack() } : {}) };
   }
   personal(p) {
-    const b = p.e.b; return { i: p.e.i, dead: p.e.dead, ack: p.ack, b: [b.x, b.z, b.yaw, b.vx, b.vz, b.y, b.vy, b.jump, b.fly].map((v) => Math.round(v * 1000) / 1000), tg: this.order(p), mine: this.ents.filter((o) => o.bomb?.own === p && !o.dead && o !== p.e).map((o) => [o.i, r2(o.bomb.t)]), nose: r2(p.nose), hun: r2(Math.max(0, CFG.HUNGER - p.hun)), lock: p.e.stun > 0 || p.e.shame > 0, cd: r2(p.cd), eat: r2(p.eat / CFG.EAT), list: p.list, done: p.list0.filter((x) => !p.list.includes(x)), pts: p.pts, fuse: p.e.bomb && p.e.bomb.t <= CFG.TICK ? r2(p.e.bomb.t) : 0 };
+    const b = p.e.b; return { i: p.e.i, dead: p.e.dead, ack: p.ack, b: [b.x, b.z, b.yaw, b.vx, b.vz, b.y, b.vy, b.jump, b.fly].map((v) => Math.round(v * 1000) / 1000), tg: this.order(p), mine: this.ents.filter((o) => o.bomb?.own === p && !o.dead && o !== p.e).map((o) => [o.i, r2(o.bomb.t)]), nose: r2(p.nose), hun: r2(Math.max(0, CFG.HUNGER - p.hun)), hp: p.hp, slow: this.slow(p), lock: p.e.stun > 0 || p.e.shame > 0, cd: r2(p.cd), eat: r2(p.eat / CFG.EAT), list: p.list, done: p.list0.filter((x) => !p.list.includes(x)), pts: p.pts, fuse: p.e.bomb && p.e.bomb.t <= CFG.TICK ? r2(p.e.bomb.t) : 0 };
   }
   order(p) { const q = this.target(p); return q && { name: q.name, kind: p.knows === q ? q.e.kind : -1, list: q.list, done: q.list0.filter((x) => !q.list.includes(x)) }; }
   who() { return [...this.players.values()].map((p) => [p.e.i, p.name]); }

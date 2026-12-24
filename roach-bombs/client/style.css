@@ -97,3 +97,7 @@ ol{padding-left:20px;font-size:15px;line-height:1.35;display:grid;gap:5px;margin
 .touch #stick.run span{color:var(--ink);text-shadow:none;z-index:1}
 .touch #final .row{position:sticky;bottom:0;background:var(--paper);padding:8px 0}
 @media(max-height:500px){.touch #final .card{padding:14px 22px 6px}.touch h2{font-size:26px}.touch #fw{margin:2px 0 6px}.touch td{padding:3px 0;font-size:15px}.touch table{margin-bottom:4px}}
+
+#vit{display:grid;grid-template-columns:auto 130px;gap:5px 10px;align-items:center;margin-bottom:12px;font-size:15px;line-height:1}#vit i{height:12px;border-radius:6px;background:#2a0d0790;overflow:hidden}#vit b{display:block;height:100%;border-radius:6px;transition:width .25s}
+#hp{background:#ff6a4d}#fed{background:#8fd14f}#vit.low #hp{animation:blink .5s infinite alternate}#vit.weak #fed{background:var(--yel)}@keyframes blink{to{background:#fff}}
+.touch #vit{grid-template-columns:auto 84px;font-size:12px;gap:3px 7px;margin-bottom:5px}.touch #vit i{height:9px}@media(orientation:portrait){.touch #vit{justify-content:end}}@media(prefers-reduced-motion:reduce){#vit.low #hp{animation:none}}

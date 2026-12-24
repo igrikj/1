@@ -110,3 +110,16 @@ test('тараканы не проходят друг сквозь друга', 
   for (const [dx, run] of [[0, 0], [0.3, 1]]) { const p = newBody(24 + dx, -4, 0); let min = 9; for (let i = 0; i < 90; i++) { stepBody(p, { mx: 0, mz: 1, run }, false, CFG.DT, S, near); min = Math.min(min, Math.hypot(p.x - b.b.x, p.z - b.b.z)); } assert.ok(min > m - 0.05, `сошлись до ${min}`); if (dx) assert.ok(p.z > 2, 'соскользнул вбок и прошёл мимо'); }
   assert.equal(b.b.x, 24); assert.equal(b.b.z, 0);
 });
+
+test('голодный слабеет, своя еда возвращает силы и лечит', () => {
+  const g = mk(2), a = P(g, 1), S = FLOOR0, dist = (slow, run) => { const b = newBody(24, -8, 0); for (let i = 0; i < 40; i++) stepBody(b, { mx: 0, mz: 1, run, slow }, false, CFG.DT, S); return b.z + 8; };
+  assert.equal(g.slow(a), 0); a.gut = CFG.STARVE[1] + 5; assert.equal(g.slow(a), 1); assert.ok(dist(1, 1) < dist(0, 1) * 0.7); assert.ok(dist(1, 0) < dist(0, 0) * 0.85); assert.ok(dist(1, 1) > dist(0, 0), 'бег всегда быстрее шага');
+  a.hp = 30; const f = g.foods[a.list[0]]; put(a.e, f.x + f.r + 1.2, f.z); for (let i = 1; i < 120; i++) { g.input(1, [[i, 0, 0, BTN.eat]]); g.step(); }
+  assert.equal(a.hp, 30 + CFG.HEAL); assert.equal(g.slow(a), 0); assert.ok(g.personal(a).hp === 70);
+});
+test('взрыв рядом ранит игрока, второй убивает; толпа от волны не гибнет', () => {
+  const g = mk(3), [a, b, c] = [1, 2, 3].map((i) => P(g, i)), l = g.ents.filter((e) => !e.pl), at = (e) => { e.b.fly = 0; e.b.y = 0; put(e, 24, 1.3); }; put(c.e, -25, -5);
+  const bang = () => { const v = l.pop(); put(v, 24, 0); at(a.e); l.forEach((e, i) => { if (i < 3) put(e, 23 + i, 1.5); }); v.bomb = { t: 1e-3, own: b, passed: true }; put(b.e, -20, -5); g.boom(v); };
+  bang(); assert.ok(!a.e.dead && a.hp > 5 && a.hp < 60, 'осталось ' + a.hp); assert.equal(c.hp, CFG.HP); assert.ok(l.every((e) => !e.dead)); const was = b.pts; g.ev = []; bang();
+  assert.ok(a.e.dead); assert.equal(a.by, b.name); assert.ok(b.pts > was); assert.ok(g.ev.some((v) => v.k === 'splat' && v.who === a.name)); assert.ok(l.every((e) => !e.dead));
+});
