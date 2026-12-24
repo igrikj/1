@@ -2,7 +2,7 @@
 import { CFG, ACT, BTN, KINDS } from './config.js';
 import { HX, HZ, FOODS, FOOD0, free, near, within, crown } from './map.js';
 import { Props } from './props.js';
-import { newBody, stepBody } from './body.js';
+import { newBody, stepBody, girth } from './body.js';
 import { Cat } from './cat.js';
 import { botBrain, fakeBrain, dist, nodes } from './brain.js';
 
@@ -73,7 +73,7 @@ export class Game {
       e.stun -= dt; e.shame -= dt; const held = e.stun > 0 || e.shame > 0, move = Math.hypot(i.mx, i.mz) > 0.1;
       const food = !held && !move && i.btn & BTN.eat && !e.b.fly ? this.foods.findIndex((f) => near(f, e.b.x, e.b.z)) : -1;
       if (e.emo) { e.emoT -= dt; if (move || held || i.btn & (BTN.jump | BTN.eat) || e.emoT <= 0) e.emo = null; }
-      stepBody(e.b, { mx: i.mx, mz: i.mz, run: i.btn & BTN.run, jump: i.btn & BTN.jump }, held, dt, this.props.solids);
+      stepBody(e.b, { mx: i.mx, mz: i.mz, run: i.btn & BTN.run, jump: i.btn & BTN.jump }, held, dt, this.props.solids, { list: this.ents, me: e, r: girth(e.kind) });
       e.jam = !e.b.fly && this.props.solids.some((q) => within(q, e.b.x, e.b.z, 0.35) && (crown(q, e.b.x, e.b.z) < 0 ? q.h : crown(q, e.b.x, e.b.z)) > e.b.y + 0.3) ? (e.jam || 0) + 1 : 0; if (e.jam > 12) { e.jam = 0; e.b.fly = 1; e.b.vy = CFG.JUMP * 0.9; } // зажало между предметами: выпрыгивает наверх
       const v = Math.hypot(e.b.vx, e.b.vz), tick = e.bomb && e.bomb.t <= CFG.TICK;
       e.act = e.stun > 0 ? ACT.hit : e.shame > 0 ? ACT.tired : e.b.fly ? ACT.jump : v > CFG.WALK * 1.35 ? ACT.run : v > 0.6 ? ACT.walk : food >= 0 ? ACT.eat : e.emo ? ACT[e.emo] : tick ? ACT.bomb : ACT.idle;
@@ -98,7 +98,7 @@ export class Game {
     this.path -= dt; if (this.path <= 0 || !this.props.awake) { this.path = 0.4; this.nodes = nodes(S); }
   }
   /** Раунд окончен, но всё, что было в воздухе, должно упасть. */
-  settle(dt) { this.things(dt); this.light = 0; if (this.cat) { this.cat.step(dt, true); if (this.cat.gone) this.cat = null; } for (const e of this.ents) if (!e.dead) { e.stun -= dt; stepBody(e.b, { mx: 0, mz: 0 }, e.stun > 0, dt, this.props.solids); e.act = e.stun > 0 ? ACT.hit : ACT.idle; } }
+  settle(dt) { this.things(dt); this.light = 0; if (this.cat) { this.cat.step(dt, true); if (this.cat.gone) this.cat = null; } for (const e of this.ents) if (!e.dead) { e.stun -= dt; stepBody(e.b, { mx: 0, mz: 0 }, e.stun > 0, dt, this.props.solids, { list: this.ents, me: e, r: girth(e.kind) }); e.act = e.stun > 0 ? ACT.hit : ACT.idle; } }
 
   /** События по очереди: то гаснет свет, то приходит кот. */
   events(dt) {

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Game } from '../shared/game.js';
 import { CFG, ACT, BTN } from '../shared/config.js';
 import { Cat, CAT, underTable } from '../shared/cat.js';
-import { stepBody, newBody } from '../shared/body.js';
+import { stepBody, newBody, girth } from '../shared/body.js';
 import { FOODS, FOOD0, SOLID, HX, HZ, HOME, free, within, FLOOR0, crown } from '../shared/map.js';
 const mk = (n = 3, o = {}) => new Game({ seed: 7, events: false, people: Array.from({ length: n }, (_, i) => ({ id: i + 1, name: 'И' + (i + 1) })), ...o });
 const run = (g, s) => { for (let i = 0; i < s / CFG.DT; i++) g.step(); };
@@ -102,4 +102,11 @@ test('кот ловит бегущего на открытом месте, а п
     while (g.cat && t < 60) { t += CFG.DT; for (const e of g.ents) if (!e.pl) { e.mind = { wait: 9 }; } const w = Math.floor(t * 1.5) % 2 ? 100 : -100; if (!a.e.dead) { g.input(1, [[++s, w, 0, 1]]); if (Math.abs(a.e.b.x) > 24 || a.e.b.z > -15) put(a.e, 0, -19); } g.input(2, [[s, w / 3, 0, 0]]); if (underTable(b.e.b.x, b.e.b.z) === false) put(b.e, 0, 0); if (g.cat) st.add(g.cat.s); g.step(); if (g.over) g.over = null; }
     assert.ok(!g.cat, 'кот ушёл'); assert.ok(t < 45, 'гулял ' + t); assert.ok(!b.e.dead && !c.e.dead); got += a.e.dead && a.by === 'кот';
   } assert.ok(got >= 5, 'поймал в ' + got + ' заходах из 8');
+});
+
+test('тараканы не проходят друг сквозь друга', () => {
+  const g = mk(2), [a, b] = [g.ents[0], g.ents[1]]; for (const e of g.ents) { e.mind = { wait: 1e9 }; if (e !== a && e !== b) e.dead = true; } a.pl ||= null;
+  Object.assign(b.b, { x: 24, z: 0, vx: 0, vz: 0 }); const m = girth(a.kind) + girth(b.kind), S = g.props.solids, near = { list: g.ents, me: a, r: girth(a.kind) };
+  for (const [dx, run] of [[0, 0], [0.3, 1]]) { const p = newBody(24 + dx, -4, 0); let min = 9; for (let i = 0; i < 90; i++) { stepBody(p, { mx: 0, mz: 1, run }, false, CFG.DT, S, near); min = Math.min(min, Math.hypot(p.x - b.b.x, p.z - b.b.z)); } assert.ok(min > m - 0.05, `сошлись до ${min}`); if (dx) assert.ok(p.z > 2, 'соскользнул вбок и прошёл мимо'); }
+  assert.equal(b.b.x, 24); assert.equal(b.b.z, 0);
 });

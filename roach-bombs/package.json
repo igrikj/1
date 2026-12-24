@@ -8,6 +8,7 @@
     "start": "node server/start.js",
     "test": "node --test",
     "bake": "node tools/bake.js 320",
+    "build:cat": "node tools/cat.js",
     "build:lods": "node tools/lods.js",
     "build:solo": "node tools/build-solo.js",
     "build:windows": "node tools/build-windows.js"

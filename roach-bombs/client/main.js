@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { CFG, ACT, ACT_NAME, BTN, KINDS } from '../shared/config.js';
 import { HX, HZ, FOODS, SOLID, FOOD0, HOME, FLOOR0, footprint, within, near, free, ground } from '../shared/map.js';
-import { newBody, stepBody } from '../shared/body.js';
+import { newBody, stepBody, girth } from '../shared/body.js';
 import { makeWorld, CRUMB } from './world.js';
 import { Fx } from './fx.js';
 import { CatView } from './cat.js';
@@ -24,8 +24,8 @@ export async function startApp({ connect, solo = false }) {
   try { r = new THREE.WebGLRenderer({ canvas: $('c'), antialias: false, powerPreference: 'high-performance' }); } catch { $('load').firstChild.textContent = 'Браузер не показывает 3D. Включи аппаратное ускорение или открой игру в Chrome.'; return; }
   const cap = Math.min(devicePixelRatio, 2, Math.sqrt((low ? 0.9e6 : 2.6e6) / (innerWidth * innerHeight)) + 0.12); let pr = cap, full = low ? 2 : 4; r.toneMapping = THREE.NoToneMapping; r.outputColorSpace = THREE.LinearSRGBColorSpace; r.info.autoReset = false; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
   await document.fonts?.load('900 40px Rubik', 'Хрум').catch(() => {});
-  let world, crowd; try { const [light, load] = await Promise.all([file('light.bin'), import('./crowd.js')]), bake = readBake(light); installLight(bake); world = makeWorld(bake); world.reflect(r); crowd = await load.loadCrowd(); } catch (e) { $('load').firstChild.textContent = e.message; throw e; }
-  const { scene, sun, dir } = world, cam = new THREE.PerspectiveCamera(50, 1, 0.1, 300), fx = new Fx(scene, world.flash), post = new Post(r, low), cat = new CatView(scene); scene.add(crowd.obj); if (low) sun.shadow.mapSize.set(1536, 1536);
+  let world, crowd, catBin; try { const [light, load, catB] = await Promise.all([file('light.bin'), import('./crowd.js'), file('cat.bin')]), bake = readBake(light); catBin = catB; installLight(bake); world = makeWorld(bake); world.reflect(r); crowd = await load.loadCrowd(); } catch (e) { $('load').firstChild.textContent = e.message; throw e; }
+  const { scene, sun, dir } = world, cam = new THREE.PerspectiveCamera(50, 1, 0.1, 300), fx = new Fx(scene, world.flash), post = new Post(r, low), cat = new CatView(scene, catBin); scene.add(crowd.obj); if (low) sun.shadow.mapSize.set(1536, 1536);
   const mark = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.38, 4), new THREE.MeshBasicMaterial({ color: '#ffc62e', depthTest: false, transparent: true })); mark.scale.setScalar(K); mark.renderOrder = 40; mark.rotation.x = Math.PI; mark.visible = false; scene.add(mark);
   const size = () => { r.setPixelRatio(pr); r.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; const v = r.getDrawingBufferSize(new THREE.Vector2()); post.size(v.x, v.y); }; addEventListener('resize', size); size();
 
@@ -77,12 +77,13 @@ export async function startApp({ connect, solo = false }) {
     Object.assign(S, { phase: 'play', i: m.i ?? -1, snaps: [], who: null, dead: !!m.watch, spect: !!m.watch, me: null, body: null, pend: [], seq: 0, fin: null, watch: 0, acc: 0, target: -1, marks: new Set(), growls: [], outs: [], light: 0, lightT: 0, trace: null, tgn: null }); S.ents = Array.from({ length: m.n }, (_, i) => ({ ...mkEnt(), kind: m.k[i] })); move(m.p); fx.clear(); $('feed').replaceChildren(); $('tags').replaceChildren(); document.activeElement?.blur();
     show('lobby', false); show('final', false); show('hud', true); show('alarm', false); sfx.start(); say(m.watch ? 'Раунд идёт, ты зритель' : m.round > 1 ? `Раунд ${m.round}` : 'Найди свою цель');
   }
+  const crew = () => ({ list: S.ents, me: S.ents[S.i], r: girth(S.ents[S.i]?.kind) }); // остальные там, где их видно на экране
   function snap(m) {
     const first = !S.snaps.length; S.snaps.push({ at: performance.now() / 1000, e: m.e, p: move(m.p), c: m.c, l: m.l }); if (S.snaps.length > 12) S.snaps.shift(); S.s = m; if (m.l !== S.light) { S.light = m.l; S.lightT = 0; if (m.l === 1) { sfx.warn(); } if (m.l === 2) sfx.flick(); if (m.l === 3) sfx.lamp(); }
     if (m.who) S.who = m.who;
     if (m.me) {
       S.me = m.me; S.i = m.me.i; const q = m.me.b, b = newBody(); [b.x, b.z, b.yaw, b.vx, b.vz, b.y, b.vy, b.jump, b.fly] = q; if (first) S.cam.yaw = b.yaw;
-      if (!m.me.dead) { const old = S.body; S.pend = S.pend.filter((p) => p.s > m.me.ack); for (const p of S.pend) stepBody(b, p, m.me.lock, CFG.DT, S.solids); if (old) { S.off.x += old.x - b.x; S.off.z += old.z - b.z; if (S.off.length() > 3) S.off.set(0, 0, 0); S.prev.x += b.x - old.x; S.prev.z += b.z - old.z; } else S.prev = { ...b }; S.body = b; }
+      if (!m.me.dead) { const old = S.body; S.pend = S.pend.filter((p) => p.s > m.me.ack); for (const p of S.pend) stepBody(b, p, m.me.lock, CFG.DT, S.solids, crew()); if (old) { S.off.x += old.x - b.x; S.off.z += old.z - b.z; if (S.off.length() > 3) S.off.set(0, 0, 0); S.prev.x += b.x - old.x; S.prev.z += b.z - old.z; } else S.prev = { ...b }; S.body = b; }
       if (m.me.dead && !S.dead) { S.dead = true; S.spect = true; }
     }
     for (const v of m.ev || []) event(v);
@@ -214,7 +215,7 @@ export async function startApp({ connect, solo = false }) {
   function own(dt) {
     const e = S.ents[S.i]; if (!e || !S.body || S.dead) return;
     S.acc = Math.min(S.acc + dt, 0.2); const out = [];
-    while (S.acc >= CFG.DT) { S.acc -= CFG.DT; const p = input(); S.prev = { ...S.body }; stepBody(S.body, p, S.me.lock, CFG.DT, S.solids); S.pend.push(p); out.push(p.raw); } if (S.pend.length > 90) S.pend.splice(0, 30); if (out.length) net.send({ t: 'in', s: out });
+    while (S.acc >= CFG.DT) { S.acc -= CFG.DT; const p = input(); S.prev = { ...S.body }; stepBody(S.body, p, S.me.lock, CFG.DT, S.solids, crew()); S.pend.push(p); out.push(p.raw); } if (S.pend.length > 90) S.pend.splice(0, 30); if (out.length) net.send({ t: 'in', s: out });
     S.off.multiplyScalar(Math.exp(-dt * 12)); const k = S.acc / CFG.DT, a = S.prev, b = S.body; e.x = a.x + (b.x - a.x) * k + S.off.x; e.z = a.z + (b.z - a.z) * k + S.off.z; e.y = a.y + (b.y - a.y) * k; e.yaw = a.yaw + wrap(b.yaw - a.yaw) * k;
     const v = Math.hypot(b.vx, b.vz), last = S.snaps[S.snaps.length - 1].e[S.i * 5 + 4]; e.bomb = last >= 0 && !!(last & 16); const act = last & 15; e.act = S.me.lock ? act : b.fly ? ACT.jump : v > CFG.WALK * 1.35 ? ACT.run : v > 0.6 ? ACT.walk : [ACT.eat, ACT.dance, ACT.peek, ACT.bomb].includes(act) ? act : ACT.idle;
     if (e.act === ACT.eat && (S.mt = (S.mt || 0) - dt) < 0) { S.mt = 0.28; sfx.munch(); }

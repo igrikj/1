@@ -1,5 +1,5 @@
 // Мозги: обычные тараканы толпы и подсадные, которые играют как люди.
-import { CFG, BTN } from './config.js';
+import { CFG, BTN, BODY } from './config.js';
 import { HX, HZ, clear, free, near, R } from './map.js';
 
 /** Точки, через которые можно обходить препятствия; пересчитываются, когда взрыв всё раскидал. */
@@ -20,11 +20,14 @@ function go(g, m, b, r, dt) {
       m.via = best;
     }
   }
-  const [x, z] = m.via || [m.tx, m.tz], a = Math.atan2(x - b.x, z - b.z) + (m.wob || 0);
+  const [x, z] = m.via || [m.tx, m.tz]; let a = Math.atan2(x - b.x, z - b.z) + (m.wob || 0);
+  // обходит встречных стороной, а если всё-таки упёрся – пробует другую дорогу
+  const gx = Math.sin(a), gz = Math.cos(a); let side = 0; for (const o of g.ents) { if (o.b === b || o.dead) continue; const dx = o.b.x - b.x, dz = o.b.z - b.z, f = dx * gx + dz * gz, s = dx * gz - dz * gx; if (f < 0 || f > 2.6 || Math.abs(s) > BODY * 2.3 || f > d + 0.4) continue; const k = (1 - f / 3.4) * (1 - Math.abs(s) / (BODY * 3)); if (k > Math.abs(side)) side = (Math.abs(s) < 0.12 ? -1 : -Math.sign(s)) * k; }
+  m.veer = (m.veer || 0) + (side * 1.35 - (m.veer || 0)) * Math.min(1, dt * 7); a += m.veer; m.slow = Math.hypot(b.vx, b.vz) < CFG.WALK * 0.35 ? (m.slow || 0) + dt : 0; if (m.slow > 0.7) { m.slow = 0; m.think = 0; m.off = 0.5 + r() * 0.5; m.offA = (r() < 0.5 ? -1 : 1) * (1.1 + r() * 0.8); } if (m.off > 0) { m.off -= dt; a += m.offA; }
   m.out = { mx: Math.sin(a), mz: Math.cos(a), btn: m.run ? BTN.run : 0 };
   return d;
 }
-const foodSpot = (g, m, f, r) => { m.tx = f.x; m.tz = f.z; for (let i = 0; i < 12; i++) { const a = r() * 6.283, x = f.x + Math.sin(a) * (f.r + 1.1), z = f.z + Math.cos(a) * (f.r + 1.1); if (free(x, z, R, g.props.solids)) { m.tx = x; m.tz = z; return; } } };
+const foodSpot = (g, m, f, r) => { m.tx = f.x; m.tz = f.z; for (let i = 0; i < 12; i++) { const a = r() * 6.283, x = f.x + Math.sin(a) * (f.r + 1.1), z = f.z + Math.cos(a) * (f.r + 1.1); if (free(x, z, R, g.props.solids) && !g.ents.some((o) => !o.dead && o.mind !== m && Math.hypot(o.b.x - x, o.b.z - z) < BODY * 2.4)) { m.tx = x; m.tz = z; return; } } };
 
 function plan(g, m, r) {
   const k = r(); m.run = false; // толпа ходит шагом: бегом и вприпрыжку двигаются только люди и те, кого напугал взрыв
@@ -52,7 +55,8 @@ export function botBrain(g, e, dt) {
   if (m.do === 'eat') { m.t -= dt; if (m.t <= 0) plan(g, m, r); return { mx: 0, mz: 0, btn: BTN.eat }; }
   const d = go(g, m, b, r, dt);
   m.age = (m.age || 0) + dt;
-  if (d < (m.do === 'food' ? 0.7 : 1.4) || m.age > 24) {
+  if (m.do === 'food' && d < 3 && m.slow > 0.4 && !near(m.food, b.x, b.z)) { m.slow = 0; foodSpot(g, m, m.food, r); } // место заняли
+  if (d < (m.do === 'food' ? 0.7 : 1.4) || m.age > 24 || (m.do === 'food' && d < 2.6 && m.slow > 0.3 && near(m.food, b.x, b.z))) {
     m.age = 0;
     if (m.do === 'food' && near(m.food, b.x, b.z)) { m.do = 'eat'; m.t = CFG.EAT + r() * 2.5; } else plan(g, m, r);
     return stop;

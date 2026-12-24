@@ -25,5 +25,6 @@ export const ACT = { idle: 0, walk: 1, run: 2, jump: 3, eat: 4, dance: 5, peek: 
 export const ACT_NAME = Object.keys(ACT);
 /** Виды тараканов: на правила не влияют, но помогают узнать цель */
 export const KINDS = ['рыжий', 'чёрный', 'полосатый', 'мраморный'];
+export const BODY = 0.62; // половина толщины таракана: ближе этого тараканы не сходятся
 export const KIND_K = [[1, 1], [1.2, 0.92], [0.88, 1.14], [1.04, 0.86]]; // ширина и рост
 export const BTN = { run: 1, jump: 2, eat: 4 };
