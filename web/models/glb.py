@@ -46,6 +46,8 @@ class GLB:
         if 'c' in m:
             c = (np.clip(m['c'], 0, 1) * 65535).round().astype('<u2')   # rgb — линейный цвет, a — запечённое AO
             at['COLOR_0'] = self.acc(c, USHORT, 'VEC4', True, 34962)
+        if 'fur' in m:                                                        # направление и длина шерсти
+            at['_FUR'] = self.acc(np.round(np.clip(m['fur'], -1, 1) * 127).astype('i1'), 5120, 'VEC4', True, 34962)
         if 'uv' in m:
             at['TEXCOORD_0'] = self.acc(m['uv'].astype('<f4'), FLOAT, 'VEC2', target=34962)
         if 'joints' in m:

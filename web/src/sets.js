@@ -46,22 +46,6 @@ export class CreditsBg extends BgView {
   update(dt, main, k) { this.u.o.value = -0.66 + k * 1.16; this.sync(main, ORIGIN, 0); }
 }
 
-export class DogSet {
-  constructor(geo) {
-    const m = this.m = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, envMapIntensity: 0.55 }), { color: `float wet = step(vColor.g * 1.7, vColor.r) * step(vColor.g, vColor.b * 1.25); float hair = vnoise(vBind * vec3(3.2, 1.0, 1.0)) * 0.6 + vnoise(vBind * vec3(7.0, 1.8, 1.8)) * 0.4; diffuseColor.rgb *= mix(0.70 + 0.55 * hair, 1.0, wet);`, normal: `{ float H = mix(hair * 0.22, vnoise(vBind * 2.5) * 0.10, wet); vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1); normal = normalize(abs(det) * normal - sign(det) * (dFdx(H) * r1 + dFdy(H) * r2)); }`,
-      rough: 'roughnessFactor = mix(0.8, 0.24, wet);', light: 'float wrap = clamp((ndl + 0.5) / 1.5, 0.0, 1.0) - clamp(ndl, 0.0, 1.0); reflectedLight.directDiffuse += diffuseColor.rgb * uSunC * wrap * vec3(1.0, 0.45, 0.35) * 0.6 * bakedAO; float fr = pow(1.0 - ndv, 3.0); reflectedLight.directSpecular += uRimC * fr * smoothstep(-0.3, 0.8, up) * 0.4 * bakedAO;' });
-    const tm = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.18, envMapIntensity: 1.1 }), { light: 'float fr = 0.0; reflectedLight.indirectDiffuse += diffuseColor.rgb * 0.18;' });
-    this.root = new THREE.Group(); this.root.visible = false; const J = (n) => { const p = new THREE.Group(); p.position.z = -17; const x = new THREE.Mesh(geo[n], m); x.position.z = 17; x.receiveShadow = true; p.add(x); this.root.add(p); return p; };
-    this.up = J('dogUp'); this.low = J('dogLow'); this.tng = J('tongue'); this.teeth = [];
-    for (let i = 0; i < 7; i++) { const x = (i - 3) * 0.86, f = new THREE.Mesh(geo.fang, tm); f.scale.set(1.12, 1.12, 1.12); f.position.set(x, Math.sqrt(R * R - x * x) + 3.05, 17.35 - Math.abs(i - 3) * 0.10); f.castShadow = f.receiveShadow = true; this.up.add(f); this.teeth.push(f); }
-    for (let i = 0; i < 9; i++) { const a = (i - 4) * 0.26, f = new THREE.Mesh(geo.fang, tm); f.scale.set(0.9, -0.75, 0.9); f.position.set(5.0 * Math.sin(a * 1.25), -4.2, 17 - 7.5 + 12.4 * Math.cos(a * 1.05)); this.low.add(f); }
-    const th = new THREE.Mesh(new THREE.CircleGeometry(12, 40), new THREE.ShaderMaterial({ vertexShader: 'varying vec2 v; void main(){ v = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: `varying vec2 v; ${GLSL_NOISE} void main(){ float r = length(v * vec2(1.0, 1.25)); vec3 c = mix(vec3(0.02, 0.002, 0.004), vec3(0.34, 0.03, 0.05), smoothstep(1.5, 8.5, r + vnoise(vec3(v, 1.0)) * 1.4)); gl_FragColor = vec4(c, 1.0); }` })); th.position.set(0, 1.5, -15.5); this.root.add(th);
-    this.uv = new THREE.Mesh(new THREE.CapsuleGeometry(0.75, 1.8, 6, 14).translate(0, -1.4, 0), new THREE.MeshStandardMaterial({ color: '#d8505c', roughness: 0.25 })); this.uv.position.set(0, 9.2, -13); this.root.add(this.uv);
-    this.open = 0.34;
-  }
-  /** open — раскрытие пасти (рад), gap — номер щербины или -1 */
-  update(dt, t, open, gap) { this.up.rotation.x = -open; this.low.rotation.x = 0.16 + open * 0.25; this.tng.rotation.x = 0.10 + open * 0.15 + Math.sin(t * 5) * 0.012; this.uv.rotation.set(Math.sin(t * 7) * 0.2, 0, Math.sin(t * 5.3) * 0.25); this.teeth.forEach((f, i) => { const hide = gap >= 0 && (i === gap || i === gap + 1), k = hide ? 0.12 : 1.12; f.scale.y += (k - f.scale.y) * Math.min(1, dt * 12); }); }
-}
 
 export class DrumSet {
   constructor(geo, pm) {

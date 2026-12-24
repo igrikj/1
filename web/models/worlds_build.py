@@ -1,4 +1,4 @@
-"""Модели для миров: собака, ёж, цыплёнок, стирка, космос. Масштаб — единицы игры (радиус мяча 4.5)."""
+"""Модели для миров: ёж, цыплёнок, стирка, космос. Масштаб — единицы игры (радиус мяча 4.5)."""
 import json, os, sys
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
@@ -8,119 +8,6 @@ from props_build import out, join
 
 RB = 4.5
 FUR1, FUR2, CREAM, PINK, PINKD = hexc('#d9862e'), hexc('#a85a1a'), hexc('#fff1dc'), hexc('#e8707a'), hexc('#a63345')
-
-
-# ------------------------------------------------------------------ собака: голова из двух челюстей
-# Начало координат — центр мяча, который лежит в пасти. Шарнир челюстей — (0, 0, -17).
-def pal(p):
-    """Полость пасти под нёбом."""
-    d = ellipsoid(p, (0, 5.2, -7.5), (5.7, 4.6, 11.5))
-    return d + 0.16 * np.sin(p[:, 2] * 2.6 + np.abs(p[:, 0]) * .5) * smoothstep(7.5, 9, p[:, 1])      # рубцы нёба
-
-
-def dog_up():
-    def f(p):
-        d = ellipsoid(p, (0, 10.6, -7.5), (7.4, 5.0, 11.8))                       # морда
-        d = smin(d, ellipsoid(p, (0, 16.5, -21), (12.5, 10.5, 11)), 4.0)          # череп
-        d = smin(d, ellipsoid(p, (0, 13.2, -2), (3.4, 2.4, 6)), 1.6)              # спинка носа
-        for s in (-1, 1):
-            d = smin(d, ellipsoid(p, (s * 5.7, 8.4, -3.0), (2.5, 3.9, 6.2)), 1.6)  # брыли
-            d = smin(d, ellipsoid(p, (s * 5.0, 20.8, -12.5), (3.0, 1.7, 2.4)), 1.6)  # надбровья
-            q = (p - V(s * 13.0, 17.0, -23)) @ rot('z', s * 16)
-            d = smin(d, ellipsoid(q, (0, -4, 0), (2.5, 9.0, 5.2)), 1.2)            # уши
-            d = smax(d, -sphere(p, (s * 5.0, 18.0, -10.8), 2.15), .4)              # глазницы
-        d = smax(d, -pal(p), 0.7)
-        return smax(d, -(p[:, 1] - 5.0 - .16 * np.abs(p[:, 0]) * 0), 0.8)
-
-    def c(v, n):
-        x, y, z = v.T
-        col = mix(FUR1, FUR2, noise(v, .5, 1) * .5 + .35 * smoothstep(-14, -26, z))
-        blaze = smoothstep(3.4, 1.8, np.abs(x) - .5 * smoothstep(16, 24, y)) * smoothstep(8, 11, y)
-        col = mix(col, CREAM, np.maximum(blaze, smoothstep(12.2, 9.6, y) * smoothstep(-13, -7, z)) * .95)
-        col = mix(col, FUR2, smoothstep(10.5, 13, np.abs(x)) * .75)
-        inside = smoothstep(.55, .15, np.abs(pal(v))) * (y < 10.6) * (np.abs(x) < 6)
-        inner = mix(PINK, PINKD, smoothstep(-4, -16, z) * .9 + .25 * noise(v, 1.2, 3))
-        inner = mix(inner, PINKD, smoothstep(.2, -.8, np.sin(z * 2.6 + np.abs(x) * .5)) * .35)
-        return mix(col, inner, inside)
-    a = out(f, (-17, 3.5, -34), (17, 29, 6), .5, .5, c, 2.0)
-
-    def nose(p):
-        d = ellipsoid(p, (0, 14.0, 3.6), (2.7, 1.95, 1.8))
-        for s in (-1, 1):
-            d = smax(d, -ellipsoid(p, (s * 1.25, 13.7, 5.2), (.75, .6, .9)), .25)
-        return smax(d, -(np.sqrt(p[:, 0] ** 2 + (p[:, 2] - 5.6) ** 2) - .12), .15)
-    b = out(nose, (-3.2, 11.6, 1), (3.2, 16.4, 6), .22, .5, lambda v, n: mix(hexc('#1c1518'), hexc('#4a3a3e'), smoothstep(.3, .9, n[:, 1])), .8)
-
-    def eyes(p):
-        return np.minimum(sphere(p, (5.0, 18.0, -10.8), 2.1), sphere(p, (-5.0, 18.0, -10.8), 2.1))
-
-    def ec(v, n):
-        k = np.arccos(np.clip(n @ (V(0, -.18, 1) / np.linalg.norm(V(0, -.18, 1))), -1, 1))
-        col = mix(hexc('#0b0706'), hexc('#6b3512'), smoothstep(.42, .5, k))
-        return mix(col, hexc('#fbf6ee'), smoothstep(.86, .94, k))
-    e = out(eyes, (-7.4, 15.6, -13.2), (7.4, 20.4, -8.4), .24, .6, ec, .3)
-    # дёсны под зубы и коренные зубы по бокам
-    def gum(p):
-        d = np.full(len(p), 9.)
-        for i in range(24):
-            t = -1.15 + 2.3 * i / 23
-            d = smin(d, sphere(p, (5.3 * np.sin(t * 1.25), 6.2, -9.2 + 10.0 * np.cos(t * 1.05)), .95), .6)
-        return d
-    g = out(gum, (-7, 4.6, -12), (7, 7.8, 2.5), .32, .5, lambda v, n: mix(PINK, PINKD, .3 + .4 * noise(v, 1.5, 4)), .6)
-
-    def mol(p):
-        d = np.full(len(p), 9.)
-        for s in (-1, 1):
-            for z, h in ((-3.0, 1.9), (-5.6, 1.7), (-8.4, 1.5)):
-                d = np.minimum(d, smin(ellipsoid(p, (s * 5.1, 5.6, z), (.75, h, 1.15)), ellipsoid(p, (s * 5.1, 4.9, z + .55), (.5, h * .8, .55)), .3))
-        return d
-    m = out(mol, (-6.4, 3, -10.6), (6.4, 7.8, -1), .24, .5, lambda v, n: mix(hexc('#fff8e6'), hexc('#d9b878'), smoothstep(5.2, 6.4, v[:, 1])), .5)
-    return join([a, b, e, g])
-
-
-def dog_low():
-    def cav(p):
-        return ellipsoid(p, (0, -3.2, -6.5), (5.0, 3.6, 12.0))
-
-    def f(p):
-        d = ellipsoid(p, (0, -7.0, -7.0), (6.6, 4.2, 12.8))
-        d = smin(d, ellipsoid(p, (0, -11, -20), (8, 7, 8)), 3)
-        d = smax(d, -cav(p), .6)
-        return smax(d, p[:, 1] + 4.2, .7)
-
-    def c(v, n):
-        col = mix(CREAM, FUR1, smoothstep(-8, -16, v[:, 2]) * .8 + .15 * noise(v, .6, 2))
-        return mix(col, mix(PINK, PINKD, .35 + .3 * noise(v, 1, 5)), smoothstep(.55, .15, np.abs(cav(v))) * (n[:, 1] > -.2))
-    a = out(f, (-9.5, -19, -29), (9.5, -3.4, 7), .5, .5, c, 1.6)
-
-    def gum(p):
-        d = np.full(len(p), 9.)
-        for i in range(22):
-            t = -1.1 + 2.2 * i / 21
-            d = smin(d, sphere(p, (4.9 * np.sin(t * 1.25), -4.4, -7.5 + 12.4 * np.cos(t * 1.05)), .85), .5)
-        return d
-    g = out(gum, (-6.4, -5.8, -11), (6.4, -3.2, 6.4), .3, .5, lambda v, n: mix(PINK, PINKD, .3 + .4 * noise(v, 1.5, 6)), .5)
-    return join([a, g])
-
-
-def tongue():
-    def f(p):
-        z = p[:, 2]
-        yc = -4.7 - .05 * np.clip(z - 1, 0, 9) ** 2 + .02 * np.clip(-z - 6, 0, 9) ** 2
-        w = 3.9 * (1 - .35 * smoothstep(3, 10, z))
-        q = np.stack([p[:, 0], (p[:, 1] - yc), z], 1)
-        d = ellipsoid(q * V(1, 1, 1), (0, 0, -3), (3.9, .95, 12.5))
-        return d + .22 * np.exp(-(p[:, 0] / .35) ** 2) + .05 * (noise(p, 2.4, 3) - .5)
-    return out(f, (-4.6, -10, -16), (4.6, -2.6, 10.6), .3, .5, lambda v, n: mix(hexc('#ee7384'), hexc('#c04055'), np.exp(-(v[:, 0] / .5) ** 2) * .6 + .3 * noise(v, 3, 1)), .8)
-
-
-def fang():
-    """Клык остриём вниз, корень на y=0, длина 3."""
-    def f(p):
-        d = capsule(p, (0, 0, 0), (0, -1.6, .05), .40, .33)
-        d = smin(d, capsule(p, (0, -1.6, .05), (0, -2.85, .16), .33, .10), .12)
-        return smin(d, ellipsoid(p, (0, .15, 0), (.46, .55, .42)), .1)
-    return out(f, (-.6, -3.2, -.6), (.6, .85, .7), .055, .4, lambda v, n: mix(hexc('#fffaf0'), hexc('#d8b26a'), smoothstep(-1.4, .3, v[:, 1]) * .9), .2)
 
 
 # ------------------------------------------------------------------ ёж: мордочка и лапки (сидит на поверхности, смотрит в +Y)
@@ -319,7 +206,7 @@ def crater():
     return out(f, (-1.3, -.55, -1.0), (1.3, .4, 1.0), .035, .5, c, .15)
 
 
-JOBS = dict(dogUp=dog_up, dogLow=dog_low, tongue=tongue, fang=fang, hedge=hedge, chick=chick, chickWing=chick_wing, bone=bone, flea=flea, sock=sock, foam=foam,
+JOBS = dict(hedge=hedge, chick=chick, chickWing=chick_wing, bone=bone, flea=flea, sock=sock, foam=foam,
             apple=apple, mushroom=mushroom, seed=seed, satellite=satellite, crater=crater)
 
 

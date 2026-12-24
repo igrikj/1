@@ -14,6 +14,7 @@ export const LOOKS = {
   home:  { sun: [1.0, 0.82, 0.56], si: 4.0, env: 0.38, vc: [1.0, 0.72, 0.40], vk: 0.85, blur: 0.0100 },
   space: { sun: [1.0, 0.97, 0.9], si: 4.6, env: 0.24, vc: [0.5, 0.65, 1.0], vk: 0.10, blur: 0.0022 },
 };
+const T_DOG = 2.3;                                  // сколько собака летит к мячу
 const MOD = { jt: 0.76, jh: 1.42, slip: 0, drift: 1, wind: true, speed: 1, spin: 1, edge: true, zoom: 0, run: 1, blow: 1, lanes: 0 };
 const CREDITS = [['ТАРАКАН НА МЯЧЕ', 1], ['', 0], ['в главной роли', 0], ['ТАРАКАН', 1], ['дублёр таракана', 0], ['ДРУГОЙ ТАРАКАН', 1], ['мяч', 0], ['№ 7 ИЗ КОРОБКИ', 1], ['ворс расчёсан', 0], ['ВРУЧНУЮ', 1], ['крошки', 0], ['ИЗ-ПОД ДИВАНА', 1], ['ни одна муха', 0], ['НЕ ПОСТРАДАЛА', 1], ['(почти)', 0], ['', 0], ['а почему ты', 0], ['ЕЩЁ БЕЖИШЬ?', 1], ['', 0], ['всё уже закончилось', 0], ['ИДИ ДОМОЙ', 1], ['', 0], ['погоди-ка...', 0], ['ЭТО ЧТО, СОБАКА?', 1]];
 export const CREDIT_LINES = CREDITS;
@@ -61,12 +62,12 @@ export function makeWorlds(A) {
         if (this.st === 1 && W.t > 3.5 && !this.first) { this.first = true; word('КОНЕЦ', A.SPAWN, true); A.say('Прыгай через буквы!'); G.gap = G.om * 1.7; } W.cred = Math.max(0, (W.t - 2.2) / 13); if (this.st === 1 && W.t > 15.8) { this.st = 2; A.audio.bark(); A.say('ГАВ!'); } },
       pattern() { if (rnd() < 0.45) { word(pick(['ТИТРЫ', 'ФИНАЛ', 'СТОП', 'КОНЕЦ', 'УХОДИ', 'ХВАТИТ']), A.SPAWN); return 1.35; } const a = rp(), L = 'АБВГДЖКМНПРСТФХЯ'; put('letter', a, 0, 0, { ch: pick(L), fall: true, face: rp(0.5) }); put('letter', other(a), 0.1, 0, { ch: pick(L), fall: true, face: rp(0.5) }); crumbs(rp(), 4, 0.25); return 0.95; } },
 
-    dog: { num: 3, name: 'Пасть собаки', time: 23, look: 'mouth', skin: 'tennis', set: 'dog', mod: { wind: false, drift: 0.8, zoom: 0.10 },
-      enter() { this.path = path(() => 95 + Math.abs(Math.sin(W.t * 6)) * 14, 300, 120); this.in = false; this.ch = [6.2, 10.6, 14.8, 18.6].map((t) => ({ t, g: (rnd() * 6) | 0, s: 0 })); this.toss = [8.4, 16.7]; this.open = 0.8; A.dog.root.position.z = -150; A.roach.play('peek', 0.1, { once: true }); A.roach.face = 'scream'; G.peekT = 1.2; G.gap = 9; A.audio.bark(); },
+    dog: { num: 3, name: 'Пасть собаки', time: 24, look: 'mouth', skin: 'tennis', set: 'dog', mod: { wind: false, drift: 0.8, zoom: 0.24 },
+      enter() { this.path = path(() => 95 + Math.abs(Math.sin(W.t * 6)) * 14, 300, 120); this.in = false; this.ch = [7.2, 11.6, 15.8, 19.6].map((t) => ({ t, g: (rnd() * 6) | 0, s: 0 })); this.toss = [9.4, 17.7]; this.open = 0.8; A.dog.approach(0.016, 0, 0); A.roach.play('peek', 0.1, { once: true }); A.roach.face = 'scream'; G.peekT = 1.2; G.gap = 9; A.audio.bark(); },
       update(dt) {
         const D = A.dog, t = W.t; let op = 0.34 + Math.sin(t * 6) * 0.012, gap = -1;
-        if (t < 1.35) { const k = t / 1.35; D.root.position.set(0, -8 * (1 - k) + Math.sin(k * 9) * 2 * (1 - k), -150 * (1 - k * k)); op = 0.62; }
-        else if (!this.in) { this.in = true; D.root.position.set(0, 0, 0); G.shake = 0.9; A.bam('ХВАТЬ!'); A.audio.chomp(); G.gap = G.om * 0.7; W.title(this); A.launch(0.8, 1.5); }
+        if (t < T_DOG) { this.open = 0.60; D.approach(dt, t, t / T_DOG); return; }
+        if (!this.in) { this.in = true; D.root.position.set(0, 0, 0); D.root.rotation.set(0, 0, 0); G.shake = 0.9; A.bam('ХВАТЬ!'); A.audio.chomp(); G.gap = G.om * 0.7; W.title(this); A.launch(0.8, 1.5); }
         for (const c of this.ch) { const u = t - c.t; if (u > -1.7 && u < 0.7) { const cx = (c.g - 2.5) * 0.86 / R; gap = c.g; G.goal = u < 0.1 ? cx : null;
             if (!c.s) { c.s = 1; A.say('Клац! Беги в щербину'); crumbs(cx, 5, Math.max(0, G.om * 1.15) - A.SPAWN); A.audio.growl(); }
             A.mark(0, u < 0 ? cx : null, Math.min(1, (u + 1.7) * 2)); op = u < -0.12 ? M.lerp(0.34, 0.25, M.smoothstep(u, -1.7, -0.2)) + Math.sin(t * 40) * 0.004 : u < 0 ? M.lerp(0.25, 0.012, (u + 0.12) / 0.12) : u < 0.2 ? 0.012 : M.lerp(0.012, 0.34, Math.min(1, (u - 0.2) / 0.4));
@@ -74,8 +75,8 @@ export function makeWorlds(A) {
         this.open += (op - this.open) * (op < 0.03 ? 1 : 1 - Math.exp(-dt * 30)); D.update(dt, t, this.open, gap);
         if (this.toss.length && t > this.toss[0]) { this.toss.shift(); A.launch(0.95, 2.1); G.shake = 0.35; A.audio.slurp(); }
       },
-      leave() { G.goal = null; A.mark(0, null); const D = A.dog; A.audio.spit(); D.root.visible = true; tween(0.7, (k) => { D.root.position.set(0, -10 * k, -170 * k * k); D.update(0.016, k, 0.55, -1); }, () => { D.root.visible = false; }); },
-      blocked(ta) { return this.ch.some((c) => near(ta, c.t - W.t, 1.0, 0.6)) || this.toss.some((t) => near(ta, t - W.t, 0.3, 1.1)) || W.t + ta < 2.6; },
+      leave() { G.goal = null; A.mark(0, null); const D = A.dog; A.audio.spit(); D.root.visible = true; D.t = W.t; tween(1.7, (k) => { D.root.visible = true; D.retreat(0.016, D.t + k * 1.7, k); }, () => { D.root.visible = false; }); },
+      blocked(ta) { return this.ch.some((c) => near(ta, c.t - W.t, 1.0, 0.6)) || this.toss.some((t) => near(ta, t - W.t, 0.3, 1.1)) || W.t + ta < T_DOG + 1.25; },
       pattern(d) { const r = rnd(), a = rp();
         if (r < 0.32) { put('bone', rp(0.2)); crumbs(rp(0.2), 5, -0.18, arc(1.15)); return 1.05; }
         if (r < 0.62) { put('flea', a, 0, 0, { ph: rnd() * 6 }); if (rnd() < 0.5) put('flea', other(a), 0.18, 0, { ph: rnd() * 6 }); A.hint('flea', 'Блохи скачут!'); return 1.0; }

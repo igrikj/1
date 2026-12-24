@@ -7,6 +7,7 @@ import roachGlb from '../assets/roach.glb';
 import propsGlb from '../assets/props.glb';
 import worldsGlb from '../assets/worlds.glb';
 import tvGlb from '../assets/tv.glb';
+import dogGlb from '../assets/dog.glb';
 import { Gfx, SUN } from './gfx.js';
 import { Ball, R, PRESS } from './ball.js';
 import { Streams } from './streams.js';
@@ -18,7 +19,8 @@ import { loadGLB } from './load.js';
 import { audio } from './audio.js';
 import { Rally } from './court.js';
 import { Skins } from './skins.js';
-import { SpaceBg, CreditsBg, DogSet, DrumSet, FloorSet, RHO } from './sets.js';
+import { Dog } from './dog.js';
+import { SpaceBg, CreditsBg, DrumSet, FloorSet, RHO } from './sets.js';
 import { makeWorlds, CREDIT_LINES } from './worlds.js';
 import { Room, CanvasBg, PAINT } from './tv.js';
 import { STICKERS } from './peel.js';
@@ -386,19 +388,20 @@ function step(dt) {
   // камера
   camera(dt);
   // свет для материалов
-  const vi = gfx.cam.matrixWorldInverse; roachU.uSunV.value.copy(SUN).transformDirection(vi); roachU.uUpV.value.set(0, 1, 0).transformDirection(vi); roachU.uSunC.value.copy(gfx.sun.color).multiplyScalar(gfx.sun.intensity / Math.PI);
+  lights(); const vi = gfx.cam.matrixWorldInverse;
   const sp = gfx.volU.uSph.value, far = G.state === 'die' ? 0.01 : 1; roach.b.head.getWorldPosition(_v); sp[1].set(_v.x, _v.y, _v.z, 0.40 * far); roach.b.spine.getWorldPosition(_v); sp[2].set(_v.x, _v.y, _v.z, 0.48 * far); sp[0].w = G.geo === 'ball' ? R + 0.05 : 0.01;
   skins.update(dt, t, frameQ, vi, G.sq); bubbleM.visible = G.bub > 0; if (G.bub > 0) { bubbleM.position.copy(o.position).addScaledVector(YA, 1.25); const q = 1 + Math.sin(t * 6) * 0.04; bubbleM.scale.set(q * 1.75, 1.75 / q * 1.05, 1.75); }
   for (const m of marks) if (m.visible) { m.k = Math.min(1, m.k + dt * 3); place(m, 0, m.phi, 0.12, (0.9 + 0.12 * Math.sin(t * 9)) * (m.sz || 1)); m.material.opacity = m.k * (0.6 + 0.3 * Math.sin(t * 12)); }
   const fl = 0.10 + G.om * 0.13; gfx.skyU.uScroll.value.x += dt * fl * 0.35 * (1 + (G.wind || 0)); gfx.skyU.uScroll.value.y += dt * fl * 0.12; gfx.volU.uDrift.value.addScalar(dt * (0.18 + G.om * 0.3));
   ball.update(axis, M.clamp((G.om - 0.12) * 0.52 + G.tumble * 0.05, 0, 0.95), t);
-  streams.mesh.visible = G.state !== 'menu' && G.geo !== 'drum' && (G.mod?.blow ?? 1) > 0.5; streams.update(dt, G.state === 'serve' ? 0 : G.om * 1.35, (G.wind || 0) / 0.21); fx.update(dt);
+  streams.mesh.visible = G.state !== 'menu' && G.geo !== 'drum' && (G.mod?.blow ?? 1) > 0.5; streams.tint(W?.cur?.id === 'dog' && !W.cur.in ? 'court' : W?.cur?.id); streams.update(dt, G.state === 'serve' ? 0 : G.om * 1.35, (G.wind || 0) / 0.21, roach.obj.position); fx.update(dt);
   audio.wind(G.paused || G.state === 'menu' ? 0 : G.om * 1.3, Math.abs(G.wind || 0));
   G.flash = Math.max(0, G.flash - dt * 3.2); const C = gfx.compM.uniforms; C.uFlash.value = G.flash * G.flash; C.uSpeed.value = M.clamp((G.om - 1.05) * 0.8, 0, 1) + G.shake;
   gfx.shutter = 0.024 / Math.max(dt, 0.0015); if (gfx.bg === spaceBg) spaceBg.update(dt, gfx.cam, t); else if (gfx.bg === credBg) credBg.update(dt, gfx.cam, W.cred || 0); else if (gfx.bg instanceof CanvasBg) gfx.bg.update(dt, gfx.cam, t); else if (gfx.bg) gfx.court.update(dt, gfx.cam, rally.pos, rally.yaw + Math.atan2(rally.vel.x * Math.cos(rally.yaw), Math.abs(rally.vel.z)), t);
   const side = Math.sign((G.edgeV != null ? -G.edgeV : G.phi) || 1), e = G.state === 'play' ? G.edge || 0 : 0; C.uEdge.value.set(side < 0 ? e : 0, side > 0 ? e : 0); C.uSat.value = 1;
 }
 
+function lights() { const vi = gfx.cam.matrixWorldInverse; roachU.uSunV.value.copy(SUN).transformDirection(vi); roachU.uUpV.value.set(0, 1, 0).transformDirection(vi); roachU.uSunC.value.copy(gfx.sun.color).multiplyScalar(gfx.sun.intensity / Math.PI); }
 function camera(dt) {
   const c = gfx.cam, asp = c.aspect, menu = G.state === 'menu', over = G.state === 'over', on = G.state === 'play', wide = asp >= 1;
   const D0 = 17, el = 0.30, half = Math.max(3.28 / asp, wide ? 6.0 : 5.6);
@@ -435,15 +438,15 @@ function bindInput() {
 }
 
 // ---------------------------------------------------------------- запуск
-function setTier(i) { tier = M.clamp(i, 0, TIERS.length - 1); const q = TIERS[tier]; gfx.setQuality({ ...q, dpr: Math.min(q.dpr, Math.max(1, devicePixelRatio || 1)) * (q.dpr < 1 ? q.dpr : 1) }); ball.setShells(q.shells); gfx.resize(innerWidth, innerHeight); }
+function setTier(i) { tier = M.clamp(i, 0, TIERS.length - 1); const q = TIERS[tier]; gfx.setQuality({ ...q, dpr: Math.min(q.dpr, Math.max(1, devicePixelRatio || 1)) * (q.dpr < 1 ? q.dpr : 1) }); ball.setShells(q.shells); dog?.setShells(Math.round(q.shells * 0.62)); streams?.setAmount([1, 0.85, 0.7, 0.55, 0.4][tier]); gfx.resize(innerWidth, innerHeight); }
 async function boot() {
   try { gfx = new Gfx($('c')); } catch (e) { $('lp').textContent = 'Этому браузеру не хватает WebGL 2. Обновите браузер или откройте игру в другом.'; return; }
-  const [rg, pg, wg, tg] = await Promise.all([loadGLB(roachGlb), loadGLB(propsGlb), loadGLB(worldsGlb), loadGLB(tvGlb)]); const wgeo = {}; for (const q of [wg, tg]) q.scene.traverse((o) => { if (o.isMesh) wgeo[o.name] = o.geometry; });
+  const [rg, pg, wg, tg, dgl] = await Promise.all([loadGLB(roachGlb), loadGLB(propsGlb), loadGLB(worldsGlb), loadGLB(tvGlb), loadGLB(dogGlb)]); const wgeo = {}; for (const q of [wg, tg]) q.scene.traverse((o) => { if (o.isMesh) wgeo[o.name] = o.geometry; });
   await new Promise((r) => setTimeout(r, 30)); $('lp').textContent = 'Натягиваю сетку, чешу мяч…'; await new Promise((r) => setTimeout(r, 30));
   const mob = matchMedia('(pointer:coarse)').matches;
   ball = new Ball(gfx.r, gfx.sun, TEST ? 512 : mob ? 768 : 1024); gfx.scene.add(ball.group);
   roach = new RoachView(rg); gfx.scene.add(roach.obj); skins = new Skins(ball, wgeo, gfx.noise, gfx.r, TEST && !qs.has('hi') && !window.__HI ? 512 : 1024); gfx.scene.add(skins.root); props = new Props(pg, roach.mats.membrane, wgeo, skins.quillGeo);
-  dog = new DogSet(wgeo); drum = new DrumSet(wgeo, props.m.foam); floor = new FloorSet(); gfx.scene.add(dog.root, drum.root, floor.root); spaceBg = new SpaceBg(gfx.noise); await document.fonts?.load?.('italic 900 58px Rubik', 'Я').catch(() => {}); credBg = new CreditsBg(CREDIT_LINES);
+  dog = new Dog(dgl, gfx.envs.plain); drum = new DrumSet(wgeo, props.m.foam); floor = new FloorSet(); gfx.scene.add(dog.root, drum.root, floor.root); spaceBg = new SpaceBg(gfx.noise); await document.fonts?.load?.('italic 900 58px Rubik', 'Я').catch(() => {}); credBg = new CreditsBg(CREDIT_LINES);
   bubbleM = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 26), props.m.bubble); bubbleM.renderOrder = 26; bubbleM.visible = false; gfx.scene.add(bubbleM);
   marks = [0, 1].map(() => { const m = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.86, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.2, 2.2, 0.5), transparent: true, depthWrite: false, depthTest: false })); m.renderOrder = 9; m.visible = false; m.k = 0; gfx.scene.add(m); return m; });
   for (const k in PAINT) papers[k] = new CanvasBg(PAINT[k]); room = gfx.room = new Room(wgeo, gfx.envs.plain); boss = new Slipper(wgeo); gfx.scene.add(boss.root);
@@ -456,9 +459,9 @@ async function boot() {
     setBg: (b) => { if (papers[b]) { gfx.fine(false); gfx.bg = papers[b]; gfx.bg.first = true; return; } gfx.fine(b === 'space' || b === 'credits'); gfx.bg = b === 'space' ? spaceBg : b === 'credits' ? credBg : b === 'court' ? gfx.court : null; if (gfx.bg) gfx.bg.first = true; }, mark: (i, phi, k, bad, sz) => { const m = marks[i]; m.visible = phi !== null; m.sz = sz || 1; m.material.color.setRGB(...(bad === 'aim' ? [2.4, 1.5, 0.15] : bad ? [2.8, 0.15, 0.08] : [1.2, 2.2, 0.5])); if (phi !== null) m.phi = phi; else m.k = 0; }, logHit: (k) => { G.hits = (G.hits || 0) + 1; G.log?.push([+G.time.toFixed(2), k]); },
     shards: () => { for (let i = 0; i < 34; i++) { const a = Math.random() * 6.28, u = Math.random(), r = R * 1.02; _v.set(Math.cos(a) * r * Math.sqrt(1 - u * u), u * r, Math.sin(a) * r * Math.sqrt(1 - u * u)); fx.emit(4, _v, { x: _v.x * 1.6, y: 3 + Math.random() * 6, z: _v.z * 1.6 }, { size: 0.9 + Math.random() * 0.9, life: 1.5, color: [0.95, 0.84, 0.68], g: 13, spin: 9, drag: 0.4 }); } },
     foamFx: (one) => { _v.set(M.randFloatSpread(7), R + 1 + Math.random() * 7, -4 - Math.random() * 6 + (one ? 0 : 5)); fx.emit(2, _v, { x: M.randFloatSpread(1), y: 0.6, z: 1.5 }, { size: 0.5 + Math.random() * 1.1, life: 1.8, color: [1.1, 1.2, 1.3], g: -0.3 }); },
-    fire: () => { const a = M.randFloatSpread(2.2), r = R * 1.02; fx.emit(2, { x: Math.sin(a) * r, y: Math.cos(a) * r * 0.9 - 0.6, z: 2 - Math.random() * 3 }, { x: Math.sin(a) * 2, y: 7 + Math.random() * 5, z: -4 }, { size: 1.4, life: 0.5, color: [2.6, 0.85, 0.12], g: -3 }); } }); gfx.scene.add(props.crumbs); streams = new Streams(gfx.scene); fx = new Fx(gfx.scene); racket = makeRacket(); gfx.scene.add(racket);
+    fire: () => { const a = M.randFloatSpread(2.2), r = R * 1.02; fx.emit(2, { x: Math.sin(a) * r, y: Math.cos(a) * r * 0.9 - 0.6, z: 2 - Math.random() * 3 }, { x: Math.sin(a) * 2, y: 7 + Math.random() * 5, z: -4 }, { size: 1.4, life: 0.5, color: [2.6, 0.85, 0.12], g: -3 }); } }); gfx.scene.add(props.crumbs); streams = new Streams(gfx.scene, gfx.noise); fx = new Fx(gfx.scene); racket = makeRacket(); gfx.scene.add(racket);
   roach.onDrip = (b) => { if (G.state === 'menu') return; b.getWorldPosition(_v); fx.emit(3, _v, { x: M.randFloatSpread(1.4), y: 1.6 + Math.random(), z: -5 }, { size: 0.12, life: 0.6, color: [0.6, 0.85, 1.1], g: 5 }); };
-  Object.assign(G, { W, skins, dog, gfx, ball, roach, props, rally, psi: 0.12, psiT: 0.12, spawn, start, doJump: jump, doDuck: duck, step, die, setTier, THREE, getObs: () => obs, render: () => gfx.render(t), clear() { for (const o of obs) if (o.m) props.free(o.m); obs = []; } });
+  Object.assign(G, { W, skins, dog, gfx, ball, roach, props, rally, psi: 0.12, psiT: 0.12, spawn, start, doJump: jump, doDuck: duck, step, die, setTier, THREE, getObs: () => obs, render: () => gfx.render(t), lights, clear() { for (const o of obs) if (o.m) props.free(o.m); obs = []; } });
   // видеопамять отобрали (бывает на слабых телефонах) — сохраняем результат и перезапускаемся с настройками полегче
   $('c').addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (G.lostGL) return; G.lostGL = true; if (G.ranked && G.dist > store.get('best', 0)) store.set('best', Math.floor(G.dist)); store.set('light', Math.min(TIERS.length - 1, tier + 1)); show('lost', true); setTimeout(() => location.reload(), 1800); });
   toMenu(); bindInput(); setTier(TEST ? +(qs.get('tier') ?? 1) : Math.max(mob ? 1 : 0, store.get('light', 0)));
