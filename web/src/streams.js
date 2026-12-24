@@ -19,7 +19,7 @@ export class Streams {
     this.path = new THREE.DataTexture(new Float32Array(P * N * 4), P, N, THREE.RGBAFormat, THREE.FloatType);      // строка = русло одной струи: x, y, z, толщина
     const c = TINT.court; this.u = { uPath: { value: this.path }, uRow: { value: Array.from({ length: N }, () => new THREE.Vector4()) }, uRoach: { value: new THREE.Vector3(0, R + 1.5, 0) }, uMir: { value: 1 }, uPow: { value: 1 }, uGust: { value: 0 }, uTime: { value: 0 }, uAsp: { value: 1 }, uNoise: { value: noise }, uC1: { value: new THREE.Vector3(...c[0]) }, uC2: { value: new THREE.Vector3(...c[1]) } };
     const m = new THREE.ShaderMaterial({ uniforms: this.u, transparent: true, depthWrite: false, side: THREE.DoubleSide,
-      vertexShader: `attribute vec4 iA, iB; varying vec2 vP; varying vec4 vK; varying float vL; uniform float uMir, uPow, uGust, uTime, uAsp; uniform vec3 uRoach; uniform vec4 uRow[${N}]; uniform highp sampler2D uPath;
+      vertexShader: `attribute vec4 iA, iB; varying vec2 vP; varying vec4 vK; varying float vL; varying float vS; uniform float uMir, uPow, uGust, uTime, uAsp; uniform vec3 uRoach; uniform vec4 uRow[${N}]; uniform highp sampler2D uPath;
         // iA: струя, место в ней, удаление от оси, угол;  iB: размер, зерно, резвость, 1 = клуб;  uRow: ход, прозрачность, толщина, зерно
         vec4 path(int r, float u){ float x = clamp(u, 0.0, 1.0) * ${P - 1}.0, i = min(floor(x), ${P - 2}.0); return mix(texelFetch(uPath, ivec2(int(i), r), 0), texelFetch(uPath, ivec2(int(i) + 1, r), 0), x - i); }
         vec3 bend(vec3 p, vec3 c, float r){ vec3 d = p - c; float l = length(d) + 1e-4, q = l / r; return c + d * (pow(q * q * q + 1.0, 1.0 / 3.0) / q); }                 // струя раздвигается вокруг препятствия
@@ -31,13 +31,13 @@ export class Streams {
           float clump = 0.5 + 0.5 * sin((u - row.x) * 16.0 + row.w * 5.0 + sin((u - row.x) * 7.0 + row.w)), al = row.y * smoothstep(0.0, 0.12, u) * smoothstep(1.0, 0.86, u) * uPow;     // воздух идёт сгустками
           vec3 p = at(r, row, u), p2 = at(r, row, min(u + 0.008, 1.0)); vec4 a = projectionMatrix * viewMatrix * vec4(p, 1.0), b = projectionMatrix * viewMatrix * vec4(p2, 1.0);
           vec2 d = b.xy / b.w - a.xy / a.w; d.x *= uAsp; float dl = length(d) + 1e-6; d /= dl; float px = projectionMatrix[1][1] / a.w;                                      // px — высота одной единицы мира на экране
-          float puff = iB.w, sz = iB.x * mix(1.0, 0.7 + 0.6 * p.z * 0.1, 0.5) * mix(1.0, 0.55 + 0.45 * path(r, u).w, puff), len = mix(sz * 1.15 + 0.085 * iB.z * path(r, u).w * (1.0 + 1.2 * uGust), sz * (3.0 + 1.4 * uGust), puff);
+          float g = min(uGust, 1.0), puff = iB.w, sz = iB.x * mix(mix(1.7, 1.0, g), 1.0, puff) * mix(1.0, 0.7 + 0.6 * p.z * 0.1, 0.5) * mix(1.0, 0.55 + 0.45 * path(r, u).w, puff), len = mix(sz * 1.15 + 0.050 * iB.z * path(r, u).w * (1.0 + 3.0 * uGust), sz * (3.0 + 1.4 * uGust), puff);
           vL = len / sz; vec2 o = d * position.x * len + vec2(-d.y, d.x) * position.y * sz; o.x /= uAsp;
-          vK.z = al * mix(mix(0.22, 1.0, clump) * mix(0.22, 0.95, pow(fract(iB.y * 7.3), 2.0)), mix(0.25, 1.0, clump) * 0.27, puff) * (1.0 + 0.35 * uGust); vK.w = clamp(0.5 + 0.5 * cos(iA.w + u * 3.6 - 0.8), 0.0, 1.0);
+          vK.z = al * mix(mix(0.22, 1.0, clump) * mix(0.22, 0.95, pow(fract(iB.y * 7.3), 2.0)), mix(0.25, 1.0, clump) * mix(0.42, 0.30, g), puff) * (0.16 + 0.85 * uGust + 0.75 * uGust * uGust) * mix(smoothstep(0.0, 0.12, mix(0.40, 1.15, g) - fract(iB.y * 13.7)), 1.0, puff); vS = 1.0 - g;      // в штиль воздух едва угадывается, с порывом густеет vK.w = clamp(0.42 + 0.45 * uGust * uGust + 0.5 * cos(iA.w + u * 3.6 - 0.8), 0.0, 1.0);
           if (vK.z < 0.004) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; } gl_Position = a + vec4(o * px * a.w, 0.0, 0.0); }`,
-      fragmentShader: `varying vec2 vP; varying vec4 vK; varying float vL; uniform sampler2D uNoise; uniform vec3 uC1, uC2;
+      fragmentShader: `varying vec2 vP; varying vec4 vK; varying float vL; varying float vS; uniform sampler2D uNoise; uniform vec3 uC1, uC2;
         void main(){ float a; if (vK.y > 0.5) { float d = 1.0 - dot(vP, vP); if (d <= 0.0) discard; float n = texture2D(uNoise, vP * vec2(0.07, 0.30) + vK.x * 9.0).r; a = d * d * (0.25 + 0.75 * smoothstep(0.30, 0.70, n)); }       // клуб: дымок, вытянутый по ветру
-          else { float x = abs(vP.x) * vL, k = max(x - (vL - 1.0), 0.0), d = 1.0 - (k * k + vP.y * vP.y); if (d <= 0.0) discard; a = d * d * mix(0.12, 1.0, smoothstep(-1.0, 0.6, vP.x)); }                                          // пылинка: мягкая светлая точка с коротким тающим следом
+          else { float x = abs(vP.x) * vL, k = max(x - (vL - 1.0), 0.0), d = 1.0 - (k * k + vP.y * vP.y); if (d <= 0.0) discard; a = pow(d, 2.0 + 1.5 * vS) * mix(0.12, 1.0, smoothstep(-1.0, 0.6, vP.x)); }                                          // пылинка: мягкая светлая точка с коротким тающим следом
           a *= vK.z; if (a < 0.003) discard; gl_FragColor = vec4(mix(uC1, uC2, vK.w), min(a, 0.92)); }` });
     this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 30; scene.add(this.mesh); this.mesh.onBeforeRender = (r, s, cam) => { this.u.uAsp.value = cam.projectionMatrix.elements[5] / cam.projectionMatrix.elements[0]; };
     this.s = Array.from({ length: N }, (_, i) => { const o = { i }; this.spawn(o); o.t = Math.random() * o.life; return o; }); this.mir = 1; this.id = 'court';
@@ -80,7 +80,7 @@ export class Streams {
   update(dt, speed, wind, at) {
     const want = wind > 0.12 ? -1 : 1, k = Math.min(1, dt * 4), T = TINT[this.id], u = this.u; ['uC1', 'uC2'].forEach((n, i) => { const v = u[n].value; v.x += (T[i][0] - v.x) * k; v.y += (T[i][1] - v.y) * k; v.z += (T[i][2] - v.z) * k; });
     this.mir += (want - this.mir) * Math.min(1, dt * 6); u.uMir.value = Math.abs(this.mir) < 0.08 ? 0.08 : this.mir; u.uPow.value = Math.min(1, Math.abs(this.mir)) * (0.55 + 0.45 * Math.min(1, speed)); u.uTime.value += dt;
-    const g = Math.min(1, Math.abs(wind)); u.uGust.value += (g - u.uGust.value) * k; if (at) u.uRoach.value.set(at.x, at.y + 1.4, at.z);
-    for (const o of this.s) { o.t += dt; if (o.t > o.life) this.spawn(o); o.p += dt * o.v / o.L * (0.35 + speed * 0.45) * (1 + g * 1.2); u.uRow.value[o.i].set(o.p, ss(0, 1, o.t) * ss(0, 1, o.life - o.t) * o.al, o.w, o.seed); }
+    const g = Math.min(1.15, Math.abs(wind) * 0.72); u.uGust.value += (g - u.uGust.value) * k; if (at) u.uRoach.value.set(at.x, at.y + 1.4, at.z);
+    for (const o of this.s) { o.t += dt; if (o.t > o.life) this.spawn(o); o.p += dt * o.v / o.L * (0.35 + speed * 0.45) * (0.7 + g * 1.7); u.uRow.value[o.i].set(o.p, ss(0, 1, o.t) * ss(0, 1, o.life - o.t) * o.al, o.w, o.seed); }
   }
 }
