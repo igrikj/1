@@ -1,44 +1,108 @@
 <!DOCTYPE html>
 <html lang="ru"><head><meta charset="utf-8">
 <title>Четверо в тумане</title>
-<meta name="claude:search" content="Прототип хоррор-игры от первого лица, снятый как запись с нагрудной камеры: ночной лес, густой туман, лучи фонарей. Игрок ходит по лесу вместе с тремя друзьями, управляет фонарём, меняет качество картинки, густоту тумана и шум камеры. Похоже на игры в стиле bodycam и found footage.">
+<meta name="claude:search" content="Хоррор-игра от первого лица, снятая как запись с нагрудной камеры: ночной лес, густой туман, лучи фонарей. Четверо подростков ищут термос, слушают радиопосты 1998 года и вычисляют Лишнего, который притворяется другом. Одному или по сети, снег, следы, заряд фонаря, четыре концовки. Похоже на bodycam и found footage.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <style>
-:root{color-scheme:dark;--ink:#dfe5e3;--dim:#93a09d;--lamp:#f4f7ee}
+:root{color-scheme:dark;--ink:#dfe5e3;--dim:#93a09d;--lamp:#f4f7ee;--warm:#ffb35c;--red:#ff6a54;--t:env(safe-area-inset-top);--r:env(safe-area-inset-right);--b:env(safe-area-inset-bottom);--l:env(safe-area-inset-left)}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html,body{height:100%}
-body{margin:0;background:#070909;color:var(--ink);font:16px/1.5 "Golos Text","Segoe UI",Roboto,system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none}
+body{margin:0;background:#070909;color:var(--ink);font:16px/1.5 "Golos Text","Segoe UI",Roboto,system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:0}
-#intro{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:0 max(24px,env(safe-area-inset-right)) calc(9vh + env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));background:linear-gradient(to top,rgba(5,7,7,.88),rgba(5,7,7,.25) 55%,transparent);transition:opacity .9s}
-#intro>*{max-width:560px}
-h1{font-size:clamp(34px,7vw,52px);line-height:1.05;font-weight:600;margin:0 0 10px;letter-spacing:-.01em}
-#intro p{margin:0 0 22px;color:#b9c4c1}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:44px;touch-action:manipulation}
 button:focus-visible,input:focus-visible{outline:2px solid var(--lamp);outline-offset:3px}
-#start{align-self:flex-start;background:var(--lamp);color:#0b0e0d;font-weight:600;padding:12px 26px;border-radius:4px;font-size:18px}
-#start:disabled{background:#2a3130;color:#8d9996;cursor:default}
+button:disabled{cursor:default}
+#intro{position:fixed;inset:0;display:flex;flex-direction:column;overflow:auto;padding:24px max(24px,var(--r)) calc(24px + var(--b)) max(24px,var(--l));background:linear-gradient(to top,rgba(5,7,7,.92),rgba(5,7,7,.45) 70%,rgba(5,7,7,.1));transition:opacity .9s}
+#intro::before{content:"";flex:1 0 0}
+#intro>*{max-width:560px;width:100%;flex:none}
+h1,h2{font-size:clamp(34px,7vw,52px);line-height:1.05;font-weight:600;margin:0 0 10px;letter-spacing:-.01em;text-wrap:balance}
+#intro p{margin:0 0 18px;color:#b9c4c1}
+.go{background:var(--lamp);color:#0b0e0d;font-weight:600;padding:12px 26px;border-radius:4px;font-size:18px}
+.go:disabled{background:#2a3130;color:#8d9996}
+.alt{padding:12px 18px;border-radius:4px;background:rgba(223,229,227,.12)}
+.alt:disabled{color:#66716e}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+#who{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 18px;padding:0;border:0}
+#who legend{padding:0 0 8px;font-size:14px;color:var(--dim)}
+#who button{padding:10px 4px 8px;border-radius:6px;background:rgba(223,229,227,.08);line-height:1.25}
+#who button::before{content:"";display:block;width:22px;height:22px;border-radius:50%;margin:0 auto 6px;background:var(--c);box-shadow:inset 0 0 0 2px rgba(255,255,255,.16)}
+#who button small{display:block;font-size:12px;color:var(--dim)}
+#who [aria-pressed=true]{background:var(--lamp);color:#0b0e0d}#who [aria-pressed=true] small{color:#48524f}
+#who button:disabled{opacity:.4}
+#lobby{margin-top:16px}#lobby label{display:block;font-size:14px;color:var(--dim);margin-bottom:6px}
+#code{font:inherit;color:inherit;background:rgba(223,229,227,.1);border:0;border-radius:4px;min-height:48px;padding:0 14px;width:190px}
+#net{font-size:14px;color:var(--dim);margin:10px 0 0;min-height:21px}
 #track{height:2px;background:#26302e;margin:18px 0 8px}#bar{height:100%;width:0;background:var(--lamp)}
 #load{font-size:14px;color:var(--dim);min-height:21px;font-variant-numeric:tabular-nums}
-.play #intro{opacity:0;pointer-events:none}
-#gear,#torch{position:fixed;display:none;width:52px;height:52px;border-radius:50%;background:rgba(8,11,11,.42);place-items:center;padding:0}
-#gear{top:calc(12px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right))}
-#torch{right:calc(20px + env(safe-area-inset-right));bottom:calc(26px + env(safe-area-inset-bottom));width:64px;height:64px}
-#torch[aria-pressed=false]{color:#66716e}
-.play #gear{display:grid}@media(pointer:coarse){.play #torch{display:grid}}
+.play #intro{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .9s,visibility 0s .9s}
+.hud{display:none}.play .hud{display:block}
+.rnd{position:fixed;width:52px;height:52px;border-radius:50%;background:rgba(8,11,11,.42);place-items:center;padding:0}
+.play .rnd{display:grid}
 svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-#panel{position:fixed;top:calc(74px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));width:min(320px,calc(100vw - 24px));max-height:calc(100vh - 100px);overflow:auto;background:rgba(10,13,13,.93);border-radius:8px;padding:16px 18px}
-#panel label{display:block;margin:12px 0 0;font-size:15px}#panel input[type=range]{width:100%;height:32px;accent-color:var(--lamp);margin:0}
-#panel .row{display:flex;align-items:center;gap:10px;min-height:44px}#panel input[type=checkbox]{width:20px;height:20px;accent-color:var(--lamp)}
-.seg{display:grid;grid-template-columns:repeat(4,1fr);margin-top:6px;background:#161c1b;border-radius:6px}.seg button{font-size:14px;border-radius:6px}.seg [aria-pressed=true]{background:var(--lamp);color:#0b0e0d}
-#fps{font-size:13px;color:var(--dim);margin-top:8px;font-variant-numeric:tabular-nums}
+#gear{top:calc(12px + var(--t));right:calc(12px + var(--r))}
+#torch{right:calc(20px + var(--r));bottom:calc(26px + var(--b));width:68px;height:68px}
+#torch .ring{position:absolute;inset:0;width:100%;height:100%;stroke-width:2.6;transform:rotate(-90deg)}
+#torch .ring circle{stroke:rgba(223,229,227,.18)}#torch #ring{stroke:var(--lamp);stroke-dasharray:100;transition:stroke-dashoffset .4s}
+#torch[aria-pressed=false]{color:#66716e}#torch.low #ring{stroke:var(--red)}
+#torch.bad{color:var(--red);animation:shake .28s linear infinite}
+@keyframes shake{25%{transform:translate(1px,-1px)}75%{transform:translate(-1px,1px)}}
+.n{position:absolute;right:-4px;top:-4px;min-width:22px;height:22px;border-radius:11px;padding:0 6px;background:#1b2221;font-size:13px;line-height:22px;font-variant-numeric:tabular-nums}
+#throw{right:calc(98px + var(--r));bottom:calc(20px + var(--b))}#throw:disabled{color:#66716e}
+#throw .b2,#throw.snow .b1{display:none}#throw.snow .b2{display:block}
+#voice{right:calc(26px + var(--r));bottom:calc(108px + var(--b))}#voice.wait{color:#66716e}
+#goal{position:fixed;top:calc(14px + var(--t));left:calc(18px + var(--l));right:calc(76px + var(--r));font-size:15px;color:#c9d2cf;text-shadow:0 1px 5px #000}
+#goal.new{animation:goal 5s}@keyframes goal{0%{opacity:0}8%,60%{opacity:1;color:#fff}100%{color:#c9d2cf}}
+#toast{position:fixed;top:calc(64px + var(--t));left:50%;translate:-50% 0;width:min(440px,calc(100vw - 48px));text-align:center;background:rgba(8,11,11,.66);border-radius:6px;padding:10px 16px;opacity:0;transition:opacity .5s;pointer-events:none}
+#toast.on{opacity:1}
+#subs{position:fixed;left:50%;translate:-50% 0;bottom:calc(8vh + var(--b));width:min(620px,calc(100vw - 40px));text-align:center;pointer-events:none;text-shadow:0 1px 4px #000,0 0 14px #000}
+#subs p{margin:5px 0 0;font-size:17px;line-height:1.35;transition:opacity .4s;text-wrap:balance}#subs .out{opacity:0}#subs b{font-weight:600;color:var(--warm);margin-right:5px}
+#acts{position:fixed;left:50%;translate:-50% 0;bottom:calc(26vh + var(--b));flex-direction:column;align-items:center;gap:10px}
+.play #acts{display:flex}
+#acts button{position:relative;overflow:hidden;border-radius:28px;background:rgba(8,11,11,.62);padding:0 22px;min-height:50px;white-space:nowrap;touch-action:none}
+#acts u{position:absolute;inset:0;background:rgba(244,247,238,.26);transform:scaleX(0);transform-origin:left}
+#acts span{position:relative}kbd{position:relative;font:inherit;font-size:13px;border:1px solid rgba(223,229,227,.45);border-radius:4px;padding:1px 7px;margin-right:9px}
+#rip{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+#rip i{position:absolute;left:50%;top:46%;rotate:var(--a);color:var(--lamp)}#rip .radio{color:var(--red)}
+#rip s{position:absolute;left:-38px;top:calc(-1*min(34vh,38vw));width:76px;height:76px;border-radius:50%;border:2px solid transparent;border-top-color:currentColor;opacity:0;animation:rip 1.9s ease-out}
+#rip s:nth-child(2){animation-delay:.22s}#rip s:nth-child(3){animation-delay:.44s}
+@keyframes rip{0%{opacity:0;transform:translateY(26px) scale(.7)}25%{opacity:.75}100%{opacity:0;transform:translateY(-14px) scale(1.12)}}
 #stick{display:none;position:fixed;width:112px;height:112px;margin:-56px 0 0 -56px;border-radius:50%;border:1.5px solid rgba(223,229,227,.28);pointer-events:none}#stick i{position:absolute;inset:34px;border-radius:50%;background:rgba(223,229,227,.30)}
-.test #intro{display:none}
+#panel{position:fixed;top:calc(74px + var(--t));right:calc(12px + var(--r));width:min(330px,calc(100vw - 24px));max-height:calc(100vh - 100px);overflow:auto;background:rgba(10,13,13,.94);border-radius:8px;padding:16px 18px;-webkit-user-select:text;user-select:text}
+#panel label{display:block;margin:12px 0 0;font-size:15px}#panel input[type=range]{width:100%;height:32px;accent-color:var(--lamp);margin:0}
+#panel .chk{display:flex;align-items:center;gap:10px;min-height:44px}#panel input[type=checkbox]{width:20px;height:20px;accent-color:var(--lamp)}
+.seg{display:grid;grid-template-columns:repeat(4,1fr);margin-top:6px;background:#161c1b;border-radius:6px}.seg button{font-size:14px;border-radius:6px}.seg [aria-pressed=true]{background:var(--lamp);color:#0b0e0d}
+#notesbox{margin-top:12px}#notesbox p{margin:6px 0 0;font-size:14px;color:#b9c4c1}
+#fps{font-size:13px;color:var(--dim);margin-top:8px;font-variant-numeric:tabular-nums}
+#end{position:fixed;inset:0;display:grid;align-content:center;justify-items:start;overflow:auto;padding:24px max(24px,8vw);background:rgba(4,6,6,.9);opacity:0;transition:opacity 2.4s}#end.on{opacity:1}
+#end>*{max-width:560px}#end p{margin:0 0 14px;color:#c4cecb}#etime{font-size:14px;color:var(--dim)!important}
+#eaw{list-style:none;margin:0 0 22px;padding:0}#eaw li{padding:5px 0}#eaw b{color:var(--warm);font-weight:600}
+@media(pointer:fine){#torch,#throw,#voice{width:52px;height:52px}#torch{bottom:20px}#throw{right:calc(84px + var(--r))}#voice{right:calc(148px + var(--r));bottom:20px}}
+@media(max-height:480px){#acts{bottom:calc(20vh + var(--b))}#subs{bottom:calc(5vh + var(--b));width:min(480px,calc(100vw - 340px))}h1,h2{font-size:32px}}
+@media(max-width:600px) and (pointer:coarse){#subs{bottom:calc(186px + var(--b))}#acts{bottom:calc(292px + var(--b))}}
+@media(prefers-reduced-motion:reduce){#torch.bad{animation:none}}
+.test #intro,.test .hud{display:none!important}
 </style></head><body>
 <canvas id="view" tabindex="0" aria-label="Ночной лес, вид с нагрудной камеры"></canvas>
-<main id="intro"><h1>Четверо в тумане</h1><p>Ночь, лес, нагрудная камера. Трое друзей где-то рядом, и видно только их фонари.</p><button id="start" disabled>Загружается…</button><div id="track"><div id="bar"></div></div><div id="load">Загрузка леса</div></main>
-<button id="gear" aria-label="Настройки" aria-expanded="false" aria-controls="panel"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button>
-<button id="torch" aria-label="Фонарь" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M8 3h8v4l-2 3v10a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1V10L8 7zM8 7h8M12 13v2"/></svg></button>
-<section id="panel" hidden aria-label="Настройки"><div>Качество</div><div class="seg"><button data-q="low">Низкое</button><button data-q="mid">Среднее</button><button data-q="high">Высокое</button><button data-q="ultra">Ультра</button></div><label for="fog">Густота тумана</label><input id="fog" type="range" min=".06" max=".34" step=".01"><label for="noise">Шум и сжатие камеры</label><input id="noise" type="range" min="0" max="2" step=".05"><label for="fov">Угол объектива</label><input id="fov" type="range" min=".7" max="1.35" step=".01"><label class="row"><input id="sound" type="checkbox"> Звук</label><div id="fps"></div></section>
+<main id="intro">
+<h1>Четверо в тумане</h1>
+<p>Гоша забыл в лесу дедов термос. Пошли забрать вчетвером, на полчаса. Туман сел за минуту.</p>
+<fieldset id="who"><legend>Кто ты</legend></fieldset>
+<div class="row"><button id="start" class="go" disabled>Загружается…</button><button id="friends" class="alt" disabled>Играть с друзьями</button></div>
+<div id="lobby" hidden><label for="code">Слово для своих: у всех одинаковое</label><div class="row"><input id="code" maxlength="16" autocomplete="off" autocapitalize="none" spellcheck="false"><button id="join" class="alt">Собраться</button></div><p id="net" role="status"></p></div>
+<div id="track"><div id="bar"></div></div><div id="load">Загрузка леса</div>
+</main>
+<div id="rip" class="hud" aria-hidden="true"></div>
+<div id="goal" class="hud" role="status"></div>
+<div id="toast" class="hud" role="status"></div>
+<div id="subs" class="hud" aria-live="polite"></div>
+<div id="acts" class="hud"></div>
+<button id="gear" class="rnd hud" aria-label="Настройки и записи" aria-expanded="false" aria-controls="panel"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button>
+<button id="voice" class="rnd hud" aria-label="Крикнуть, сделать перекличку"><svg viewBox="0 0 24 24"><path d="M4 10v4h3l5 4V6L7 10zM15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg></button>
+<button id="throw" class="rnd hud" aria-label="Бросить"><svg class="b1" viewBox="0 0 24 24"><path d="M12 3c4 3 6 7 6 11a6 6 0 0 1-12 0c0-4 2-8 6-11zM7 11l5 3 5-3M6.4 15.500l5.600 3 5.600-3M9 7l3 2 3-2"/></svg><svg class="b2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.500"/><path d="M9 9.500h.01M14 8.500h.01M15 13.500h.01M10.500 14.500h.01"/></svg><span class="n" id="ncone">3</span></button>
+<button id="torch" class="rnd hud" aria-label="Фонарь" aria-pressed="true"><svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.900"/><circle id="ring" cx="18" cy="18" r="15.900" pathLength="100"/></svg><svg viewBox="0 0 24 24"><path d="M8 3h8v4l-2 3v10a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1V10L8 7zM8 7h8M12 13v2"/></svg><span class="n" id="nbat">1</span></button>
+<section id="panel" hidden aria-label="Настройки"><div>Качество</div><div class="seg"><button data-q="low">Низкое</button><button data-q="mid">Среднее</button><button data-q="high">Высокое</button><button data-q="ultra">Ультра</button></div><label for="fog">Густота тумана</label><input id="fog" type="range" min=".06" max=".34" step=".01"><label for="noise">Шум и сжатие камеры</label><input id="noise" type="range" min="0" max="2" step=".05"><label for="fov">Угол объектива</label><input id="fov" type="range" min=".7" max="1.35" step=".01"><label class="chk"><input id="sound" type="checkbox"> Звук и голоса</label><div id="notesbox" hidden>Записи 1998 года<div id="notes"></div></div><div id="fps"></div></section>
 <div id="stick"><i></i></div>
+<section id="end" hidden aria-label="Конец"><h2 id="etitle"></h2><p id="etext"></p><p id="etime"></p><ul id="eaw"></ul><button id="again" class="go">Вернуться в лес</button></section>
 <script type="module" src="js/main.js"></script>
 </body></html>

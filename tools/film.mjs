@@ -56,7 +56,7 @@ await p.evaluate(() => {
     G.inp.yaw = m(1);
     G.inp.pitch = m(2);
     G.inp.y = m(3);
-    G.me.on = !!a[4];
+    G.g.me.bulb.on = !!a[4];
   };
 });
 const end = Math.min(o.to, Math.round(15 * o.fps)),

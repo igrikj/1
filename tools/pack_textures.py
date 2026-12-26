@@ -26,9 +26,21 @@ def vest():
     fab = np.array([.70, .80, .10]) * (mesh * (.80 + .25 * n))[..., None]; bind = np.array([.16, .17, .15]); c = fab * (1 - (edge > .55)[..., None]) + bind * (edge > .55)[..., None]; prism = .9 + .1 * (((x + y) // 5 + (x - y) // 5) % 2); tc = np.array([.60, .61, .62]) * (prism * (.86 + .2 * n))[..., None]; c = c * (1 - T[..., None]) + tc * T[..., None]; dirt = np.clip(.35 - y / S * .0 - n * .6, 0, 1); 
     sv('vest_col', np.dstack([c, A_])); sv('vest_nrm', np.dstack([T * (.82 + .18 * n), A_ * 0 + .5, 1 - .35 * edge, .75 - .25 * T]), 92)
 def skin(): [sv(f'skin_{t}', np.dstack([im(f'{SK}/skin_young_caucasian_{s}.jpg', 1024), np.ones((1024, 1024))]), 84) for t, s in (('m', 'male'), ('f', 'female'))]
-jobs = [lit, leaf, spruce, vest, skin,
+def hair():
+    # one atlas for all hair cards: grey strands, tinted per person; colours are bled outwards so that mip levels have no dark fringe
+    A_ = np.zeros((2048, 2048, 4), 'f4')
+    for n, x, y, z in (('hair_ponytail01_dye', 0, 0, 1024), ('hair_short02_dye', 1024, 0, 1024), ('hair_short04_dye', 0, 1024, 1024), ('eyebrows_eyebrow001', 1024, 1024, 512), ('eyebrows_eyebrow006', 1536, 1024, 512), ('eyelashes_eyelashes01', 1024, 1536, 512)):
+        a = np.asarray(Image.open(f'{SK}/{n}.png').convert('RGBA').resize((z, z), Image.LANCZOS)).astype('f4') / 255
+        if n[0] == 'e': a[..., :3] = 1
+        else: a[int(z * .985):, :, 3] *= 0; a[:int(z * .02), int(z * .8):, 3] = 0   # the watermark lines at the rim
+        A_[y:y + z, x:x + z] = a
+    c, al = A_[..., :3] * A_[..., 3:], A_[..., 3]; out = A_[..., :3].copy(); todo = al < .5
+    for r in (3, 9, 27):
+        b = np.asarray(Image.fromarray((np.dstack([c, al]) * 255).astype('u1')).filter(ImageFilter.GaussianBlur(r))).astype('f4') / 255; m = todo & (b[..., 3] > .02); out[m] = (b[..., :3] / (b[..., 3:] + 1e-3))[m]; todo &= ~m
+    sv('hair_col', np.dstack([out, al]), 82)
+jobs = [lit, leaf, spruce, vest, skin, hair,
  lambda: pbr('oak', V + '/bark_brown_02_2k_jpg/bark_brown_02_diff_2k.jpg', V + '/bark_brown_02_2k_jpg/bark_brown_02_nor_2k.jpg', V + '/bark_brown_02_2k_jpg/bark_brown_02_ao_2k.jpg', V + '/bark_brown_02_2k_jpg/bark_brown_02_rough_2k.jpg', V + '/bark_brown_02_2k_jpg/bark_brown_02_disp_2k.jpg', 1024),
  *[(lambda k: lambda: pbr(k, *[f'{E}/bark/{k}_{m}_1k.jpg' for m in ('color', 'normal', 'ao', 'roughness')], None, 1024))(k) for k in ('pine', 'birch')],
  lambda: pbr('rock', *[f'{V}/mossy_rock_2k_jpg/mossy_rock_{m}_2k.jpg' for m in ('diff', 'nor', 'ao', 'rough', 'disp')], 1024)]
-names = ['litter', 'leaf', 'spruce', 'vest', 'skin', 'oak', 'pine', 'birch', 'rock']; only = sys.argv[4:]   # optional: repack just these
+names = ['litter', 'leaf', 'spruce', 'vest', 'skin', 'hair', 'oak', 'pine', 'birch', 'rock']; only = sys.argv[4:]   # optional: repack just these
 with ThreadPoolExecutor(4) as ex: [f.result() for f in [ex.submit(j) for n, j in zip(names, jobs) if not only or n in only]]

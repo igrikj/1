@@ -11,6 +11,14 @@ const MOUNDS = [
   [32.6, 37.2, 1.2, 0.24],
   [36.4, 31.4, 1.4, 0.32],
 ]; // start glade, by hand
+// where the story happens: radio posts of 1998 and the old fireplace next to the start
+export const POSTS = [
+    [46, 22, 0.6],
+    [13.2, 44.4, 2.4],
+    [20.4, 11, -0.7],
+    [51, 51.5, 3.6],
+  ],
+  FIRE = [33.1, 25.3];
 export function buildWorld(seed = 7) {
   const n1 = pnoise(seed),
     n2 = pnoise(seed + 1),
@@ -64,6 +72,8 @@ export function buildWorld(seed = 7) {
       z = R() * WS,
       den = 0.5 + 0.5 * N(n3, x, z, 5),
       md = lerp(3.6, 1.7, clamp(den, 0, 1));
+    if (Math.hypot(wrapD(x, FIRE[0]), wrapD(z, FIRE[1])) < 3.4 || POSTS.some((p) => Math.hypot(wrapD(x, p[0]), wrapD(z, p[1])) < 2.5))
+      continue;
     if (glade(x, z) < 6.2 || T.some((t) => dist(x, z, t) < md)) continue;
     T.push([x, z]);
   }
@@ -92,6 +102,7 @@ export function buildWorld(seed = 7) {
       const x = R() * WS,
         z = R() * WS;
       if (opt.glade && glade(x, z) < opt.glade) continue;
+      if (opt.r && [FIRE, ...POSTS].some((p) => Math.hypot(wrapD(x, p[0]), wrapD(z, p[1])) < 2.4)) continue;
       if (opt.min && solid.some((t) => dist(x, z, t) < opt.min)) continue;
       if (opt.f && opt.f(x, z) < R()) continue;
       const k = keys[(R() * keys.length) | 0],
@@ -127,6 +138,23 @@ export function buildWorld(seed = 7) {
     put(k, x, z, 1, 2, 0.02, y);
     solid.push([x, z, k === 's_trunk' ? 0.2 : 0.3, Math.cos(y), -Math.sin(y), h]);
   }
+  const posts = [];
+  for (const [x, z, a] of POSTS) {
+    for (const k of ['s_crate', 's_radio', 's_radiob']) put(k, x, z, 1, 2, k === 's_crate' ? 0.02 : 0, a);
+    solid.push([x, z, 0.3, Math.cos(a), -Math.sin(a), 0.22]);
+    const px = x + Math.sin(a + 0.5) * -0.95,
+      pz = z + Math.cos(a + 0.5) * -0.95;
+    put('pole', px, pz, 1, 1, 0, a - 1.2);
+    solid.push([px, pz, 0.14]);
+    const lx = (d) => [px + d * Math.cos(a - 1.2), pz - d * Math.sin(a - 1.2)],
+      l = lx(0.13),
+      h = lx(0.6),
+      y = height(px, pz);
+    posts.push({ x, z, a, lamp: [l[0], y + 2.6, l[1]], horn: [h[0], y + 3.4, h[1]] });
+  }
+  put('s_pit', ...FIRE, 1, 2, 0.05, 0.4);
+  solid.push([...FIRE, 0.62]);
+  for (const k of ['bat', 'cone', 'ball', 's_therm']) props[k] = []; // things that come and go
   put('s_stump', 33.5, 33.3, 1.05, 1);
   solid.push([33.5, 33.3, 0.32]);
   for (const [k, x, z, s] of [
@@ -207,5 +235,5 @@ export function buildWorld(seed = 7) {
     }
     return [ax, 0, az];
   };
-  return { height, props, data: D, collide, steer, start: S };
+  return { height, props, data: D, collide, steer, start: S, wrap: wrapD, posts };
 }

@@ -223,13 +223,36 @@ def debris(seed, L, r):
     for k in range(len(M.P)): M.P[k][:, 2] = np.maximum(M.P[k][:, 2], 0) * .35 + .004
     return M, Lf
 
+def lathe(M, prof, seg, col, at=(0, 0, 0), rot=None):
+    prof = np.array(prof, float); th = np.linspace(0, 2 * np.pi, seg + 1); Q = np.stack([prof[:, :1] * np.cos(th), prof[:, :1] * np.sin(th), np.broadcast_to(prof[:, 1:2], (len(prof), seg + 1))], -1); T = np.gradient(prof, axis=0); N = np.stack([T[:, 1:2] * np.cos(th), T[:, 1:2] * np.sin(th), np.broadcast_to(-T[:, :1], (len(prof), seg + 1))], -1)
+    if rot is not None: Q, N = Q @ np.array(rot).T, N @ np.array(rot).T
+    i, j = np.meshgrid(np.arange(len(prof) - 1), np.arange(seg), indexing='ij'); a = i * (seg + 1) + j; b = a + 1; c = a + seg + 1; d = c + 1; M.add(Q.reshape(-1, 3) + at, nrmz(N.reshape(-1, 3)), np.zeros((Q[..., 0].size, 2)), (*np.sqrt(col), 1), np.stack([np.stack([a, b, c], -1), np.stack([b, d, c], -1)], 2))
+def battery():   # two fat cells held together with blue tape, lying on their side
+    M = Mesh(); X = [[0, 0, 1], [0, 1, 0], [-1, 0, 0]]
+    for y in (-.018, .018):
+        for prof, col in (([(0, 0), (.0165, 0), (.017, .002), (.017, .013)], (.35, .35, .33)), ([(.0171, .013), (.0171, .050)], (.62, .30, .02)), ([(.017, .050), (.017, .058), (.0165, .060), (.006, .060), (.006, .064), (0, .064)], (.02, .02, .02))): lathe(M, prof, 14, col, (-.03, y, .017), X)
+    a = np.linspace(0, 2 * np.pi, 25)[:-1]; ring = np.c_[np.sign(np.cos(a)) * .018 + .0178 * np.cos(a), .017 + .0178 * np.sin(a)]; P = np.r_[np.c_[np.full(24, -.012), ring], np.c_[np.full(24, .008), ring]]; N = np.tile(np.c_[np.zeros(24), np.cos(a), np.sin(a)], (2, 1)); M.add(P, N, np.zeros((48, 2)), (.12, .35, .75, 1), [[q, (q + 1) % 24, q + 24] for q in range(24)] + [[(q + 1) % 24, (q + 1) % 24 + 24, q + 24] for q in range(24)]); return M, Mesh()
+def pinecone():
+    r = np.random.default_rng(5); M = Mesh(); lathe(M, [(.002, -.045), (.012, -.03), (.014, 0), (.008, .03), (.001, .04)], 8, (.03, .016, .008)); n = 96
+    for i in range(n):
+        t = i / n; a = i * 2.39996; z = -.042 + .082 * t; R = .024 * np.sin(np.pi * (t * .86 + .10))**.7 + .003; o = np.array([np.cos(a), np.sin(a), 0]); s = np.array([-np.sin(a), np.cos(a), 0]); u = nrmz(o * .8 + np.array([0, 0, .55 - .9 * t])); w = .0085 * (.6 + .6 * np.sin(np.pi * t)); b = o * R * .35 + [0, 0, z]; e = b + u * R * .95; k = nrmz(np.cross(s, u)); c = np.array([.085, .042, .018]) * r.uniform(.7, 1.3)
+        P = [b - s * w * .4, b + s * w * .4, e - s * w * .9, e + s * w * .9, e + u * .004 + k * .0015]; M.add(P + [q - k * .0016 for q in P], [k] * 5 + [-k] * 5, np.zeros((10, 2)), [(*np.sqrt(c * f), 1) for f in (.4, .4, 1, 1, 1.9)] * 2, [[0, 1, 2], [1, 3, 2], [2, 3, 4], [5, 7, 6], [6, 7, 8], [7, 9, 8]])
+    return M, Mesh()
+def ball():
+    M = Mesh(); r = np.random.default_rng(2); lathe(M, [(.036 * np.sin(a) * r.uniform(.93, 1.05), -.036 * np.cos(a)) for a in np.linspace(0, np.pi, 9)], 12, (.78, .80, .84)); return M, Mesh()
+def speaker():   # telegraph pole with a rusty street loudspeaker and a lamp cage under it
+    global rng; rng = np.random.default_rng(8); M = Mesh(); z = np.linspace(-.3, 3.9, 16); tube(M, np.c_[.012 * z, .02 * np.sin(z * .5), z], .088 - .008 * z, 14, (.5, .7), wrap=1, col=(*np.sqrt([.060, .046, .034]), 1))
+    c, s = np.cos(1.75), np.sin(1.75); Ry = np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]]); lathe(M, [(0, 0), (.05, 0), (.055, .10), (.045, .12), (.05, .20), (.085, .32), (.145, .42), (.215, .49), (.222, .495), (.205, .485), (.13, .40), (.07, .30), (.035, .20), (0, .18)], 26, (.16, .165, .155), (.10, 0, 3.45), Ry); lathe(M, [(0, .15), (.026, .16), (.030, .30), (0, .315)], 10, (.10, .10, .095), (.10, 0, 3.45), Ry)
+    tube(M, np.array([(.03, 0, 3.55), (.10, 0, 3.60), (.16, 0, 3.52), (.18, 0, 3.46)]), np.full(4, .011), 6, (.5, .5), col=(*np.sqrt([.05, .04, .03]), 1)); tube(M, np.array([(.09, .03, 3.4), (.12, .05, 2.9), (.10, .04, 1.6), (.16, .06, .7), (.30, .15, .12), (.42, .3, .02), (.46, .6, -.05)]), np.full(7, .0055), 5, (.5, .5), col=(.12, .12, .12, 1))
+    lathe(M, [(0, .0), (.045, 0), (.045, .02), (.012, .035)], 12, (.12, .10, .08), (.13, 0, 2.62)); return M, Mesh()
+
 SP = [('oak0', 'oak', 17, .24, 1), ('oak1', 'oak', 19, .32, 4), ('oak2', 'oak', 13, .15, 9), ('pine0', 'pine', 20, .21, 12), ('pine1', 'pine', 18, .165, 17), ('birch0', 'birch', 15, .125, 21)]
 MOD = {}
 for n, k, H, r, s in SP:
     for l in (0, 1): MOD[f'{n}_l{l}'] = tree(k, H, r, l, s)
 MOD.update(sap0=sapling(31, 1.7, 1.6, (4, 5, 7, 4)), sap1=sapling(32, 2.8, 1.3, (13, 14, 5)), sap2=sapling(33, 2.2, .15, (0, 1)), shrub0=shrub(41, 1.5, .5, (13, 14, 11)), shrub1=shrub(42, 2.1, .12, (13,)), spruce0=spruce(51, 1.1), spruce1=spruce(52, 2.3),
   grass0=(grass(61, 34, .34), Mesh()), grass1=(grass(62, 22, .22), Mesh()), grass2=(grass(63, 60, .46), Mesh()), fern0=(fern(71, 5, .62), Mesh()), fern1=(fern(72, 7, .8), Mesh()),
-  log0=log(81, 5.2, .24), stump0=stump(82, .27, .55), rock0=rock(91, .42, 2600), rock1=rock(92, .24, 1500), rock2=rock(93, .7, 3600), rock3=rock(94, .13, 700), deb0=debris(101, 1.6, .016), deb1=debris(102, .8, .009), deb2=debris(103, 2.6, .028), deb3=debris(104, .45, .006))
+  log0=log(81, 5.2, .24), stump0=stump(82, .27, .55), rock0=rock(91, .42, 2600), rock1=rock(92, .24, 1500), rock2=rock(93, .7, 3600), rock3=rock(94, .13, 700), deb0=debris(101, 1.6, .016), deb1=debris(102, .8, .009), deb2=debris(103, 2.6, .028), deb3=debris(104, .45, .006), bat=battery(), cone=pinecone(), ball=ball(), pole=speaker())
 J = {}; blob = b''
 def put(a):
     global blob; blob += b'\0' * (-len(blob) % 4); o = len(blob); blob += a.tobytes(); return o

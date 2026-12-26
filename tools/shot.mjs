@@ -54,7 +54,7 @@ for (const s of shots) {
       }
       G.draw(o.dt);
       const u = document.getElementById('view').toDataURL('image/png');
-      return { u, info: { tris: Math.round(G.R.tris), w: G.R.w, h: G.R.h, me: G.me.pos, note: window.__p } };
+      return { u, info: { tris: Math.round(G.R.tris), w: G.R.w, h: G.R.h, me: G.g.me.pos, note: window.__p } };
     },
     [o, s],
   );

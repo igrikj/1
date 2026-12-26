@@ -44,6 +44,11 @@ export class Person {
     this.steps = [];
     this.on = true;
     this.lag = null;
+    this.crouch = this.down = 0; // squatting, fallen flat
+    this.crouchTo = this.downTo = 0;
+    this.act = null; // gesture of the free hand: { k, t }
+    this.inside = false; // jacket turned inside out
+    this.breath = opt.phase || 0;
     const J = this.J,
       d = (a, b) => len(sub(J[a], J[b]));
     this.L = { ua: d('uarmR', 'larmR'), la: d('larmR', 'handR'), th: d('thighR', 'shinR'), sh: d('shinR', 'footR'), sole: J.footR[1] };
@@ -53,6 +58,25 @@ export class Person {
     const t = this.t * f + this.seed * 7.3 + k * 3.1;
     return Math.sin(t) * 0.55 + Math.sin(t * 1.73 + 1.3) * 0.3 + Math.sin(t * 3.11 + 2.1) * 0.15;
   }
+  // moves the whole person without a step, e.g. to the nearest copy of the periodic forest
+  shift(x, z) {
+    this.pos[0] += x;
+    this.pos[2] += z;
+    for (const f of this.feet) if (f) for (const k of ['a', 'b', 'c']) if (f[k]) f[k] = [f[k][0] + x, f[k][1], f[k][2] + z];
+    if (this.goal) this.goal = [this.goal[0] + x, 0, this.goal[2] + z];
+    this.mark = null;
+  }
+  place(x, z, yaw) {
+    this.pos = [x, 0, z];
+    if (yaw !== undefined) this.yaw = yaw;
+    this.feet = [null, null];
+    this.gy = this.hy = undefined;
+    this.v = 0;
+    this.goal = this.mark = this.lag = null;
+  }
+  gesture(k) {
+    this.act = { k, t: 0 };
+  }
   update(dt, W, amp = 1) {
     const o = this.o,
       J = this.J,
@@ -61,6 +85,14 @@ export class Person {
       mv = smooth(0.05, 0.5, v),
       stride = lerp(0.95, 1.45, smooth(0.4, 2, v));
     this.t += dt;
+    this.crouch = lerp(this.crouch, this.crouchTo, damp(5, dt));
+    this.down = lerp(this.down, this.downTo, damp(this.downTo > this.down ? 9 : 3.4, dt));
+    const len_ = { throw: 0.85, smack: 0.75, shield: 1.6, wave: 1.8, flinch: 0.7, point: 1.5, dig: 0.9 };
+    if (this.act && (this.act.t += dt) > len_[this.act.k]) this.act = null;
+    const ak = this.act?.k,
+      at = this.act?.t || 0,
+      env = (a, b, c, d) => smooth(a, b, at) * (1 - smooth(c, d, at)); // rises over a..b, falls over c..d
+    const flinch = ak === 'flinch' ? env(0, 0.09, 0.25, 0.7) : ak === 'shield' ? 0.4 * env(0, 0.15, 1.1, 1.6) : 0;
     const ph0 = this.phase;
     this.phase = (this.phase + (mv > 0 ? (v / stride) * dt : 0)) % 1;
     const p = this.phase,
@@ -98,7 +130,7 @@ export class Person {
             F.a = F.c;
             F.sh = 0;
             F.yaw = this.yaw;
-            this.steps.push([F.a, 0.4]);
+            this.steps.push([F.a, 0.4, this.yaw, i]);
           }
         }
       } else {
@@ -109,7 +141,7 @@ export class Person {
         if (stance && !F.st) {
           F.a = F.c || home;
           F.yaw = this.yaw;
-          this.steps.push([F.a, 0.6 + 0.4 * v]);
+          this.steps.push([F.a, 0.6 + 0.4 * v, this.yaw, i]);
         }
         if (!stance) F.c = add(home, mul(fwd, (v / stride) * 0 + stride * 0.3 * 1.02));
       }
@@ -155,7 +187,7 @@ export class Person {
         (W.height(this.pos[0] + fwd[0] * 0.4, this.pos[2] + fwd[2] * 0.4) -
           W.height(this.pos[0] - fwd[0] * 0.4, this.pos[2] - fwd[2] * 0.4)) /
         0.8,
-      lean = (o.lean ?? 0.07) + mv * 0.05 + clamp(slope, -0.4, 0.5) * 0.22,
+      lean = (o.lean ?? 0.07) + mv * 0.05 + clamp(slope, -0.4, 0.5) * 0.22 + this.crouch * 0.34 + this.down * 1.15 + flinch * 0.32,
       idle = 1 - mv;
     // hips ride as an inverted pendulum: as high as the planted leg allows with a nearly straight knee
     const LL = (this.L.th + this.L.sh) * s * lerp(0.994, 0.992, mv),
@@ -168,7 +200,7 @@ export class Person {
       hip = Math.min(hip, f.a[1] + Math.sqrt(Math.max(0.45 * LL * LL, LL * LL - d2)) - (f.late || 0));
     });
     if (hip === 9) hip = this.gy + LL + ank;
-    hip -= (J.thighL[1] - J.hips[1]) * s;
+    hip -= (J.thighL[1] - J.hips[1]) * s + (this.crouch * 0.46 + this.down * 0.6) * s;
     this.hy = this.hy === undefined || !dt ? hip : lerp(this.hy, hip, damp(hip < this.hy ? 16 : 11, dt));
     const pel = [this.pos[0], this.hy - idle * 0.006 * (1 + this.wob(0.5, 1)), this.pos[2]],
       sway = mad(mul(right, -a1 * 0.024 * mv + idle * 0.028 * this.wob(0.33, 2)), fwd, 0.012 * a2 * mv - 0.02);
@@ -189,7 +221,7 @@ export class Person {
     ]);
     chain('chest', 'spine', m3m(R0, m3m(ry(cs[0] + tw * tr), m3m(rz(cs[2]), rx(lean * 1.15 - 0.012 * br - lk[1] * 0.12)))));
     const hy = tw,
-      hp = -lk[1];
+      hp = -lk[1] + flinch * 0.35 - this.down * 0.8 + this.crouch * 0.1;
     chain('neck', 'chest', m3m(R0, m3m(ry(lerp(cs[0] + tw * tr, hy, 0.5)), rx(lerp(lean, hp, 0.45)))));
     chain(
       'head',
@@ -261,10 +293,28 @@ export class Person {
         );
       R.handR = torch ? align(HR.a, HR.f, beam, add(mul(fd, 1), [0, -0.35, 0])) : align(HR.f, HR.palm, fd, mul(cr, -1));
     }
+    const gest = (h) => {
+      const to = (p, k) => (h = mix3(h, p, k));
+      if (this.crouch > 0.02) to([-0.12, -0.34, 0.36], this.crouch * 0.9);
+      if (this.down > 0.02) to([-0.2, -0.3, 0.5], this.down);
+      if (this.crank) to([0.02 + 0.13 * Math.cos(this.t * 8), -0.3 + 0.13 * Math.sin(this.t * 8), 0.44], 1);
+      if (ak === 'throw') {
+        to([-0.36, 0.3, -0.2], env(0, 0.2, 0.2, 0.34));
+        to([-0.08, 0.16, 0.56], env(0.2, 0.34, 0.45, 0.85));
+      } else if (ak === 'smack') {
+        const q = Math.abs(Math.sin(at * 13));
+        to([0.06 + 0.02 * q, -0.2 + 0.14 * q, 0.38], env(0, 0.1, 0.55, 0.75));
+      } else if (ak === 'shield') to([0.02, 0.3, 0.3], env(0, 0.15, 1.1, 1.6));
+      else if (ak === 'flinch') to([-0.1, 0.24, 0.16], flinch);
+      else if (ak === 'wave') to([-0.34 + 0.14 * Math.sin(at * 11), 0.46, 0.12], env(0, 0.2, 1.4, 1.8));
+      else if (ak === 'point') to([-0.06, 0.06, 0.6], env(0, 0.16, 1.1, 1.5));
+      else if (ak === 'dig') to([-0.12 + 0.1 * Math.sin(at * 14), -0.55, 0.42], env(0, 0.15, 0.7, 0.9));
+      return h;
+    };
     {
       const off = [-0.26, -0.5 + 0.05 * Math.abs(swing) * mv, 0.03 + swing * 0.26 * mv],
         g = o.leftUp ? smooth(0.2, 0.7, this.wob(0.21, 20)) : 0,
-        h = hand('L', [lerp(off[0], -0.2, g), lerp(off[1], -0.12, g), lerp(off[2], 0.4, g)]),
+        h = hand('L', gest([lerp(off[0], -0.2, g), lerp(off[1], -0.12, g), lerp(off[2], 0.4, g)])),
         fd = ik(
           'uarmL',
           'larmL',
@@ -291,6 +341,7 @@ export class Person {
       this.lamp = add(P.head, m3v(R.head, mul(sub([0, b[1] + 0.035, b[2] + 0.018], J.head), s)));
       this.lightPos = mad(this.lamp, this.lightDir, 0.03);
     }
+    this.mouth = add(P.head, m3v(R.head, mul([0, 0.055, 0.14], s)));
     const cam = o.cam;
     if (cam) this.camPos = add(P.chest, m3v(RC, mul(cam, s)));
     this.names.forEach((n, i) => {
@@ -308,11 +359,10 @@ export class Person {
     });
   }
 }
-// Search behaviour: a loose line around the player. Walk to a slot, stop, sweep the beam, sometimes look back at the others.
+// Somebody run by the computer. mood: 'follow' the leader in a loose line, 'wait' on the spot, 'hide' crouched with a dead lamp, 'sulk', 'goto' a point.
 export class Friend extends Person {
   constructor(rig, opt) {
     super(rig, opt);
-    this.R = null;
     this.rand = rngFrom(opt.seed * 131 + 9);
     this.state = opt.hold ? 'hold' : 'search';
     this.until = opt.hold || 2;
@@ -321,25 +371,47 @@ export class Friend extends Person {
     this.focus = opt.focus || [0, -0.3];
     this.probe = this.detour = 0;
     this.side = 1;
+    this.mood = 'follow';
+    this.stare = null; // { p: position getter, t: seconds left }
+  }
+  lookAt(p, t) {
+    this.stare = { p, t };
+  }
+  toward(p) {
+    const a = Math.atan2(p[0] - this.pos[0], p[2] - this.pos[2]) - this.yaw;
+    return Math.atan2(Math.sin(a), Math.cos(a));
   }
   think(dt, W, lead, others) {
     this.until -= dt;
     const r = this.rand,
-      to = this.goal ? sub(this.goal, this.pos) : [0, 0, 0],
-      D = Math.hypot(to[0], to[2]),
-      far = Math.hypot(lead.pos[0] - this.pos[0], lead.pos[2] - this.pos[2]);
-    if (
-      (this.state !== 'walk' && this.until < 0) ||
-      (far > 13 && this.state !== 'walk') ||
-      (this.state === 'walk' && (D < 0.5 || this.until < 0))
+      far = Math.hypot(lead.pos[0] - this.pos[0], lead.pos[2] - this.pos[2]),
+      stay = this.mood !== 'follow' && this.mood !== 'goto';
+    if (stay && this.state === 'walk') this.state = 'search';
+    if (this.mood === 'goto' && this.to) {
+      const d = Math.hypot(this.to[0] - this.pos[0], this.to[1] - this.pos[2]);
+      this.goal = [this.to[0], 0, this.to[1]];
+      if (d > 0.7) {
+        this.state = 'walk';
+        this.until = 9;
+      } else this.state = 'search';
+    }
+    let to = this.goal ? sub(this.goal, this.pos) : [0, 0, 0],
+      D = Math.hypot(to[0], to[2]);
+    if (stay && this.until < 0) {
+      this.until = 1.5 + r() * 3.5;
+      this.focus = this.mood === 'wait' ? [(r() - 0.5) * 2.4, -0.1 - r() * 0.35] : [(r() - 0.5) * 0.7, -0.75];
+    } else if (
+      this.mood === 'follow' &&
+      ((this.state !== 'walk' && this.until < 0) ||
+        (far > (this.o.leash || 9) && this.state !== 'walk') ||
+        (this.state === 'walk' && (D < 0.5 || this.until < 0)))
     ) {
-      if (this.state === 'walk' && far < 11 && r() < 0.75) {
+      if (this.state === 'walk' && far < 8 && r() < 0.75) {
         this.state = 'search';
         this.until = 2.5 + r() * 5;
         this.focus = [(r() - 0.5) * 1.9, -0.16 - r() * 0.4];
         if (r() < 0.22) {
-          const a = Math.atan2(lead.pos[0] - this.pos[0], lead.pos[2] - this.pos[2]) - this.yaw;
-          this.focus = [Math.atan2(Math.sin(a), Math.cos(a)), -0.05];
+          this.focus = [this.toward(lead.pos), -0.05];
           this.until = 1.6;
         }
       } else {
@@ -347,24 +419,22 @@ export class Friend extends Person {
           a = lead.yaw + sl[0] + (r() - 0.5) * 0.7,
           d = sl[1] * (0.75 + r() * 0.5);
         this.goal = [lead.pos[0] + Math.sin(a) * d, 0, lead.pos[2] + Math.cos(a) * d];
+        to = sub(this.goal, this.pos);
+        D = Math.hypot(to[0], to[2]);
         this.state = 'walk';
         this.mark = null;
-        this.until = 9;
+        this.until = 7;
         this.focus = [0, -0.24 - r() * 0.2];
       }
     }
-    // lost beyond the fog: rejoin the line behind the player, where nobody can see it happen
-    if (far > 27) {
+    // lost beyond the fog: rejoin the line behind the leader, where nobody can see it happen
+    if (this.mood === 'follow' && far > 27) {
       const a = lead.yaw + Math.PI + (r() - 0.5) * 1.6;
-      this.pos[0] = lead.pos[0] + Math.sin(a) * 17;
-      this.pos[2] = lead.pos[2] + Math.cos(a) * 17;
-      this.feet = [null, null];
-      this.gy = undefined;
-      this.goal = this.mark = null;
+      this.place(lead.pos[0] + Math.sin(a) * 17, lead.pos[2] + Math.cos(a) * 17);
       this.until = 0;
     }
     let vt = 0;
-    if (this.state === 'walk') {
+    if (this.state === 'walk' && this.down < 0.3) {
       let d = norm([to[0], 0, to[2]]);
       // wedged between a log and a tree: turn away and walk around, the other side next time
       this.probe += dt;
@@ -390,25 +460,54 @@ export class Friend extends Person {
           if (l < 1.5 && l > 0.01) d = norm(add(d, mul([x[0] / l, 0, x[2] / l], (1.5 - l) * 1.6)));
         }
       const a = Math.atan2(d[0], d[2]) - this.yaw,
-        e = Math.atan2(Math.sin(a), Math.cos(a));
-      this.yaw += clamp(e, -1.5, 1.5) * damp(2.2, dt);
-      vt = (far > 14 ? 1.5 : this.o.pace || 0.95) * clamp(1.2 - Math.abs(e), 0.15, 1);
+        e = Math.atan2(Math.sin(a), Math.cos(a)),
+        hurry = far > 6 && this.mood === 'follow' ? clamp(1 + (far - 6) * 0.17, 1, 2.6) : 1;
+      this.yaw += clamp(e, -1.5, 1.5) * damp(2.2 * Math.min(1.5, hurry), dt);
+      vt = (this.o.pace || 0.95) * hurry * clamp(1.2 - Math.abs(e), 0.15, 1);
     }
     this.v = lerp(this.v, vt, damp(3, dt));
     this.pos[0] += Math.sin(this.yaw) * this.v * dt;
     this.pos[2] += Math.cos(this.yaw) * this.v * dt;
     W.collide(this.pos, 0.26);
     this.sweep += dt;
-    const k = damp(2.6, dt),
-      sw = Math.sin(this.sweep * 0.75) * 0.38 + Math.sin(this.sweep * 1.9) * 0.08,
-      f = this.focus,
-      still = this.state === 'hold' ? 0.25 : 1;
-    if (this.state === 'search' && Math.abs(f[0]) > 0.9)
-      this.yaw += clamp(f[0], -1, 1) * 0.5 * dt * ((this.focus[0] -= Math.sign(f[0]) * dt * 0.5), 1);
+    let f = this.focus,
+      k = damp(2.6, dt),
+      still = this.state === 'hold' ? 0.25 : this.o.still ? 0 : 1;
+    if (this.stare) {
+      const p = this.stare.p(),
+        a = this.toward(p);
+      if (this.state !== 'walk') this.yaw += clamp(a, -1.2, 1.2) * damp(1.8, dt);
+      f = [clamp(a, -1.2, 1.2), this.stare.up ?? -0.08];
+      k = damp(5, dt);
+      still *= 0.2;
+      if ((this.stare.t -= dt) < 0) this.stare = null;
+    } else if (this.state === 'search' && Math.abs(f[0]) > 0.9) {
+      this.yaw += clamp(f[0], -1, 1) * 0.5 * dt;
+      f[0] -= Math.sign(f[0]) * dt * 0.5;
+    }
+    const sw = Math.sin(this.sweep * 0.75) * 0.38 + Math.sin(this.sweep * 1.9) * 0.08;
     this.look[0] = lerp(this.look[0], f[0] * 0.8 + sw * 0.7 * still, k);
-    this.look[1] = lerp(this.look[1], f[1] * 0.8 + 0.05 * Math.sin(this.sweep * 0.6), k);
+    this.look[1] = lerp(this.look[1], f[1] * 0.8 + 0.05 * Math.sin(this.sweep * 0.6) * still, k);
     this.aim[0] = lerp(this.aim[0], f[0] + sw * still, k);
-    this.aim[1] = lerp(this.aim[1], f[1] + 0.07 * Math.sin(this.sweep * 1.1), k);
+    this.aim[1] = lerp(this.aim[1], f[1] + 0.07 * Math.sin(this.sweep * 1.1) * still, k);
+    this.update(dt, W);
+  }
+  // somebody played on another screen: glide to where they are, the legs work out the steps themselves
+  puppet(dt, W, n) {
+    const dx = n.x - this.pos[0],
+      dz = n.z - this.pos[2],
+      d = Math.hypot(dx, dz);
+    if (d > 6) this.place(n.x, n.z, n.yaw);
+    else {
+      const k = damp(7, dt);
+      this.pos[0] += dx * k;
+      this.pos[2] += dz * k;
+    }
+    const a = n.yaw - this.yaw;
+    this.yaw += Math.atan2(Math.sin(a), Math.cos(a)) * damp(9, dt);
+    this.v = lerp(this.v, d > 0.04 || n.v > 0.1 ? Math.max(n.v, 0) : 0, damp(8, dt));
+    this.look = [lerp(this.look[0], n.look, damp(8, dt)), lerp(this.look[1], n.pitch * 0.6, damp(8, dt))];
+    this.aim = [this.look[0] + 0.03, lerp(this.aim[1], n.pitch - 0.1, damp(8, dt))];
     this.update(dt, W);
   }
 }

@@ -3,12 +3,70 @@ import { program, tex, target, packedMesh, gridMesh, F } from './gl.js';
 import { WS, HN } from './world.js';
 import { m4mul, m4inv, persp, viewFrom, lookBasis, add, sub, mul, mad, dot, len, norm, clamp, pnoise, rngFrom } from './math.js';
 export const QUALITY = {
-  low: { h: 480, div: 3, vst: 6, sh: 768, shn: 3, cs: 4, leaves: [16000, 5000], lgrid: [3, 4], mb: 5, far: 19, dust: 450, alt: 1 },
-  mid: { h: 600, div: 2, vst: 7, sh: 1024, shn: 4, cs: 6, leaves: [34000, 12000], lgrid: [4, 5], mb: 6, far: 22, dust: 900, alt: 1 },
-  high: { h: 720, div: 2, vst: 10, sh: 1536, shn: 6, cs: 9, leaves: [72000, 26000], lgrid: [4, 6], mb: 8, far: 26, dust: 1500, alt: 0 },
-  ultra: { h: 900, div: 2, vst: 14, sh: 2048, shn: 8, cs: 12, leaves: [120000, 44000], lgrid: [5, 7], mb: 10, far: 30, dust: 2200, alt: 0 },
+  low: {
+    h: 480,
+    div: 3,
+    vst: 6,
+    sh: 768,
+    shn: 3,
+    cs: 4,
+    leaves: [16000, 5000],
+    lgrid: [3, 4],
+    mb: 5,
+    far: 19,
+    dust: 450,
+    flakes: 700,
+    alt: 1,
+  },
+  mid: {
+    h: 600,
+    div: 2,
+    vst: 7,
+    sh: 1024,
+    shn: 4,
+    cs: 6,
+    leaves: [34000, 12000],
+    lgrid: [4, 5],
+    mb: 6,
+    far: 22,
+    dust: 900,
+    flakes: 1500,
+    alt: 1,
+  },
+  high: {
+    h: 720,
+    div: 2,
+    vst: 10,
+    sh: 1536,
+    shn: 6,
+    cs: 9,
+    leaves: [72000, 26000],
+    lgrid: [4, 6],
+    mb: 8,
+    far: 26,
+    dust: 1500,
+    flakes: 2800,
+    alt: 0,
+  },
+  ultra: {
+    h: 900,
+    div: 2,
+    vst: 14,
+    sh: 2048,
+    shn: 8,
+    cs: 12,
+    leaves: [120000, 44000],
+    lgrid: [5, 7],
+    mb: 10,
+    far: 30,
+    dust: 2200,
+    flakes: 4200,
+    alt: 0,
+  },
 };
-const NL = 4;
+const NL = 4,
+  NB = 4,
+  NP = 24; // torches, small lamps, puffs of breath
 export class Renderer {
   constructor(gl, assets, world, q) {
     this.gl = gl;
@@ -20,6 +78,14 @@ export class Renderer {
     this.ht = tex(gl, HN, HN, 'rgba16f', 'LINEAR', half(world.data), 'REPEAT');
     this.n3 = noise3(gl);
     this.empty = gl.createVertexArray();
+    this.trk = target(gl, assets.small ? 2048 : 4096, assets.small ? 2048 : 4096, ['rgba8'], 'LINEAR');
+    gl.bindTexture(gl.TEXTURE_2D, this.trk.tx);
+    for (const w of ['S', 'T']) gl.texParameteri(gl.TEXTURE_2D, gl['TEXTURE_WRAP_' + w], gl.REPEAT);
+    this.trk.bind();
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    this.prints = [];
+    this.snow = [0, 0, 0, 0];
     this.inst = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, this.inst);
     gl.bufferData(gl.ARRAY_BUFFER, 4096 * 32, gl.DYNAMIC_DRAW);
@@ -30,7 +96,7 @@ export class Renderer {
       for (const p in assets.models.json[k]) this.models[k][p] = packedMesh(gl, assets.models.bin, assets.models.json[k][p], this.inst);
     }
     this.people = {};
-    for (const k of ['m', 'f']) {
+    for (const k in assets.people.json) {
       this.people[k] = {};
       const P = assets.people.json[k].parts;
       for (const p in P) this.people[k][p] = packedMesh(gl, assets.people.bin, P[p]);
@@ -58,13 +124,16 @@ export class Renderer {
                 ? { ...bark('oak', [0.66, 0.58, 0.5], 1.45, 0.03), uA2: T.litter_col, uPar: [1.45, 0.03, 0.56, 0] }
                 : k.startsWith('deb')
                   ? bark('oak', [0.5, 0.46, 0.42], 1, 0.0)
-                  : /^(grass|fern)/.test(k)
-                    ? { kind: 'PLAIN', uCol: [1, 1, 1, 1] }
-                    : bark('oak', [0.62, 0.6, 0.58], 0.8, -0.1);
+                  : /^(bat|cone|ball|pole)/.test(k)
+                    ? { kind: 'PLAIN', uCol: [1, 1, 1, 1], uPar: [k === 'bat' ? 0.35 : 0.8, 0, 0, 0] }
+                    : /^(grass|fern)/.test(k)
+                      ? { kind: 'PLAIN', uCol: [1, 1, 1, 1], uPar: [0, 0, 0, 0] }
+                      : bark('oak', [0.62, 0.6, 0.58], 0.8, -0.1);
     // scans: uPar = how deep the litter climbs, material id (1 = leaf), translucency
     const scan = (k) => {
       const t = k.replace(/\d+$/, ''),
-        fern = t === 's_fern';
+        fern = t === 's_fern',
+        item = /^s_(crate|radio|therm|pit)/.test(k);
       return {
         kind: 'SCAN',
         uA: T[t + '_col'],
@@ -77,8 +146,10 @@ export class Renderer {
             ? [0.42, 0.45, 0.58, 1]
             : t === 's_stump'
               ? [0.72, 0.7, 0.72, 1]
-              : [0.68, 0.68, 0.7, 1],
-        uPar: fern ? [0, 1, 0.45, 0] : [t === 's_stump' ? 1 : t === 's_rock' ? 0.6 : 0.25, 0, 0, 0],
+              : item
+                ? [0.8, 0.8, 0.8, 1]
+                : [0.68, 0.68, 0.7, 1],
+        uPar: fern ? [0, 1, 0.45, 0] : [t === 's_stump' ? 1 : t === 's_rock' ? 0.6 : item ? 0.02 : 0.25, 0, 0, item ? 1 : 0],
       };
     };
     const leaf = (k) =>
@@ -95,7 +166,7 @@ export class Renderer {
           r,
           Math.hypot(Math.max(Math.abs(p.lo[0]), Math.abs(p.lo[0] + p.ext[0])), Math.max(Math.abs(p.lo[2]), Math.abs(p.lo[2] + p.ext[2]))),
         );
-      const small = /^(grass|deb|rock1|rock3|s_bark|s_branch)/.test(k);
+      const small = /^(grass|deb|rock1|rock3|s_bark|s_branch|bat|cone|ball|s_therm)/.test(k);
       return {
         k,
         list,
@@ -119,16 +190,16 @@ export class Renderer {
     this.qn = name;
     const q = (this.q = { ...QUALITY[name] }),
       gl = this.gl,
-      D = `#define NL ${NL}\n#define VDIV ${q.div}\n#define VST ${q.vst}\n#define SHN ${q.shn}\n#define CSN ${q.cs}\n#define MBN ${q.mb}\n#define BLEND ${this.look.blend.toFixed(3)}\n`;
+      D = `#define NL ${NL}\n#define NB ${NB}\n#define NP ${NP}\n#define VDIV ${q.div}\n#define VST ${q.vst}\n#define SHN ${q.shn}\n#define CSN ${q.cs}\n#define MBN ${q.mb}\n#define BLEND ${this.look.blend.toFixed(3)}\n`;
     const P = (this.P = {}),
       mk = (n, v, f, d = '') => (P[n] = program(gl, v, f, D + d));
     for (const k of ['TERRAIN', 'LEAVES', 'BARK', 'SCAN', 'CARD', 'PLAIN', 'TORCH']) {
       mk(k, S.geoVS, S.geoFS, `#define ${k}\n`);
       mk('D' + k, S.geoVS, S.geoFS, `#define ${k}\n#define DEPTH\n`);
     }
-    for (const k of ['CLOTH', 'VEST', 'SKINM']) mk(k, S.geoVS, S.geoFS, `#define SKIN\n#define ${k}\n`);
+    for (const k of ['CLOTH', 'VEST', 'SKINM', 'HAIR']) mk(k, S.geoVS, S.geoFS, `#define SKIN\n#define ${k}\n`);
     mk('DSKIN', S.geoVS, S.geoFS, '#define SKIN\n#define DEPTH\n');
-    mk('DVEST', S.geoVS, S.geoFS, '#define SKIN\n#define VEST\n#define DEPTH\n');
+    for (const k of ['VEST', 'HAIR']) mk('D' + k, S.geoVS, S.geoFS, `#define SKIN\n#define ${k}\n#define DEPTH\n`);
     for (const [n, f] of Object.entries({
       light: S.lightFS,
       fog: S.fogFS,
@@ -142,6 +213,8 @@ export class Renderer {
     }))
       mk(n, S.fsVS, f);
     mk('pt', S.ptVS, S.ptFS);
+    mk('st', S.stVS, S.stFS);
+    mk('fi', S.fiVS, S.fiFS);
     if (this.shT) gl.deleteTexture(this.shT);
     this.shT = gl.createTexture();
     const A = gl.TEXTURE_2D_ARRAY;
@@ -272,14 +345,26 @@ export class Renderer {
       if (!mt) continue;
       const m = B[k],
         v = k === 'vest',
-        kind = depth ? (v ? 'DVEST' : 'DSKIN') : v ? 'VEST' : k === 'head' ? 'SKINM' : 'CLOTH';
+        hr = k === 'hair',
+        coat = /^(jacket|sleeve|hood)/.test(k),
+        kind = depth ? (v ? 'DVEST' : hr ? 'DHAIR' : 'DSKIN') : v ? 'VEST' : hr ? 'HAIR' : k === 'head' ? 'SKINM' : 'CLOTH';
+      if (v && o.inside) continue; // the vest comes off with the jacket
       const pr = this.P[kind].use(com);
       pr.set({
         uLo: m.lo,
         uExt: m.ext,
         uUm: m.um,
         uBones: o.bones,
-        uA: v ? this.A.tex.vest_col : this.A.tex['skin_' + o.o.rig],
+        uA: v
+          ? this.A.tex.vest_col
+          : hr
+            ? this.A.tex.hair_col
+            : this.A.tex['skin_' + (this.A.people.json[o.o.rig].info.sex === 'female' ? 'f' : 'm')],
+        uFx: [...(mt.fx || [0, 0, 0]), coat && o.inside ? 1 : 0],
+        uCol2: mt.col2 || [0, 0, 0, 0],
+        uDull: o.extra ? (k === 'eyes' ? 2 : 1) : 0,
+        uLin: M.lining || [0.5, 0.1, 0.03],
+        uH: this.A.people.json[o.o.rig].info.height / 1.8,
         uB: this.A.tex.vest_nrm,
         uCol: k[0] === 'l' ? [...mt.col.slice(0, 3), 2 + B.jacket.lo[1]] : mt.col || [1, 1, 1, 1],
         uPar: v ? [Math.abs(o.J.uarmR[0]), o.J.uarmR[1], 0, 0] : mt.par || [0.8, 1, 0, 300],
@@ -304,6 +389,31 @@ export class Renderer {
     pr.set({ uLo: [0, 0, 0], uExt: hl ? [1.15, 1.15, 0.28] : [1, 1, 1], uUm: 1, uPar: [0, 0, 0, 0], uM: bones });
     gl.bindVertexArray(r.vao);
     gl.drawElements(gl.TRIANGLES, r.n, r.T, 0);
+  }
+  // soles pressed into the snow: [x, z, heading, half width, half length, depth, mirrored]
+  stamp() {
+    if (!this.prints.length) return;
+    const gl = this.gl;
+    this.trk.bind();
+    gl.disable(gl.DEPTH_TEST);
+    gl.bindVertexArray(this.empty);
+    gl.enable(gl.BLEND);
+    gl.blendEquation(gl.MAX);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    const w = (v) => ((v % WS) + WS) % WS,
+      p = this.P.st.use();
+    for (const [x, z, a, hw, hl, d, m] of this.prints)
+      for (const i of [0, -1, 1])
+        for (const j of [0, -1, 1]) {
+          const X = w(x) + i * WS,
+            Z = w(z) + j * WS;
+          if (X < -1 || X > WS + 1 || Z < -1 || Z > WS + 1) continue;
+          p.set({ uSt: [X, Z, a, 0], uSz: [hw, hl, d, m] });
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        }
+    gl.blendEquation(gl.FUNC_ADD);
+    gl.disable(gl.BLEND);
+    this.prints.length = 0;
   }
   scene(com, eye, dir, cos, far, depth, o) {
     const gl = this.gl,
@@ -415,14 +525,32 @@ export class Renderer {
       const hp = mad(l.pos, l.dir, Math.max(0.3, t - 0.45));
       vpl.set([hp[0], hp[1], hp[2], (t < 14 ? 0.0026 : 0.0008) * Math.exp(-L.sig * t)], i * 4);
     });
-    const com = { uVP: vp, uCam: o.cam, uTime: o.time, uFrame: fr % 1024, uHT: this.ht, uWind: 1, uN3: this.n3, li: -1 };
+    const bp = new Float32Array(NB * 4),
+      bc = new Float32Array(NB * 4);
+    (o.lamps || []).slice(0, NB).forEach((l, i) => {
+      bp.set([...l.pos, l.I], i * 4);
+      bc.set([...l.col, l.r], i * 4);
+    });
+    this.stamp();
+    const com = {
+      uVP: vp,
+      uCam: o.cam,
+      uTime: o.time,
+      uFrame: fr % 1024,
+      uHT: this.ht,
+      uWind: 1,
+      uN3: this.n3,
+      uSnow: this.snow,
+      uTr: this.trk.tx,
+      li: -1,
+    };
     // shadow maps
     gl.colorMask(false, false, false, false);
     gl.enable(gl.POLYGON_OFFSET_FILL);
     gl.polygonOffset(1.6, 2.5);
     o.lights.forEach((l, i) => {
       if (l.I <= 0) return;
-      if (q.alt && i && !this.reset && (fr + i) % 3 && this.LMok) return;
+      if (q.alt && i && !this.reset && !l.fresh && (fr + i) % 3 && this.LMok) return;
       const t = Math.tan(Math.acos(l.cos)) * 1.03,
         pr = persp(t, t, i ? 0.16 : 0.12, 26),
         vw = viewFrom(lookBasis(l.dir), l.pos),
@@ -462,7 +590,10 @@ export class Renderer {
       uVP: vp,
       uRes: [w, h],
       uZ: this.z,
-      uAmb: L.amb || [2.6e-6, 3.6e-6, 4.4e-6],
+      uAmb: L.amb || [2.6e-6, 3.6e-6, 4.4e-6].map((x) => x * (1 + 1.6 * this.snow[0])),
+      uBP: bp,
+      uBC: bc,
+      uSnow: this.snow,
       uN3: this.n3,
     };
     const full = () => gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -482,6 +613,28 @@ export class Renderer {
     gl.drawArrays(gl.POINTS, 0, NL);
     pt.set({ uKind: 1 });
     gl.drawArrays(gl.POINTS, 0, q.dust);
+    if (this.snow[1] > 0.01) {
+      pt.set({ uKind: 2 });
+      gl.drawArrays(gl.POINTS, 0, q.flakes);
+    }
+    if (o.puffs?.length) {
+      const pf = new Float32Array(NP * 4),
+        pa = new Float32Array(NP);
+      o.puffs.slice(0, NP).forEach((u, i) => {
+        pf.set([...u.p, u.r], i * 4);
+        pa[i] = u.a;
+      });
+      pt.set({ uKind: 3, uPf: pf, uPa: pa });
+      gl.drawArrays(gl.POINTS, 0, Math.min(NP, o.puffs.length));
+    }
+    if (o.lamps?.length) {
+      pt.set({ uKind: 4 });
+      gl.drawArrays(gl.POINTS, 0, NB);
+    }
+    if (o.fire) {
+      P.fi.use({ uVP: vp, uPos: o.fire.pos, uCam: o.cam, uTime: o.time, uI: o.fire.I, uZ: this.z, uN3: this.n3 });
+      gl.drawArrays(gl.TRIANGLES, 0, 18);
+    }
     gl.disable(gl.BLEND);
     // temporal resolve, bloom, exposure
     const cur = R.t[fr & 1],
