@@ -1,5 +1,5 @@
 // Speaks public/js/lines.js with RHVoice (Debian packages rhvoice, rhvoice-russian) -> public/assets/voices.txt (base64 mp3) + voices.json.
-// Only voices under free licences are used: aleksandr, anna (LGPL), aleksandr-hq (CC BY-SA), elena (GPL).
+// Only voices under free licences are used: aleksandr, anna, elena (LGPL in the Debian package), aleksandr-hq (CC BY-SA).
 import { execFileSync, execFile } from 'child_process';
 import fs from 'fs';
 import path from 'path';

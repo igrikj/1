@@ -337,7 +337,8 @@ export class Person {
       this.lightPos = mad(grip, beam, 0.125);
     } else {
       const b = this.rig.brow;
-      this.lightDir = norm(m3v(R.head, norm([0, Math.sin(o.tilt ?? -0.42), Math.cos(o.tilt ?? -0.42)])));
+      const tilt = lerp(o.tilt ?? -0.42, -1.05, this.polite || 0);
+      this.lightDir = norm(m3v(R.head, norm([0, Math.sin(tilt), Math.cos(tilt)])));
       this.lamp = add(P.head, m3v(R.head, mul(sub([0, b[1] + 0.035, b[2] + 0.018], J.head), s)));
       this.lightPos = mad(this.lamp, this.lightDir, 0.03);
     }
@@ -485,11 +486,20 @@ export class Friend extends Person {
       this.yaw += clamp(f[0], -1, 1) * 0.5 * dt;
       f[0] -= Math.sign(f[0]) * dt * 0.5;
     }
+    const f0 = f[0];
+    // the light goes down before somebody who stands close: nobody wants it in the eyes, and the face can be seen
+    {
+      const a = this.toward(lead.pos),
+        e = Math.atan2(Math.sin(a - this.aim[0]), Math.cos(a - this.aim[0])),
+        q = this.lost ? 0 : smooth(9, 5.5, far) * smooth(1.35, 0.8, Math.abs(e));
+      this.polite = lerp(this.polite || 0, q, damp(q > (this.polite || 0) ? 6 : 1.5, dt));
+      if (this.polite > 0.01) f = [f[0] + (e > 0 ? -0.5 : 0.5) * this.polite, f[1], lerp(f[1], Math.min(f[1], -0.85), this.polite)];
+    }
     const sw = Math.sin(this.sweep * 0.75) * 0.38 + Math.sin(this.sweep * 1.9) * 0.08;
-    this.look[0] = lerp(this.look[0], f[0] * 0.8 + sw * 0.7 * still, k);
+    this.look[0] = lerp(this.look[0], f0 * 0.8 + sw * 0.7 * still, k);
     this.look[1] = lerp(this.look[1], f[1] * 0.8 + 0.05 * Math.sin(this.sweep * 0.6) * still, k);
     this.aim[0] = lerp(this.aim[0], f[0] + sw * still, k);
-    this.aim[1] = lerp(this.aim[1], f[1] + 0.07 * Math.sin(this.sweep * 1.1) * still, k);
+    this.aim[1] = lerp(this.aim[1], (f[2] ?? f[1]) + 0.07 * Math.sin(this.sweep * 1.1) * still, k);
     this.update(dt, W);
   }
   // somebody played on another screen: glide to where they are, the legs work out the steps themselves

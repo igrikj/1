@@ -342,6 +342,12 @@ export class Game {
       L = q.lead && !q.lead.lost ? q.lead : h || this.me,
       lead = { pos: [q.pos[0] + this.W.wrap(L.pos[0], q.pos[0]), 0, q.pos[2] + this.W.wrap(L.pos[2], q.pos[2])], yaw: L.yaw };
     if (q.downTo && (q.lie -= dt) < 0) q.downTo = 0;
+    // by the fire the torches are put out. All but one
+    if (this.ph >= 5 && q !== this.X && !q.lost && !q.sulk) {
+      const d = this.d(q.pos, [FIRE[0], 0, FIRE[1]]);
+      if (d < 5 && !q.doused) ((q.doused = 1), (q.bulb.on = false));
+      else if (d > 7 && q.doused) ((q.doused = 0), (q.bulb.on = true));
+    }
     q.think(dt, this.W, lead, all);
   }
   torches(dt) {

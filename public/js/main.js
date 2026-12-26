@@ -38,7 +38,7 @@ async function boot() {
       ...two('s_', ['stump', 'trunk', 'wreck', 'branch', 'bark', 'rock', 'fern', 'crate', 'radio', 'radiob', 'therm', 'pit']),
     ];
   let got = 0;
-  const total = 43.6e6,
+  const total = 44.7e6,
     tick = (n) => {
       got += n;
       $('bar').style.width = Math.min(100, (got / total) * 100) + '%';
