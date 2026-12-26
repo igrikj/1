@@ -74,18 +74,22 @@ async function boot() {
       'skin_f',
     ];
   let got = 0;
-  const total = 22.6e6,
+  const total = 24.6e6,
     tick = (n) => {
       got += n;
       $('bar').style.width = Math.min(100, (got / total) * 100) + '%';
       $('load').textContent = `Загрузка леса: ${(got / 1e6).toFixed(1)} из ${(total / 1e6).toFixed(0)} МБ`;
     };
   const bin = async (n) => {
-      const r = await fetch(base + n + '.bin');
+      // geometry travels as base64 text, see tools/pack_geometry.py
+      const r = await fetch(base + n + '.txt');
       if (!r.ok) throw new Error(n + ' ' + r.status);
-      const b = await r.arrayBuffer();
-      tick(b.byteLength);
-      return b;
+      const t = await r.text();
+      tick(t.length);
+      const s = atob(t),
+        b = new Uint8Array(s.length);
+      for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i);
+      return b.buffer;
     },
     js = (n) => fetch(base + n + '.json').then((r) => r.json());
   const [mb, mj, pb, pj, ...tx] = await Promise.all([

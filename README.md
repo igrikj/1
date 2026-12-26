@@ -44,7 +44,7 @@ python tools/make_people.py  path/to/ara3d-data/assets build
 python tools/pack_textures.py build downloads public/assets
 ```
 
-`models.*` и `people.*` из `build` копируются в `public/assets`.
+Геометрию кладёт на место `python tools/pack_geometry.py build public/assets`.
 
 Проверка картинки без видеокарты: `node tools/shot.mjs out.png '{"w":960,"h":540,"q":"mid","frames":4}'`. Ролик: `node tools/film.mjs out_dir '{"w":1280,"h":720,"q":"mid"}'`. Для обоих нужен Playwright с Chromium.
 
