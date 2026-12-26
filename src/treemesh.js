@@ -41,11 +41,11 @@ export function buildTree(tree, T, qual) {
           p.copy(a).addScaledVector(n, r); const lump = noise3(p.x * 4.3, p.y * 3.1, p.z * 4.3) * .055 + noise3(p.x * 11, p.y * 8, p.z * 11) * .025; rr = r * (1 + lump * (1 + sp.gnarl)) + hAt(uu, vv) * sp.relief * clamp(r / .14, .12, 1) * 2;
           if (b.level === 0) { const y = Math.max(0, a.y), fl = tree.flareAt(a.y) - 1, lob = .5 + .5 * Math.cos(f * 5 + noise3(c * 1.5, d * 1.5, 3) * 3); rr *= 1 + fl * (.55 + .9 * lob); }
         }
-        p.copy(a).addScaledVector(n, rr); if (sink) sink(p, s); thin.push(solid); pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z); uv.push(uu, vv); node.push(A, B, w); ext.push((b.dead ?? b.parent?.dead) ? -1 : mossAt(p, n.y) * (fixedNode === undefined ? 1 : .5), lerp(.55, 1, n.y * .5 + .5) * (b.parent ? lerp(.48, 1, smooth(opt.out || 0, (opt.out || 0) + .16, s)) : lerp(.5, 1, smooth(0, .5, a.y))), r);
+        p.copy(a).addScaledVector(n, rr); if (sink) sink(p, s); thin.push(solid * 255 * smooth(.095, .065, r)); pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z); uv.push(uu, vv); node.push(A, B, w); ext.push((b.dead ?? b.parent?.dead) ? -1 : mossAt(p, n.y) * (fixedNode === undefined ? 1 : .5), lerp(.55, 1, n.y * .5 + .5) * (b.parent ? lerp(.48, 1, smooth(opt.out || 0, (opt.out || 0) + .16, s)) : lerp(.5, 1, smooth(0, .5, a.y))), r);
       }
       if (i) for (let j = 0; j < seg; j++) { const q = base + i * (seg + 1) + j, r0 = q - seg - 1; idx.push(r0, r0 + 1, q, q, r0 + 1, q + 1); }
     }
-    { const tip = pos.length / 3; ptAt(len, a, t); const last = base + nr * (seg + 1); p.copy(a).addScaledVector(t, rAt(len) * .8); const k = node.length - 3; thin.push(solid); pos.push(p.x, p.y, p.z); nor.push(t.x, t.y, t.z); uv.push(0, 0); node.push(node[k], node[k + 1], node[k + 2]); ext.push(0, 1, .01); for (let j = 0; j < seg; j++) idx.push(last + j, last + j + 1, tip); }
+    { const tip = pos.length / 3; ptAt(len, a, t); const last = base + nr * (seg + 1); p.copy(a).addScaledVector(t, rAt(len) * .8); const k = node.length - 3; thin.push(solid * 255); pos.push(p.x, p.y, p.z); nor.push(t.x, t.y, t.z); uv.push(0, 0); node.push(node[k], node[k + 1], node[k + 2]); ext.push(0, 1, .01); for (let j = 0; j < seg; j++) idx.push(last + j, last + j + 1, tip); }
   }
   const crv = b => { const c = new THREE.CatmullRomCurve3(b.pts, false, 'centripetal'); return (s, o, tg) => { const i = tree.seg(b, s), u = (i + b._t) / (b.n - 1); c.getPoint(u, o); c.getTangent(u, tg); }; };
   const crvs = new Map(); for (const b of tree.branches) {
@@ -78,7 +78,7 @@ export function buildTree(tree, T, qual) {
       }
     }
   }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aNode', new THREE.Float32BufferAttribute(node, 3)); g.setAttribute('aExt', new THREE.Float32BufferAttribute(ext, 3)); g.setAttribute('aThin', new THREE.Uint8BufferAttribute(thin, 1)); g.setIndex(idx);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aNode', new THREE.Float32BufferAttribute(node, 3)); g.setAttribute('aExt', new THREE.Float32BufferAttribute(ext, 3)); g.setAttribute('aThin', new THREE.Uint8BufferAttribute(thin, 1, true)); g.setIndex(idx);
   // recompute displaced normals but keep the seam continuous
   { const keep = g.attributes.normal.array.slice(); g.computeVertexNormals(); const m = g.attributes.normal.array; for (let i = 0; i < m.length; i += 3) { const d = m[i] * keep[i] + m[i + 1] * keep[i + 1] + m[i + 2] * keep[i + 2]; const w = d > .3 ? .6 : 0; for (let j = 0; j < 3; j++) m[i + j] = lerp(keep[i + j], m[i + j], w); const l = Math.hypot(m[i], m[i + 1], m[i + 2]); m[i] /= l; m[i + 1] /= l; m[i + 2] /= l; } }
   g.boundingSphere = new THREE.Sphere(V(0, 5, 0), 12);

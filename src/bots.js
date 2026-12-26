@@ -23,6 +23,6 @@ export function think(p, dt, g) {
   const d = goal ? P.p.distanceTo(p.F.p) : 9, seen = P.landed && d < 2.4, thin = p.thin || 0;
   if (seen && M.cool < 0) { a.set(P.p.x - p.F.p.x, 0, P.p.z - p.F.p.z).normalize(); const reach = clamp(.85 + sk * .55 + (Math.random() - .5) * .3, .6, 1.6); if (d < reach && Math.random() < dt * (1.2 + sk * 2)) { p.camYaw = Math.atan2(a.x, a.z); const t = p.findTarget(a.clone()); if (t?.prey) { p.target = t; I.jump = true; M.cool = 1.6 + Math.random() * 2; M.wait = .05; return; } } I.crouch = Math.random() < .3 + sk * .7 || p.crouch > .5; }
   if (end && Math.abs(end.s0 - p.s) < .16 && dir > 0) { T.tan(end, .1, b); head(b.x, b.z); } else head(tn.x * dir, tn.z * dir);
-  const slow = Math.abs(p.x) > .45 ? 0 : seen ? .7 : 1; I.y *= slow; if (dir < 0 && p.dir > 0 && p.s < .3) I.y = 1; if (Math.abs(p.x) > .75) I.claw = true; if (thin > .7 && p.strain > .75) { M.wait = .5; I.y = 0; } p.target = null;
+  const slow = Math.abs(p.x) > .45 ? 0 : seen ? .7 : 1; I.y *= slow; if (dir < 0 && p.dir > 0 && p.s < T.exit(cur) + .15) I.y = 1; if (Math.abs(p.x) > .75) I.claw = true; if (thin > .7 && p.strain > .75) { M.wait = .5; I.y = 0; } p.target = null;
   if (Math.abs(p.s - M.ls) < .02 && cur === M.lb) { if ((M.stuck += dt) > 3.2) { M.stuck = 0; const f = V().set(-tn.x * p.dir, 0, -tn.z * p.dir); p.camYaw = Math.atan2(f.x, f.z); const t = p.findTarget(f); if (t) { p.target = t; I.jump = true; } M.wait = .3; } } else { M.stuck = Math.max(0, M.stuck - dt * .5); M.ls = p.s; M.lb = cur; }
 }

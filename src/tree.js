@@ -216,6 +216,11 @@ export class Tree {
   }
 
   // ------------------------------------------------------------ queries for the game
+  /** Where a limb's axis has left the wood it grows from: nobody can stand nearer than this. */
+  exit(b) {
+    if (b.exit !== undefined) return b.exit; const q = b.parent; if (!q) return b.exit = 0; const p = V(), a = V(); let s = .02; const top = Math.min(b.len * .5, 1.2), lo = Math.max(0, b.s0 - 1.3), hi = Math.min(q.len, b.s0 + 1.6);
+    for (; s < top; s += .02) { this.axis(b, s, p); let d = 9; for (let u = lo; u <= hi; u += .05) { this.axis(q, u, a); d = Math.min(d, Math.hypot(p.x - a.x, p.y - a.y, p.z - a.z) - this.radiusAt(q, u) * (q.parent ? 1 : this.flareAt(a.y))); } if (d > .03) break; } return b.exit = s;
+  }
   climbable(b) { return !b.broken && b.rad[0] > .0085; }
   /** highest point a cat can still hug */
   topOf(b) { if (b.top === undefined) { let s = b.len - .3; while (s > .5 && this.radiusAt(b, s) < .024) s -= .1; b.top = s; } return Math.min(b.top, b.len - .2); }
