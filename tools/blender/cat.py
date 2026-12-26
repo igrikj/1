@@ -6,10 +6,10 @@ from scipy.ndimage import map_coordinates
 from skimage import measure
 
 BREEDS = {
- 'ginger':  dict(scale=1.0,  bodyW=1.0, bodyLen=1.0, belly=1.0, leg=1.0,  legT=1.0, headS=1.0,  headW=1.0,  cheek=1.0,  muzzle=1.0,  muzW=1.0, ear=1.0, earOut=0.0, earW=1.0, tail=1.0, tailT=1.0, neck=1.0, eye=1.0, brow=0.0),
- 'siamese': dict(scale=.98,  bodyW=.86, bodyLen=1.04,belly=.86, leg=1.07, legT=.86, headS=.95,  headW=.90,  cheek=.80,  muzzle=1.14, muzW=.88,ear=1.30,earOut=.45, earW=1.18,tail=1.14,tailT=.80,neck=.84,eye=.97,brow=.10),
- 'coon':    dict(scale=1.13, bodyW=1.02,bodyLen=1.09,belly=1.0, leg=1.03, legT=1.12,headS=1.02, headW=1.0,  cheek=1.02, muzzle=1.13, muzW=1.18,ear=1.22,earOut=-.15,earW=1.05,tail=1.20,tailT=1.1, neck=1.05,eye=.95,brow=.12),
- 'british': dict(scale=1.04, bodyW=1.16,bodyLen=.96, belly=1.13,leg=.92,  legT=1.24,headS=1.09, headW=1.10, cheek=1.28, muzzle=.86,  muzW=1.08,ear=.80, earOut=.35, earW=1.05,tail=.86, tailT=1.3, neck=1.22,eye=1.06,brow=-.05),
+ 'ginger':  dict(drop=.66,scale=1.0,  bodyW=1.0, bodyLen=1.0, belly=1.0, leg=1.0,  legT=1.0, headS=1.0,  headW=1.0,  cheek=1.0,  muzzle=1.0,  muzW=1.0, ear=1.0, earOut=0.0, earW=1.0, tail=1.0, tailT=1.0, neck=1.0, eye=1.0, brow=0.0),
+ 'siamese': dict(drop=.70,scale=.98,  bodyW=.86, bodyLen=1.04,belly=.86, leg=1.07, legT=.86, headS=.95,  headW=.90,  cheek=.80,  muzzle=1.14, muzW=.88,ear=1.30,earOut=.45, earW=1.18,tail=1.14,tailT=.80,neck=.84,eye=.97,brow=.10),
+ 'coon':    dict(drop=.70,scale=1.13, bodyW=1.02,bodyLen=1.09,belly=1.0, leg=1.03, legT=1.12,headS=1.02, headW=1.0,  cheek=1.02, muzzle=1.13, muzW=1.18,ear=1.22,earOut=-.15,earW=1.05,tail=1.20,tailT=1.1, neck=1.05,eye=.95,brow=.12),
+ 'british': dict(drop=.52,ridge=.35,eyeY=.05,scale=1.04, bodyW=1.16,bodyLen=.96, belly=1.13,leg=.92,  legT=1.24,headS=1.09, headW=1.10, cheek=1.28, muzzle=.86,  muzW=1.08,ear=.80, earOut=.35, earW=1.05,tail=.86, tailT=1.3, neck=1.22,eye=1.06,brow=-.05),
 }
 
 def V(*a): return np.array(a, np.float64)
@@ -115,6 +115,10 @@ def paw(F,c,t,s):
 
 def head_frame(B,J): return J['_hc'], .01*B['headS']
 
+def lip(ax,z,zt,md):
+    """height of the lip line, head units: a short drop from the philtrum, then almost level towards the corner"""
+    return -1.06-md-.24*np.clip(ax/.50,0,1)**1.4+.13*np.clip((ax-.50)/1.0,0,1)-.04*(zt-z)
+
 def head(F,B,J):
     o,c=head_frame(B,J);W=B['headW'];M=B['muzzle'];mw=B['muzW'];ck=B['cheek'];ey=B['eye'];br=B['brow']
     P=lambda x,y,z:o+V(x,y,z)*c
@@ -125,27 +129,27 @@ def head(F,B,J):
     F.ell(P(0,1.05+br,1.15),R(1.95*W,1.45,1.5),.012)
     F.ell(P(1.62*W,-.75,.55),R(1.32*ck,1.42*ck,1.75),.012,rot('y',-14))
     F.cone(P(.95*W,.15,2.0),P(1.45*W,-.35,1.2),.78*c,.8*c,.010)                       # zygomatic
-    zt=2.35+1.85*M
-    F.cone(P(0,1.10,2.05),P(0,.16,zt-.12),.86*c,.44*c,.007)
-    F.cone(P(0,-.05,2.0),P(0,-.38,zt-.62),1.12*c,.74*c*mw,.009)
-    F.ell(P(.60*mw,-.66,zt-.50),R(.80*mw,.66,.82),.0042,rot('y',-16))                  # whisker pad
-    F.cone(P(.0,-1.05,.7),P(0,-1.48,zt-1.45),1.35*c,.74*c*mw,.010)
-    F.ell(P(0,-1.52,zt-1.02),R(.66*mw,.50,.70),.005)                                   # chin
-    F.ell(P(0,.06,zt+.15),R(.40*mw**.5,.25,.25),.0022)                                 # nose leather
-    F.ell(P(.22,-.05,zt+.18),R(.15,.13,.18),.0016)
+    zt=2.35+1.85*M; md=B.get('drop',.66)                                              # nose this far below the skull axis
+    F.cone(P(0,1.18,1.95),P(0,.18-md,zt-.16),.80*c,.42*c,.008)
+    F.cone(P(0,-.15,1.9),P(0,-.36-md,zt-.66),1.22*c,.74*c*mw,.009)
+    F.ell(P(.55*mw,-.70-md,zt-.52),R(.74*mw,.60,.80),.0050,rot('y',-18))                  # whisker pad
+    F.cone(P(.0,-1.10,.7),P(0,-1.42-md,zt-1.50),1.35*c,.72*c*mw,.010)
+    F.ell(P(0,-1.42-md,zt-1.02),R(.56*mw,.44,.66),.005)                                   # chin
+    F.ell(P(0,.04-md,zt+.12),R(.42*mw**.5,.25,.25),.0026)                                 # nose leather
+    F.ell(P(.22,-.06-md,zt+.15),R(.15,.13,.18),.0016)
     # eyes
-    e=eye(B,J); F.ell(e['c'],V(1,1,1)*e['r']*1.17,.0055)
-    F.ell(e['c']+e['f']*e['r']*.2+V(0,1.05*c,0),R(1.0,.42,.75),.006,rot('y',20))       # brow ridge
+    e=eye(B,J); F.ell(e['c'],V(1,1,1)*e['r']*1.15,.0070)
+    F.ell(e['c']+e['f']*e['r']*.1+V(0,.95*c,0),R(.95,.34*B.get('ridge',.75),.70*B.get('ridge',.75)),.008,rot('y',16))       # brow ridge
     # ears
     ear(F,B,J)
     # mouth slit
-    sl,X,Y,Z=F.box(P(0,-1.1,zt-1.2),P(1.6,-1.1,zt),.012)
+    sl,X,Y,Z=F.box(P(0,-1.1-md,zt-1.2),P(1.6,-1.1-md,zt),.012)
     x=X/c; z=(Z-o[2])/c; y=(Y-o[1])/c
-    ym=-1.02-.30*np.clip(x/.55,0,1)**1.5+.22*np.clip((x-.55)/1.1,0,1)-.02*(zt-z)
-    d=np.maximum(np.maximum(np.abs(y-ym)*c-.00045,(z*0+x-1.62*mw)*c),(zt-2.35-z)*c); F.sub(sl,d,.0004)
-    sl,X,Y,Z=F.box(P(0,-.6,zt),P(0,-.6,zt),.012); y=(Y-o[1])/c; z=(Z-o[2])/c        # philtrum
-    d=np.maximum(np.maximum(np.sqrt(X**2+((z-zt-.02)*c)**2)-.00085,(y+.12)*c),(-1.05-y)*c); F.sub(sl,d,.0008)
-    F.ell(P(.19,-.03,zt+.40),R(.10,.075,.16),.0005,sub=True)                           # nostril
+    ym=lip(x,z,zt,md)
+    d=np.maximum(np.maximum(np.abs(y-ym)*c-.00030,(z*0+x-1.30*mw)*c),(zt-2.35-z)*c); F.sub(sl,d,.0004)
+    sl,X,Y,Z=F.box(P(0,-.6-md,zt),P(0,-.6-md,zt),.012); y=(Y-o[1])/c; z=(Z-o[2])/c        # philtrum
+    d=np.maximum(np.maximum(np.sqrt(X**2+((z-zt-.0)*c)**2)-.00070,(y+.12+md)*c),(-1.08-md-y)*c); F.sub(sl,d,.0008)
+    F.ell(P(.20,-.04-md,zt+.37),R(.10,.07,.16),.0005,sub=True)                           # nostril
     # eyeball cavity then almond opening
     F.ell(e['c'],V(1,1,1)*e['r']*1.045,.0002,sub=True)
     sl,X,Y,Z=F.box(e['c']+e['f']*e['r'],e['c']+e['f']*e['r'],e['r']*1.3)
@@ -155,18 +159,18 @@ def head(F,B,J):
     d=np.maximum(np.maximum((v-tilt-top),(bot+tilt-v)),np.abs(u)-.98)*ff*.75; d=np.where(D[...,2]<.35*e['r'],np.maximum(d,.35*e['r']-D[...,2]),d); F.sub(sl,d,.0007)
 
 def eye(B,J):
-    o,c=head_frame(B,J);W=B['headW'];r=1.13*c*B['eye'];p=o+V(1.30*W**.8,.52,1.42+.25*(B['muzzle']-1))*c
-    f=V(math.sin(math.radians(21)),.09,math.cos(math.radians(21)));f/=np.linalg.norm(f);u=V(0,1,0);s=np.cross(u,f);s/=np.linalg.norm(s);u=np.cross(f,s)
+    o,c=head_frame(B,J);W=B['headW'];r=1.13*c*B['eye'];p=o+V(1.10*W**.8,.62+B.get('eyeY',0),1.36+.25*(B['muzzle']-1))*c
+    f=V(math.sin(math.radians(19)),.07,math.cos(math.radians(19)));f/=np.linalg.norm(f);u=V(0,1,0);s=np.cross(u,f);s/=np.linalg.norm(s);u=np.cross(f,s)
     return dict(c=p,r=r,f=f,M=np.array([s,u,f]))
 
 def ear_frame(B,J):
     o,c=head_frame(B,J);W=B['headW'];s=B['ear'];ou=B['earOut']
-    base=o+V(1.72*W+.10*ou,1.55-.25*ou,-.55)*c; tip=o+V((1.72+.80+.75*ou)*W,1.55+3.35*s-.55*ou,-.80)*c
+    base=o+V(1.72*W+.10*ou,1.55-.25*ou,-.55)*c; tip=o+V((1.72+.95+.75*ou)*W,1.55+3.45*s-.55*ou,-.80)*c
     a=tip-base;L=np.linalg.norm(a);a/=L;f=V(.50+.2*ou,0,1.);f-=a*(f@a);f/=np.linalg.norm(f);sd=np.cross(a,f)
     return base,a,f,sd,L,c
 
 def ear(F,B,J):
-    base,a,f,sd,L,c=ear_frame(B,J);wd=1.62*c*B['ear']**.75*B['earW']
+    base,a,f,sd,L,c=ear_frame(B,J);wd=1.86*c*B['ear']**.75*B['earW']
     sl,X,Y,Z=F.box(base,base+a*L,wd*1.3); D=np.stack([X,Y,Z],-1)-base
     t=(D@a)/L;x=D@sd;z=D@f;tt=np.clip(t,-.25,1);w=wd*np.sqrt(np.clip(1.03-tt,0.0008,None))*np.clip(1.03-tt*.98,0,1.2)**.42*np.clip(1+tt*3.2,.12,1)
     bow=-.12*wd*(1-np.clip(tt,0,1))
@@ -253,7 +257,7 @@ def main():
     cs=.01*B['headS']; q=(co-hc)/cs; hm=np.clip((q[:,2]+3.2)/1.8,0,1)*np.clip((q[:,1]+2.9-np.clip(-q[:,2],0,9)*.55)/1.0,0,1); hm=hm*hm*(3-2*hm)
     hm=np.where(co[:,2]>hc[2]-.036*B['headS'],hm,0)
     R=np.zeros_like(Wt); R[:,bi['head']]=1
-    M=B['muzzle'];mw=B['muzW'];zt=2.35+1.85*M; ax=np.abs(q[:,0]); ym=-1.02-.30*np.clip(ax/.55,0,1)**1.5+.22*np.clip((ax-.55)/1.1,0,1)-.02*(zt-q[:,2])
+    M=B['muzzle'];mw=B['muzW'];zt=2.35+1.85*M; md=B.get('drop',.66); ax=np.abs(q[:,0]); ym=lip(ax,q[:,2],zt,md)
     jw=np.clip((ym-q[:,1])/.10+.5,0,1)*np.clip((q[:,2]-.1)/1.5,0,1)*np.clip((2.3*B['headW']-ax)/.7,0,1); R[:,bi['jaw']]=jw; R[:,bi['head']]=1-jw
     for s,sg in(('L',1),('R',-1)):
         p=co.copy(); p[:,0]*=sg; D=p-base; t=(D@a)/L; rr=np.linalg.norm(D-np.outer(D@a,a),axis=1)/(2.1*cs*B['ear']**.75)
@@ -275,16 +279,16 @@ def main():
     nr=np.where((nr*gn).sum(1,keepdims=True)>.5,nr*.4+gn*.6,nr); nr/=np.linalg.norm(nr,axis=1,keepdims=True)
     # masks: 0 fur 1 nose 2 pads 3 inner ear 4 mouth/eyelid rim
     mask=np.zeros(N,int); ap=co.copy(); ap[:,0]=np.abs(ap[:,0])
-    mask[(q[:,2]>zt+.05)&(q[:,1]>-.42)&(q[:,1]<.30)&(ax<.56*mw)]=1
+    mask[(q[:,2]>zt-.02)&(q[:,1]>-.44-md)&(q[:,1]<.26-md)&(ax<.54*mw)]=1
     for s in('ftoe','htoe'): mask[(np.abs(co[:,2]-J[s][2])<.030)&(co[:,1]<.0065)&(nr[:,1]<-.55)]=2
     D=ap-base; t=(D@a)/L; mask[(t>.0)&(t<1.02)&((nr*np.where(co[:,:1]<0,[-1,1,1],[1,1,1]))@fdir>.25)&(np.linalg.norm(D-np.outer(D@a,a),axis=1)<2.0*cs*B['ear']**.75)]=3
     D=ap-E['c']; mask[(np.linalg.norm(D,axis=1)<E['r']*1.135)&((D@E['f'])>.2*E['r'])]=4
-    inm=(np.abs(q[:,1]-ym)<.13)&(ax<1.60*mw)&(q[:,2]>zt-2.4)&(np.abs(nr[:,1])>.8)&(q[:,2]<zt-.35); mask[inm]=4
+    inm=(np.abs(q[:,1]-ym)<.10)&(ax<1.28*mw)&(q[:,2]>zt-2.4)&(np.abs(nr[:,1])>.8)&(q[:,2]<zt-.35); mask[inm]=4
     fur=FUR[breed]; furl,comb,lay=groom(co,nr,q,ap,J,B,hm,mask,fur,Wt,bi)
     S=B['scale']; print('orient',float((nr*gn).sum(1).mean()))
     np.savez(f'{out}/{breed}.npz',co=co*S,nr=nr,fa=fa,w4=w4,o4=o4,mask=mask,furl=furl)
     R=lambda x,k:np.round(np.asarray(x)*k).astype(int).ravel().tolist()
-    meta=dict(name=breed,bones=info,scale=S,hc=(hc*S).tolist(),hs=cs*S,zt=zt,muzW=mw,headW=B['headW'],
+    meta=dict(name=breed,bones=info,scale=S,hc=(hc*S).tolist(),hs=cs*S,zt=zt,md=md,muzW=mw,headW=B['headW'],
       eye=dict(c=(E['c']*S).tolist(),r=E['r']*S,f=E['f'].tolist(),s=E['M'][0].tolist(),u=E['M'][1].tolist()),
       ear=dict(b=(base*S).tolist(),a=a.tolist(),f=fdir.tolist(),s=sd.tolist(),L=L*S),
       pos=R(co*S,1e5),nor=R(nr,1e3),idx=fa.ravel().tolist(),si=o4.ravel().tolist(),sw=R(w4,1e3),fur=R(furl*S,1e5),comb=R(comb,1e3),lay=R(lay,1e2),mask=mask.tolist())
@@ -292,10 +296,10 @@ def main():
     json.dump({k:meta[k] for k in('hc','hs','eye')},open(f'{out}/{breed}.meta.json','w'))
 
 FUR={ # millimetres
- 'ginger': dict(body=17,belly=20,ruff=20,leg=9,paw=4.5,face=3.2,cheek=9,tail=17,ear=3,brit=22,lay=.80),
- 'siamese':dict(body=8.5,belly=9,ruff=9,leg=6,paw=4,face=2.8,cheek=4.5,tail=8,ear=2.6,brit=9,lay=.88),
- 'coon':   dict(body=32,belly=46,ruff=56,leg=14,paw=9,face=4.5,cheek=26,tail=54,ear=6,brit=50,lay=.70),
- 'british':dict(body=17,belly=18,ruff=18,leg=11,paw=6,face=5,cheek=12,tail=18,ear=4,brit=18,lay=.52)}
+ 'ginger': dict(body=17,belly=20,ruff=20,leg=9,paw=4.5,face=6.0,cheek=11,tail=17,ear=3,brit=22,lay=.80),
+ 'siamese':dict(body=8.5,belly=9,ruff=9,leg=6,paw=4,face=4.2,cheek=6,tail=8,ear=2.6,brit=9,lay=.88),
+ 'coon':   dict(body=32,belly=46,ruff=56,leg=14,paw=9,face=8.5,cheek=30,tail=54,ear=6,brit=50,lay=.70),
+ 'british':dict(body=17,belly=18,ruff=18,leg=11,paw=6,face=8.0,cheek=13,tail=18,ear=4,brit=18,lay=.52)}
 
 def groom(co,nr,q,ap,J,B,hm,mask,fu,Wt,bi):
     ss=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1))
@@ -319,7 +323,7 @@ def groom(co,nr,q,ap,J,B,hm,mask,fu,Wt,bi):
     d=np.zeros_like(co); d[:,2]=-1; d[:,1]=-.35*ss(.3,-.5,nr[:,1])-.18
     l=np.zeros_like(co); l[:,1]=-1; l[:,2]=-.25; d=d*(1-lw)[:,None]+l*lw[:,None]
     toe=ss(.034,.018,y); pd=np.zeros_like(co); pd[:,2]=1; pd[:,1]=-.4; d=d*(1-toe)[:,None]+pd*toe[:,None]
-    rd=q-np.array([0,.55,4.2]); rd/=np.linalg.norm(rd,axis=1,keepdims=True); rd[:,1]-=.25*ss(.2,-1.5,q[:,1]); d=d*(1-hm)[:,None]+rd*hm[:,None]
+    rd=q-np.array([0,.15-B.get('drop',.66)*.6,4.4]); rd/=np.linalg.norm(rd,axis=1,keepdims=True); rd[:,1]-=.25*ss(.2,-1.5,q[:,1]); d=d*(1-hm)[:,None]+rd*hm[:,None]
     ed=np.zeros_like(co); ed[:,1]=1; ed[:,0]=np.sign(co[:,0])*.3; d=d*(1-ew)[:,None]+ed*ew[:,None]
     d-=nr*(d*nr).sum(1,keepdims=True); d/=np.linalg.norm(d,axis=1,keepdims=True)+1e-6
     lay=np.full(len(co),fu['lay']); lay=mix(lay,.9,front*hm); lay=mix(lay,.62,np.clip(tw,0,1)); lay=mix(lay,.93,lw*.8); lay=mix(lay,fu['lay']*.8,ruff)
