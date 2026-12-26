@@ -14,13 +14,13 @@ void nodeXf1(float ia,inout vec3 p,out vec4 q){int a=int(ia+.5)*3;vec4 a0=ntx(a)
 `;
 // wood and leaves between the lens and the cat thin out; coverage, not speckle, so the edge stays clean
 const FADE = /* glsl */`
-float fade=0.; { vec3 cv=vFogW-cameraPosition; float cd=length(cv); vec3 cc=uFade.xyz-cameraPosition; float L=length(cc); if(uFade.w>0.){ fade=smoothstep(.62,.22,cd); float t=clamp(dot(cv,cc)/(L*L),0.,1.); float rr=uFade.w*mix(.65,1.,t); fade=max(fade,(1.-smoothstep(rr*.45,rr,length(cv-cc*t)))*smoothstep(.95,.86,t)*.88); } else fade=smoothstep(.75,.28,cd); }`;
+float fade=0.,nearFade=0.,tt=0.; { vec3 cv=vFogW-cameraPosition; float cd=length(cv); vec3 cc=uFade.xyz-cameraPosition; float L=length(cc); if(uFade.w>0.){ nearFade=smoothstep(.62,.22,cd); float t=clamp(dot(cv,cc)/(L*L),0.,1.); tt=t; fade=nearFade; float rr=uFade.w*mix(.65,1.,t); fade=max(fade,(1.-smoothstep(rr*.45,rr,length(cv-cc*t)))*smoothstep(.95,.86,t)*.88); } else fade=nearFade=smoothstep(.75,.28,cd); }`;
 const FADE_A = 'if(fade>.0){ diffuseColor.a*=1.-fade; diffuseColor.a=clamp(diffuseColor.a+(ign(gl_FragCoord.xy)-.5)*.24,0.,1.); if(diffuseColor.a<.04) discard; }';
 
 export function buildTree(tree, T, qual) {
   const sp = tree.sp, R = rng(tree.seed * 31 + 5), group = new THREE.Group(); tree.group = group;
   const N = { uNodes: { value: tree.texture } };
-  const pos = [], nor = [], uv = [], node = [], ext = [], idx = [];
+  const pos = [], nor = [], uv = [], node = [], ext = [], idx = [], thin = []; let solid = 0;
   const relief = T.relief[sp.bark]; // CPU copy of the height map for true displacement
   const hAt = (u, v) => { const n = relief.n, x = ((u % 1) + 1) % 1 * n, y = (1 - ((v % 1) + 1) % 1) * n, i = Math.floor(x) % n, j = Math.floor(y) % n; return relief.d[(j * n + i) * 4 + 2] / 255 - .5; };
   const mossAt = (p, ny) => clamp(sp.moss * 1.25 * smooth(-.15, .75, ny + noise3(p.x * 2.1, p.y * 2.1, p.z * 2.1) * .75 + noise3(p.x * 9, p.y * 9, p.z * 9) * .25) - (sp.moss < .5 ? .25 : 0));
@@ -41,15 +41,15 @@ export function buildTree(tree, T, qual) {
           p.copy(a).addScaledVector(n, r); const lump = noise3(p.x * 4.3, p.y * 3.1, p.z * 4.3) * .055 + noise3(p.x * 11, p.y * 8, p.z * 11) * .025; rr = r * (1 + lump * (1 + sp.gnarl)) + hAt(uu, vv) * sp.relief * clamp(r / .14, .12, 1) * 2;
           if (b.level === 0) { const y = Math.max(0, a.y), fl = tree.flareAt(a.y) - 1, lob = .5 + .5 * Math.cos(f * 5 + noise3(c * 1.5, d * 1.5, 3) * 3); rr *= 1 + fl * (.55 + .9 * lob); }
         }
-        p.copy(a).addScaledVector(n, rr); if (sink) sink(p, s); pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z); uv.push(uu, vv); node.push(A, B, w); ext.push((b.dead ?? b.parent?.dead) ? -1 : mossAt(p, n.y) * (fixedNode === undefined ? 1 : .5), lerp(.55, 1, n.y * .5 + .5) * (b.parent ? lerp(.48, 1, smooth(opt.out || 0, (opt.out || 0) + .16, s)) : lerp(.5, 1, smooth(0, .5, a.y))), r);
+        p.copy(a).addScaledVector(n, rr); if (sink) sink(p, s); thin.push(solid); pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z); uv.push(uu, vv); node.push(A, B, w); ext.push((b.dead ?? b.parent?.dead) ? -1 : mossAt(p, n.y) * (fixedNode === undefined ? 1 : .5), lerp(.55, 1, n.y * .5 + .5) * (b.parent ? lerp(.48, 1, smooth(opt.out || 0, (opt.out || 0) + .16, s)) : lerp(.5, 1, smooth(0, .5, a.y))), r);
       }
       if (i) for (let j = 0; j < seg; j++) { const q = base + i * (seg + 1) + j, r0 = q - seg - 1; idx.push(r0, r0 + 1, q, q, r0 + 1, q + 1); }
     }
-    { const tip = pos.length / 3; ptAt(len, a, t); const last = base + nr * (seg + 1); p.copy(a).addScaledVector(t, rAt(len) * .8); const k = node.length - 3; pos.push(p.x, p.y, p.z); nor.push(t.x, t.y, t.z); uv.push(0, 0); node.push(node[k], node[k + 1], node[k + 2]); ext.push(0, 1, .01); for (let j = 0; j < seg; j++) idx.push(last + j, last + j + 1, tip); }
+    { const tip = pos.length / 3; ptAt(len, a, t); const last = base + nr * (seg + 1); p.copy(a).addScaledVector(t, rAt(len) * .8); const k = node.length - 3; thin.push(solid); pos.push(p.x, p.y, p.z); nor.push(t.x, t.y, t.z); uv.push(0, 0); node.push(node[k], node[k + 1], node[k + 2]); ext.push(0, 1, .01); for (let j = 0; j < seg; j++) idx.push(last + j, last + j + 1, tip); }
   }
   const crv = b => { const c = new THREE.CatmullRomCurve3(b.pts, false, 'centripetal'); return (s, o, tg) => { const i = tree.seg(b, s), u = (i + b._t) / (b.n - 1); c.getPoint(u, o); c.getTangent(u, tg); }; };
   const crvs = new Map(); for (const b of tree.branches) {
-    const at = crv(b), r0 = b.rad[0]; crvs.set(b, at); const parentR = b.parent ? tree.radiusAt(b.parent, b.s0) : 0, col = b.parent ? clamp(r0 / parentR, .3, 1) : 0;
+    const at = crv(b), r0 = b.rad[0]; crvs.set(b, at); solid = b.level === 0 || b.leader ? 0 : 1; const parentR = b.parent ? tree.radiusAt(b.parent, b.s0) : 0, col = b.parent ? clamp(r0 / parentR, .3, 1) : 0;
     // the foot of a limb stays inside its parent on every side but the one it leaves from
     let sink = null, out = 0; if (b.parent && b.level < 3) { const pa = b.parent, pc = crvs.get(pa), o = V(), T0 = V(), c = V(), T1 = V(), w = V(), base = b.s0; pc(base, c, T0); at(Math.min(b.len * .5, parentR * 1.4), w, o); o.copy(w).sub(c).addScaledVector(T0, -w.clone().sub(c).dot(T0)); const L0 = o.length() || 1; o.divideScalar(L0); const reach = parentR * parentR * 1.4 / Math.max(L0, parentR * .3); out = Math.min(reach, parentR * 3) * .92;
       sink = (p, s) => { if (s > parentR * 4.5) return; w.copy(p).sub(c); const sa = clamp(base + w.dot(T0), 0, pa.len); pc(sa, w, T1); const wx = p.x - w.x, wy = p.y - w.y, wz = p.z - w.z, al = wx * T1.x + wy * T1.y + wz * T1.z, rx = wx - al * T1.x, ry = wy - al * T1.y, rz = wz - al * T1.z, R0 = Math.hypot(rx, ry, rz), k = (rx * o.x + ry * o.y + rz * o.z) / (R0 || 1), lim = tree.radiusAt(pa, sa) * (pa.level === 0 ? tree.flareAt(w.y) : 1) * .88, q = Math.min(1, lim / (R0 || 1)); const f = lerp(q, 1, Math.max(smooth(.0, .62, k) * smooth(out * .25, out * 1.25, s), smooth(parentR * 3, parentR * 4.5, s))) - 1; p.x += rx * f; p.y += ry * f; p.z += rz * f; }; }
@@ -78,15 +78,15 @@ export function buildTree(tree, T, qual) {
       }
     }
   }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aNode', new THREE.Float32BufferAttribute(node, 3)); g.setAttribute('aExt', new THREE.Float32BufferAttribute(ext, 3)); g.setIndex(idx);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aNode', new THREE.Float32BufferAttribute(node, 3)); g.setAttribute('aExt', new THREE.Float32BufferAttribute(ext, 3)); g.setAttribute('aThin', new THREE.Uint8BufferAttribute(thin, 1)); g.setIndex(idx);
   // recompute displaced normals but keep the seam continuous
   { const keep = g.attributes.normal.array.slice(); g.computeVertexNormals(); const m = g.attributes.normal.array; for (let i = 0; i < m.length; i += 3) { const d = m[i] * keep[i] + m[i + 1] * keep[i + 1] + m[i + 2] * keep[i + 2]; const w = d > .3 ? .6 : 0; for (let j = 0; j < 3; j++) m[i + j] = lerp(keep[i + j], m[i + j], w); const l = Math.hypot(m[i], m[i + 1], m[i + 2]); m[i] /= l; m[i + 1] /= l; m[i + 2] /= l; } }
   g.boundingSphere = new THREE.Sphere(V(0, 5, 0), 12);
 
-  const vtx = { vp: NODE_GLSL + 'attribute vec3 aNode;attribute vec3 aExt;varying vec3 vExt;varying float vPiece;varying vec3 vRest;varying vec3 vWN;', vNormal: 'vec3 objectNormal=normal; vec3 tp=position; float pc; nodeXf(aNode.x,aNode.y,aNode.z,tp,objectNormal,pc); vPiece=pc; vExt=aExt; vRest=position; vWN=objectNormal;', vPos: 'vec3 transformed=tp;' };
+  const vtx = { vp: NODE_GLSL + 'attribute vec3 aNode;attribute vec3 aExt;attribute float aThin;varying vec3 vExt;varying float vPiece;varying vec3 vRest;varying vec3 vWN;varying float vThin;', vNormal: 'vec3 objectNormal=normal; vec3 tp=position; float pc; nodeXf(aNode.x,aNode.y,aNode.z,tp,objectNormal,pc); vPiece=pc; vExt=aExt; vThin=aThin; vRest=position; vWN=objectNormal;', vPos: 'vec3 transformed=tp;' };
   const bark = new THREE.MeshStandardMaterial({ map: T[sp.bark + '_c'], normalMap: T[sp.bark + '_n'], roughness: 1, metalness: 0, normalScale: new THREE.Vector2(1.25, 1.25), fog: true, alphaToCoverage: true });
-  patch(bark, { ...vtx, key: 'bark', uniforms: { ...N, uArd: { value: T[sp.bark + '_r'] } }, fp: 'uniform sampler2D uArd;varying vec3 vExt;varying float vPiece;varying vec3 vRest;varying vec3 vWN;float gMoss;float gSnow;vec3 gArd;', f: {
-    map_fragment: `if(fwidth(vPiece)>1e-4) discard; ${FADE} fade*=smoothstep(.115,.085,vExt.z); @@
+  patch(bark, { ...vtx, key: 'bark', uniforms: { ...N, uArd: { value: T[sp.bark + '_r'] } }, fp: 'uniform sampler2D uArd;varying float vThin;varying vec3 vExt;varying float vPiece;varying vec3 vRest;varying vec3 vWN;float gMoss;float gSnow;vec3 gArd;', f: {
+    map_fragment: `if(fwidth(vPiece)>1e-4) discard; ${FADE} fade=vThin*smoothstep(.38,.62,max(fade*step(tt,.80),nearFade)); @@
       gArd=texture2D(uArd,vMapUv).rgb; float mn=fbm3(vRest*26.); gMoss=smoothstep(.30,.62,vExt.x*1.15+(mn-.45)*.55-(gArd.b-.5)*.25); vec3 mc=mix(vec3(.030,.050,.008),vec3(.17,.215,.028),smoothstep(.25,.75,fbm3(vRest*60.)))*mix(.8,1.25,vn3(vRest*4.));
       diffuseColor.rgb*=mix(.72,1.12,gArd.b); float dry=smoothstep(-.2,-.8,vExt.x); { float dl=dot(diffuseColor.rgb,vec3(.3,.5,.2)); diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.30,.275,.245),vec3(.56,.53,.48),clamp(dl*2.6,0.,1.))*mix(.55,1.1,gArd.b)*mix(.8,1.15,mn),dry); } diffuseColor.rgb=mix(diffuseColor.rgb,mc,gMoss);
       gSnow=uSnow*smoothstep(.35,.75,vWN.y+(mn-.5)*.7+(.5-gArd.b)*.3); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.80,.84,.90),gSnow);`,

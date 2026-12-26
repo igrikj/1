@@ -55,14 +55,15 @@ export class Rig {
     const ph = this.phase * TAU, A = smooth(.02, .35, av) * (surf ? 1 : 0), sit = this.sit, str = this.stretch, cr = this.crouch * (1 - sit), stp = this.stp = lerp(this.stp || 0, surf && st.steep > .55 ? 1 : 0, ex(8, dt)), hk = (1 - .40 * cr) * (1 - .06 * smooth(.6, 2.2, av)) * (1 - .47 * stp); const lat = t6.crossVectors(F.n, F.t).normalize().clone(), latH = V().crossVectors(H.n, H.t).normalize();
     const bobC = g.bob * S * def.bounce * A * (g.f2 === 2 ? Math.cos(2 * ph + 1.0) : Math.sin(ph + .9)), bobH = g.bob * S * def.bounce * A * (g.f2 === 2 ? Math.cos(2 * ph + 2.4) : Math.sin(ph + 2.5)), sway = g.sway * S * A * Math.sin(ph), breathe = Math.sin(this.br) * .0011 * S; const wob = surf ? Math.abs(this.lean) : 0;
     const wig = this.wig * Math.sin(T * 15) * .011 * S; const lshift = this.lean * .040 * S;
-    const Ct = V().copy(F.p).addScaledVector(F.n, this.yc * lerp(hk, 1.19, sit) * lerp(1, .52, str) + bobC + this.squash * S * .8 + breathe).addScaledVector(F.t, this.zc - this.zF - .058 * S * sit - .035 * S * str + .012 * S * cr).addScaledVector(lat, sway + lshift).add(this.drop);
-    const Ht = V().copy(H.p).addScaledVector(H.n, this.yh * lerp(hk, .37, sit) * lerp(1, 1.06, str) + bobH + this.squash * S - .012 * S * this.wig).addScaledVector(H.t, this.zh - this.zR + .045 * S * sit).addScaledVector(latH, -sway * .9 + lshift * .8 + wig).add(this.dropR);
+    const Ct = V().copy(F.p).addScaledVector(F.n, this.yc * lerp(hk, 1.22, sit) * lerp(1, .52, str) + bobC + this.squash * S * .8 + breathe).addScaledVector(F.t, this.zc - this.zF - .022 * S * sit - .035 * S * str + .012 * S * cr).addScaledVector(lat, sway + lshift).add(this.drop);
+    const Ht = V().copy(H.p).addScaledVector(H.n, this.yh * lerp(hk, .37, sit) * lerp(1, 1.06, str) + bobH + this.squash * S - .012 * S * this.wig).addScaledVector(H.t, this.zh - this.zR + .092 * S * sit).addScaledVector(latH, -sway * .9 + lshift * .8 + wig).add(this.dropR);
     const a = V().subVectors(Ct, Ht), up = V().addVectors(F.n, H.n).normalize(); if (up.lengthSq() < .1) up.copy(F.n); const QB = look(a, up, Q()), qF = look(F.t, F.n, Q()), qH = look(H.t, H.n, Q());
     const flex = g.flex * A * (g.f2 === 1 ? Math.sin(ph + 2.7) : Math.sin(2 * ph) * .5) + .10 * cr - .30 * str + .16 * sit + clamp(-this.squash * 4, -.1, .3); const roll = -this.lean * .55 + g.roll * A * Math.sin(ph + .4);
     const QHp = QB.clone().slerp(qH, .42 * (1 - sit)), QCh = QB.clone().slerp(qF, .42 * (1 - sit * .7));
     if (this.airW > .001 || air) this.airBody(dt, st, Ct, Ht, QHp, QCh); else { this.rollA = 0; this.righted = 1; }
     if (this.hangW > .001) this.hangBody(dt, st, Ct, Ht, QHp, QCh);
     rz(QHp, roll - (this.wig ? wig * 6 : 0)); rz(QCh, roll * .8); ry(QHp, g.roll * A * Math.sin(ph) * 1.3 + this.turn * -.25); ry(QCh, this.turn * .3); rx(QHp, -flex); rx(QCh, flex * .85);
+    if (surf && env.clearOf) { env.clearOf(Ct, .066 * S); env.clearOf(Ht, .070 * S); }
     this.place(Ht, Ct, QHp, QCh);
     const id = this.id, P = this.P, R = this.R, chest = id.chest;
 
@@ -84,8 +85,8 @@ export class Rig {
     const stance = freq > 0 ? g.duty / freq : 1, sw = freq > 0 ? clamp((1 - g.duty) / freq, .085, .30) : .20; let busy = 0; for (const l of this.legs) if (l.swing) busy++;
     for (const l of this.legs) {
       const fr = l.front, A = fr ? F : H; // home of this paw on the support surface
-      const w0 = (fr ? this.wF : this.wR) * (1 - .25 * smooth(1.2, 2.6, av)) * (fr ? 1 - .22 * sit : 1 + .1 * sit), w = Math.min(w0 * (1 + .25 * this.crouch), Math.max(r * (st.steep > .55 ? .95 : .72), .006 * S)), lat = t4.crossVectors(A.n, A.t).normalize();
-      const reach = (fr ? -.030 * S * sit + .115 * S * this.stretch + .012 * S : .070 * S * sit) + (st.steep > .55 ? (fr ? .055 : .015) * S : 0) - (fr ? 0 : .015 * S * this.crouch) + (fr ? .02 * S * this.crouch : 0);
+      const w0 = (fr ? this.wF : this.wR) * (1 - .25 * smooth(1.2, 2.6, av)) * (fr ? 1 - .22 * sit : 1 + .42 * sit), w = Math.min(w0 * (1 + .25 * this.crouch), Math.max(r * (st.steep > .55 ? .95 : .72), .006 * S)), lat = t4.crossVectors(A.n, A.t).normalize();
+      const reach = (fr ? -.030 * S * sit + .115 * S * this.stretch + .012 * S : .150 * S * sit) + (st.steep > .55 ? (fr ? .055 : .015) * S : 0) - (fr ? 0 : .015 * S * this.crouch) + (fr ? .02 * S * this.crouch : 0);
       l.home.copy(A.p).addScaledVector(lat, l.side * w).addScaledVector(A.t, reach);
       if (hang && fr) { const hg = st.hang; l.home.copy(F.p).addScaledVector(hg.t, l.side * hg.sg * .036 * S); }
       const grounded = surf || (hang && fr) || (hang && (st.hang.up || 0) > .45);
@@ -127,7 +128,7 @@ export class Rig {
     const S = this.S, { P, R, off } = this, [b1, , b3, b4] = l.b, f = V().copy(Z).applyQuaternion(R[0]), dn = V().copy(Y).applyQuaternion(R[0]).negate(), root = V().copy(off[b1]).applyQuaternion(R[0]).add(P[0]); if (l.free > 0 || l.ov) this.freePaw(l, st, R[0], root);
     t6.subVectors(l.pos, root); const fwd = t6.dot(f), qp = this.pawFrame(l, R[0], q1).clone(), dr = t6.dot(dn); let roll = l.swing ? lerp(.55, -.12, clamp(l.u)) + .55 * l.sw : clamp(-(fwd + .004 * S) * 4.6 / S, -.30, .95) + .15 * clamp(dr / this.yh - 1, -1, 1); roll = lerp(roll, -.98, this.sit * (l.swing ? .4 : 1)) - .30 * this.crouch * (1 - this.sit); if (l.free > 0 || l.ov) roll = l.rollT ?? .4; if (st.steep > .55 && !l.swing && st.mode === 'surf') roll = lerp(roll, -.35, .6); l.roll += (roll - l.roll) * (l.swing ? .6 : .35);
     const qm = qp.clone(); rx(qm, l.roll); R[b3].copy(qm); R[b4].copy(qp); rx(R[b4], l.swing || l.free > 0 ? l.roll * 1.1 : l.roll * .10); const J = V().copy(l.pos).addScaledVector(l.n, l.sole * .92 + (l.swing ? 0 : Math.max(0, l.roll) * .004 * S)), ank = V().copy(l.ank).applyQuaternion(qm).add(J);
-    const pole = V().copy(f).addScaledVector(dn, .10).addScaledVector(X.clone().applyQuaternion(R[0]), l.side * (.30 + .5 * this.crouch + .55 * this.sit)); this.solve(l, root, ank, pole); P[b4].copy(off[b4]).applyQuaternion(qm).add(P[b3]);
+    const pole = V().copy(f).addScaledVector(dn, .10).addScaledVector(X.clone().applyQuaternion(R[0]), l.side * (.30 + .5 * this.crouch - .06 * this.sit)); this.solve(l, root, ank, pole); P[b4].copy(off[b4]).applyQuaternion(qm).add(P[b3]);
   }
   /** Paws that touch nothing: leaping, falling, dangling, washing. */
   freePaw(l, st, body, root) {
@@ -173,7 +174,7 @@ export class Rig {
     this.gv.addScaledVector(t4.subVectors(g, this.gaze), 130 * dt).multiplyScalar(Math.max(0, 1 - 17 * dt)); this.gaze.addScaledVector(this.gv, dt).normalize(); const gz = this.gaze; const ur = V().copy(UP).multiplyScalar(1 - gz.y * gz.y * .8).lerp(cup, st.steep > .55 || this.hangW > .3 ? .8 : .18).normalize();
     const qh = look(gz, ur, Q()); rx(qh, -.04 - def.headUp * .35 + this.lick * .10 + (this.shake ? 0 : 0)); const tilt = I.k === 'tilt' && this.still > 1 ? .42 * Math.sin(Math.PI * clamp(I.t / I.d)) : def.tilt * noise1(T * .35 + 9) * (this.still > .5 ? 1 : .3); rz(qh, tilt - this.lean * .12); if (this.shake > 0) { this.shake = Math.max(0, this.shake - dt * 1.6); rz(qh, Math.sin(T * 48) * .42 * Math.sin(Math.PI * this.shake)); }
     const a = 2 * Math.acos(clamp(Math.abs(qh.dot(R[ch])))); if (a > 1.55) qh.slerp(R[ch], 1 - 1.55 / a); R[id.head].copy(qh);
-    const np = .55 * this.crouch * (1 - this.sit) + .10 * smooth(.8, 2.4, this.speedS) - def.headUp + .15 * this.airW - .20 * this.sit + .5 * this.groomW - .25 * this.hangW + .92 * this.stp * (1 - this.airW) * (1 - this.hangW); const n1 = id.neck1, n2 = id.neck2; R[n1].copy(R[ch]).slerp(qh, .30); rx(R[n1], np); R[n2].copy(R[ch]).slerp(qh, .66); rx(R[n2], np * .55); P[n1].copy(off[n1]).applyQuaternion(R[ch]).add(P[ch]); P[n2].copy(off[n2]).applyQuaternion(R[n1]).add(P[n1]); P[id.head].copy(off[id.head]).applyQuaternion(R[n2]).add(P[n2]); this.headP.copy(P[id.head]);
+    const np = .55 * this.crouch * (1 - this.sit) + .10 * smooth(.8, 2.4, this.speedS) - def.headUp + .15 * this.airW - .20 * this.sit + .5 * this.groomW - .25 * this.hangW + .92 * this.stp * (1 - this.airW) * (1 - this.hangW); const n1 = id.neck1, n2 = id.neck2; R[n1].copy(R[ch]).slerp(qh, .30); rx(R[n1], np); R[n2].copy(R[ch]).slerp(qh, .66); rx(R[n2], np * .55); const nk = lerp(def.neck * (1 - .06 * this.sit), 1, Math.max(this.stp * .7, this.hangW, this.airW * .8)); P[n1].copy(off[n1]).multiplyScalar(lerp(1, nk, .5)).applyQuaternion(R[ch]).add(P[ch]); P[n2].copy(off[n2]).multiplyScalar(nk).applyQuaternion(R[n1]).add(P[n1]); P[id.head].copy(off[id.head]).multiplyScalar(nk).applyQuaternion(R[n2]).add(P[n2]); this.headP.copy(P[id.head]);
     R[id.jaw].copy(qh); rx(R[id.jaw], this.jaw - .045); P[id.jaw].copy(off[id.jaw]).applyQuaternion(qh).add(P[id.head]); this.nosePos.copy(this.t[id.head]).sub(this.h[id.head]).applyQuaternion(qh).add(P[id.head]);
     // ears: forward on prey, flat when scared, independent flicks
     const fear = clamp((st.fear || 0) + .5 * this.airW * (st.air?.fall ? 1 : .3) + Math.abs(this.lean) * .35), alert = prey ? 1 : .35; for (let i = 0; i < 2; i++) { const e = this.ear[i], sd = i ? -1 : 1, b = i ? id.earR : id.earL; e.f *= Math.exp(-7 * dt); const y = lerp(.12, -.16, alert) + fear * .95 + .12 * noise1(T * .5 + i * 7) + .35 * this.crouch * (prey ? 0 : 1) + this.yawnW * .7 + e.f; e.y += (y - e.y) * ex(16, dt); e.p += (-.05 * alert + fear * .55 + this.yawnW * .4 + this.groomW * (i ? .7 : .05) - e.p) * ex(16, dt); R[b].copy(qh); ry(R[b], sd * e.y); rx(R[b], -e.p); rz(R[b], -sd * e.p * .7); P[b].copy(off[b]).applyQuaternion(qh).add(P[id.head]); }
@@ -198,8 +199,8 @@ export class Rig {
 
 /** Where paws, tail and camera meet the world: the live tree plus the ground. */
 export class Surface {
-  constructor(tree, gy) { this.tree = tree; this.gy = gy; this.segs = []; this._g = V(); this._p = V(); }
-  begin(c, r = .62) { this.tree.gather(c, r, this.segs); this.tree && (this.c = c); }
+  constructor(tree, gy) { this.tree = tree; this.gy = gy; this.segs = []; this.solid = []; this._g = V(); this._p = V(); }
+  begin(c, r = .62) { this.tree.gather(c, r, this.segs); this.solid = this.segs.filter(k => this.tree.r[k] > .032); this.c = c; }
   project(p, n, hint) { // onto bark or soil, whichever is nearer
     const T = this.tree, dg = p.y - this.gy(p.x, p.z); let d = 9; if (this.segs.length) d = T.sdf(p, this.segs); if (d >= Math.abs(dg) || (dg < -.01 && d > 0)) { p.y -= dg; n.set(0, 1, 0); return 0; }
     if (hint && d > .02) { this._p.copy(p).addScaledVector(hint, -Math.min(d, .05)); if (T.sdf(this._p, this.segs) < d) p.copy(this._p); } T.project(p, this.segs, n, 3); const g = this.gy(p.x, p.z); if (p.y < g) p.y = g; return 1;
@@ -209,5 +210,7 @@ export class Surface {
     if (k < 0) return { k: -1, p: p.clone(), n: n.clone() }; const q = q1.fromArray(T.rot, k * 4).invert(); return { k, p: p.clone().sub(t4.fromArray(c, k * 3)).applyQuaternion(q), n: n.clone().applyQuaternion(q) };
   }
   world(a, p, n) { if (a.k < 0) { p.copy(a.p); return; } const T = this.tree; q1.fromArray(T.rot, a.k * 4); p.copy(a.p).applyQuaternion(q1).add(t4.fromArray(T.cur, a.k * 3)); n.copy(a.n).applyQuaternion(q1); }
+  /** keep a body point out of trunks and limbs, ignoring twigs */
+  clearOf(p, r) { const s = this.solid; if (!s.length) return; const d = this.tree.sdf(p, s); if (d < r) { this.tree.grad(p, s, this._g); p.addScaledVector(this._g, r - d); } }
   push(p, r) { let hit = false; if (this.segs.length) { const d = this.tree.sdf(p, this.segs); if (d < r) { this.tree.grad(p, this.segs, this._g); p.addScaledVector(this._g, r - d); hit = true; } } const g = this.gy(p.x, p.z) + r; if (p.y < g) { p.y = g; hit = true; } return hit; }
 }
