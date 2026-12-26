@@ -24,6 +24,7 @@ function local(code) {
   let mine = {};
   c.onmessage = (e) => (all[e.data.id] = { id: e.data.id, d: e.data.d, t: e.data.bye ? 0 : Date.now() });
   addEventListener('pagehide', () => c.postMessage({ id, bye: 1, d: {} }));
+  setInterval(() => c.postMessage({ id, d: mine }), 400);
   return {
     set: (p) => {
       mine = { ...mine, ...p };
@@ -75,8 +76,11 @@ export class Net {
     this.char = c;
     this.link.set({ c });
   }
+  // from here on everyone keeps the friend they play, whoever leaves
   start() {
     this.live = true;
+    const me = this.people().find((p) => p.me);
+    if (me) this.pick(me.c);
   }
   // keeps the game in step; returns 'full' if there is no place left
   sync(G, now) {

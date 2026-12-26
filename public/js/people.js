@@ -341,7 +341,7 @@ export class Person {
       this.lamp = add(P.head, m3v(R.head, mul(sub([0, b[1] + 0.035, b[2] + 0.018], J.head), s)));
       this.lightPos = mad(this.lamp, this.lightDir, 0.03);
     }
-    this.mouth = add(P.head, m3v(R.head, mul([0, 0.055, 0.14], s)));
+    this.mouth = add(P.head, m3v(R.head, mul([0, 0.005, 0.13], s)));
     const cam = o.cam;
     if (cam) this.camPos = add(P.chest, m3v(RC, mul(cam, s)));
     this.names.forEach((n, i) => {

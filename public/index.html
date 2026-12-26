@@ -74,7 +74,7 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
 .seg{display:grid;grid-template-columns:repeat(4,1fr);margin-top:6px;background:#161c1b;border-radius:6px}.seg button{font-size:14px;border-radius:6px}.seg [aria-pressed=true]{background:var(--lamp);color:#0b0e0d}
 #notesbox{margin-top:12px}#notesbox p{margin:6px 0 0;font-size:14px;color:#b9c4c1}
 #fps{font-size:13px;color:var(--dim);margin-top:8px;font-variant-numeric:tabular-nums}
-#end{position:fixed;inset:0;display:grid;align-content:center;justify-items:start;overflow:auto;padding:24px max(24px,8vw);background:rgba(4,6,6,.9);opacity:0;transition:opacity 2.4s}#end.on{opacity:1}
+#end{position:fixed;inset:0;display:grid;align-content:center;justify-items:start;overflow:auto;padding:24px max(24px,8vw);background:rgba(4,6,6,.9);opacity:0;transition:opacity 2.4s}#end.on{opacity:1}.play:has(#end.on) .hud{visibility:hidden}
 #end>*{max-width:560px}#end p{margin:0 0 14px;color:#c4cecb}#etime{font-size:14px;color:var(--dim)!important}
 #eaw{list-style:none;margin:0 0 22px;padding:0}#eaw li{padding:5px 0}#eaw b{color:var(--warm);font-weight:600}
 @media(pointer:fine){#torch,#throw,#voice{width:52px;height:52px}#torch{bottom:20px}#throw{right:calc(84px + var(--r))}#voice{right:calc(148px + var(--r));bottom:20px}}

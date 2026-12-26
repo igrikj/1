@@ -22,6 +22,7 @@ export const TOAST = {
   snow: 'Снег: теперь видны следы и пар изо рта. Не у всех',
   coat: 'Бабушкин способ: куртку наизнанку. Он так не умеет',
   tea: 'У вас есть термос. Чай ещё тёплый',
+  mute: 'Пост глохнет: рядом тот, кого он не считает своим',
   nobody: 'Без своих не уходим: кто-то потерялся',
   taken: 'Тебя увели. Рядом с друзьями сейчас не ты. Кричи!',
 };
@@ -236,7 +237,7 @@ export class Game {
         d = dist * (0.9 + this.r() * 0.25),
         q = [p[0] + Math.sin(a) * d, 0, p[2] + Math.cos(a) * d],
         t = q.slice();
-      if (!this.W.collide(t, 0.6) && this.d(q, [FIRE[0], 0, FIRE[1]]) > 4) return q;
+      if (!this.W.collide(t, 1.1 - k * 0.015) && this.d(q, [FIRE[0], 0, FIRE[1]]) > 4) return q;
     }
     return [p[0] + dist, 0, p[2]];
   }
@@ -305,9 +306,16 @@ export class Game {
       l = Math.max(1, Math.hypot(mx, my)),
       tv = [((f[0] * my + r[0] * mx * 0.8) * sp) / l, ((f[1] * my + r[1] * mx * 0.8) * sp) / l];
     this.vel = this.vel.map((v, i) => lerp(v, tv[i], damp(5, dt)));
+    const ox = me.pos[0],
+      oz = me.pos[2];
     me.pos[0] += this.vel[0] * dt;
     me.pos[2] += this.vel[1] * dt;
+    // against a trunk the legs stop too
     this.bump = W.collide(me.pos, 0.28);
+    if (this.bump && dt > 0)
+      this.vel = [(me.pos[0] - ox) / dt, (me.pos[2] - oz) / dt].map((v, i) =>
+        clamp(v, -Math.abs(this.vel[i]) - 0.3, Math.abs(this.vel[i]) + 0.3),
+      );
     me.v = Math.hypot(...this.vel);
     me.stat.dist += me.v * dt;
     // running through roots at night ends the usual way
@@ -391,7 +399,7 @@ export class Game {
       this.launch(...a, snow ? 1 : 0, this.id);
       this.act('throw', ...a, snow ? 1 : 0);
     };
-    this.timers.push([this.t + 0.24, go]);
+    this.swing = [this.t + 0.24, go]; // it leaves the hand in the middle of the swing
     return true;
   }
   launch(x, y, z, a, b, c, snow, who) {
@@ -399,7 +407,12 @@ export class Game {
     this.fx('sfx', 'whoosh', x, z, 0.6);
   }
   flight(dt) {
-    const W = this.W;
+    const W = this.W,
+      go = this.swing;
+    if (go && this.t >= go[0]) {
+      this.swing = null;
+      go[1]();
+    }
     W.props.cone.length = this.still[1];
     W.props.ball.length = 0;
     for (const f of this.fly) {
@@ -499,7 +512,7 @@ export class Game {
       A = (k, label, hold, a) => L.push({ k, label, hold, a });
     if (this.ph < 1 || this.ph > 5 || m.down > 0.3) return L;
     for (const q of this.list) {
-      if (q === m || this.d(q.pos, m.pos) > 2.4) continue;
+      if (q === m || this.d(q.pos, m.pos) > 3) continue;
       if (q.lost && q.ctl === 'bot') A('help', `Помочь: ${q.c.name}`, 1, q.id);
       else if (q.sulk) A('sorry', `Извиниться: ${q.c.name}`, 1.2, q.id);
       else if (q.ctl === 'bot' && q.bulb.ch <= 0.02 && this.bat > 0) A('give', `Дать батарейки ${q.c.dat}`, 0.8, q.id);
@@ -671,6 +684,7 @@ export class Game {
       this.emit('tp', q.id, +p[0].toFixed(1), +p[2].toFixed(1));
       if (q === this.me) q.place(p[0], p[2]);
       q.lost = true;
+      q.away = this.t + 4; // the news needs a moment to reach the other screen
       return;
     }
     q.place(p[0], p[2], this.r() * 6.28);
@@ -906,6 +920,7 @@ export class Game {
     for (const q of this.list)
       if (q.lost) {
         if (q.ctl !== 'bot') {
+          if (this.t < (q.away || 0)) continue;
           if (
             this.d(
               q.pos,
@@ -947,7 +962,7 @@ export class Game {
       this.nx = 60;
       this.appear(
         this.ph === 5
-          ? this.r() < 0.55
+          ? (this.fireN = (this.fireN ?? (this.r() < 0.5 ? 1 : 0)) + 1) % 2
             ? 'rep'
             : 'dup'
           : this.shows === 0
@@ -1047,7 +1062,14 @@ export class Game {
         continue;
       }
       who.forEach((h) => (h.stat.crank += dt));
-      this.posts[i] = Math.min(1, this.posts[i] + (dt / 9) * (who.length + 0.25 * help));
+      // the post does not talk while he stands near
+      const mute = this.X && !this.X.gone && this.d(this.X.pos, at) < 11;
+      if (mute && this.t > (this.muted || 0)) {
+        this.muted = this.t + 40;
+        this.emit('toast', 'mute');
+        this.emit('sfx', 'radio', at[0], at[2], 1.5);
+      }
+      this.posts[i] = Math.min(mute ? 0.9 : 1, this.posts[i] + (dt / 9) * (who.length + 0.25 * help) * (mute ? 0.3 : 1));
       if (this.posts[i] >= 1) this.play(i, at);
     }
   }
@@ -1080,10 +1102,12 @@ export class Game {
         });
         const b = () => this.any(this.bots())?.id || this.id;
         if (n === 0) {
-          this.nx = 22;
+          this.nx = 7;
           this.later(1, () => this.say('chat', b(), {}));
-        } else if (n === 2) {
+        } else if (n === 1) this.nx = 11;
+        else if (n === 2) {
           this.snowT = 0;
+          this.nx = 28;
           this.later(6, () => {
             const x = this.bots();
             this.chain(

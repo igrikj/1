@@ -184,7 +184,7 @@ async function boot() {
       const ghost = p === g.X;
       for (const [a, e, yaw, i] of p.steps) {
         if (!ghost || R.snow[0] < 0.1) G.sound?.step(rel(a[0], a[2]), e * (p === m ? 0.42 : 0.9));
-        if (!ghost && R.snow[0] > 0.1) R.prints.push([a[0], a[2], yaw, 0.05, 0.14, 0.55 + 0.45 * R.snow[0], i ? 1 : 0]);
+        if (!ghost && R.snow[0] > 0.1) R.prints.push([a[0], a[2], yaw, 0.06, 0.165, 0.6 + 0.4 * R.snow[0], i ? 1 : -1]);
       }
       p.steps.length = 0;
       p.breath += dt * (p.v > 1.6 ? 0.55 : 0.3);
@@ -194,15 +194,25 @@ async function boot() {
       }
       if (p.puff > 0 && Math.floor(p.puff) !== Math.floor((p.puff -= dt * 11)) && puffs.length < 24) {
         const y = p.yaw + p.look[0];
-        puffs.push({ p: p.mouth.slice(), v: [Math.sin(y) * 0.75, 0.05, Math.cos(y) * 0.75], r: 0.035, a: 0, t: 0 });
+        puffs.push({
+          p: p.mouth.slice(),
+          v: [
+            Math.sin(y) * 0.8 + (Math.random() - 0.5) * 0.16,
+            -0.12 + Math.random() * 0.12,
+            Math.cos(y) * 0.8 + (Math.random() - 0.5) * 0.16,
+          ],
+          r: 0.03,
+          a: 0,
+          t: 0,
+        });
       }
     }
     for (const u of puffs) {
       u.t += dt;
       const f = Math.exp(-u.t * 2.4);
-      for (let i = 0; i < 3; i++) u.p[i] += (u.v[i] * f + (i === 1 ? 0.12 : 0)) * dt;
-      u.r = 0.035 + 0.2 * (1 - Math.exp(-u.t * 1.4));
-      u.a = smooth(0, 0.12, u.t) * (1 - smooth(0.5, 1.9, u.t)) * 0.8;
+      for (let i = 0; i < 3; i++) u.p[i] += (u.v[i] * f + (i === 1 ? 0.07 : 0)) * dt;
+      u.r = 0.03 + 0.17 * (1 - Math.exp(-u.t * 1.4));
+      u.a = smooth(0, 0.12, u.t) * (1 - smooth(0.3, 1.9, u.t)) * 0.42;
     }
     for (let i = puffs.length; i--;) if (puffs[i].t > 1.9) puffs.splice(i, 1);
     // the nearest silent post crackles now and then
@@ -344,7 +354,7 @@ async function boot() {
   }
   // --- who are you ---------------------------------------------------------------------------------------------------
   const chips = {},
-    hint = { tema: 'спокойный', lera: 'скептик', gosha: 'с бутербродом', max: 'считает шаги' },
+    hint = { tema: 'спокойный', lera: 'скептик', gosha: 'голодный', max: 'штурман' },
     dot = { tema: '#b98a2e', lera: '#c1382d', gosha: '#e08a1e', max: '#b9b9b2' };
   const choose = (id) => {
     char = id;
@@ -368,7 +378,12 @@ async function boot() {
     if (document.body.classList.contains('play')) return;
     inp.yaw = g.sy = 0;
     fresh(net ? g.id : char);
-    if (net) net.start();
+    if (net) {
+      // everybody begins at a place of their own
+      const n = net.people().findIndex((p) => p.me);
+      if (n > 0) g.me.place(W.start[0] + [0, 1.5, -1.5, 2.6][n], W.start[1] - 4.2 - (n > 2 ? 1 : 0), 0);
+      net.start();
+    }
     document.body.classList.add('play');
     G.paused = false;
     wake();
@@ -605,7 +620,7 @@ async function boot() {
     requestAnimationFrame(loop);
     const ms = Math.min(120, now - last);
     last = now;
-    if (document.hidden) return;
+    if (document.hidden && !net?.live) return;
     avg = lerp(avg, ms, 0.05);
     held += ms;
     if (held > 1500) {
