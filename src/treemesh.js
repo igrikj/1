@@ -14,7 +14,7 @@ void nodeXf1(float ia,inout vec3 p,out vec4 q){int a=int(ia+.5)*3;vec4 a0=ntx(a)
 `;
 // wood and leaves between the lens and the cat thin out; coverage, not speckle, so the edge stays clean
 const FADE = /* glsl */`
-float fade=0.,nearFade=0.,tt=0.; { vec3 cv=vFogW-cameraPosition; float cd=length(cv); vec3 cc=uFade.xyz-cameraPosition; float L=length(cc); if(uFade.w>0.){ nearFade=smoothstep(.62,.22,cd); float t=clamp(dot(cv,cc)/(L*L),0.,1.); tt=t; fade=nearFade; float rr=uFade.w*mix(.65,1.,t); fade=max(fade,(1.-smoothstep(rr*.45,rr,length(cv-cc*t)))*smoothstep(.95,.86,t)*.88); } else fade=nearFade=smoothstep(.75,.28,cd); }`;
+float fade=0.,nearFade=0.,tt=0.; { vec3 cv=vFogW-cameraPosition; float cd=length(cv); vec3 cc=uFade.xyz-cameraPosition; float L=length(cc); if(uFade.w>0.){ nearFade=smoothstep(.62,.22,cd); float t=clamp(dot(cv,cc)/(L*L),0.,1.); tt=t; fade=nearFade; float rr=uFade.w*mix(.95,1.12,t); fade=max(fade,(1.-smoothstep(rr*.45,rr,length(cv-cc*t)))*smoothstep(.95,.86,t)*.88); } else fade=nearFade=smoothstep(.75,.28,cd); }`;
 const FADE_A = 'if(fade>.0){ diffuseColor.a*=1.-fade; diffuseColor.a=clamp(diffuseColor.a+(ign(gl_FragCoord.xy)-.5)*.24,0.,1.); if(diffuseColor.a<.04) discard; }';
 
 export function buildTree(tree, T, qual) {
@@ -41,7 +41,7 @@ export function buildTree(tree, T, qual) {
           p.copy(a).addScaledVector(n, r); const lump = noise3(p.x * 4.3, p.y * 3.1, p.z * 4.3) * .055 + noise3(p.x * 11, p.y * 8, p.z * 11) * .025; rr = r * (1 + lump * (1 + sp.gnarl)) + hAt(uu, vv) * sp.relief * clamp(r / .14, .12, 1) * 2;
           if (b.level === 0) { const y = Math.max(0, a.y), fl = tree.flareAt(a.y) - 1, lob = .5 + .5 * Math.cos(f * 5 + noise3(c * 1.5, d * 1.5, 3) * 3); rr *= 1 + fl * (.55 + .9 * lob); }
         }
-        p.copy(a).addScaledVector(n, rr); if (sink) sink(p, s); thin.push(solid * 255 * smooth(.095, .065, r)); pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z); uv.push(uu, vv); node.push(A, B, w); ext.push((b.dead ?? b.parent?.dead) ? -1 : mossAt(p, n.y) * (fixedNode === undefined ? 1 : .5), lerp(.55, 1, n.y * .5 + .5) * (b.parent ? lerp(.48, 1, smooth(opt.out || 0, (opt.out || 0) + .16, s)) : lerp(.5, 1, smooth(0, .5, a.y))), r);
+        p.copy(a).addScaledVector(n, rr); if (sink) sink(p, s); thin.push(solid * 255 * smooth(.095, .065, r)); pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z); uv.push(uu, vv); node.push(A, B, w); ext.push((b.dead ?? b.parent?.dead) ? -1 : mossAt(p, n.y) * (fixedNode === undefined ? 1 : .5), lerp(.55, 1, n.y * .5 + .5) * (b.parent ? lerp(.70, 1, smooth(opt.out || 0, (opt.out || 0) + .16, s)) : lerp(.5, 1, smooth(0, .5, a.y))), r);
       }
       if (i) for (let j = 0; j < seg; j++) { const q = base + i * (seg + 1) + j, r0 = q - seg - 1; idx.push(r0, r0 + 1, q, q, r0 + 1, q + 1); }
     }
@@ -134,7 +134,7 @@ function leafMesh(L, sp, T, N, qual) {
    vec3 lnw=qrot(nq,qrot(iQ,ln)); lnw=normalize(lnw+wv*.25); vLuv=uv; vLeaf=vec3(iC.x,iC.y,iC.z);`;
   const U = { ...N, uLc: { value: T.leaf_c }, uLn: { value: T.leaf_n }, uPal: { value: sp.pal.map(p => new THREE.Vector3(...p)) }, uSpc: { value: sp.leaf } };
   const m = patch(new THREE.MeshStandardMaterial({ roughness: .62, side: THREE.DoubleSide, alphaTest: .5, alphaToCoverage: true, fog: true }), { key: 'leaf', uniforms: U, vp, vNormal: body + 'vec3 objectNormal=lnw;', vPos: 'vec3 transformed=A+l;', fp: LEAF_FRAG, f: {
-    map_fragment: FADE + LEAF_COLOR, alphatest_fragment: '@@ ' + FADE_A, normal_fragment_maps: 'vec2 ln2=(ln.rg*2.-1.)*.55; normal=normalize(normal+ (vec4(ln2.x,ln2.y,0.,0.)).xyz*.6);', lights_fragment_end: LEAF_TRANS } });
+    map_fragment: FADE + 'if(uFade.w>0.) fade=max(fade,smoothstep(.95,.40,length(vFogW-cameraPosition))*.96);' + LEAF_COLOR, alphatest_fragment: '@@ ' + FADE_A, normal_fragment_maps: 'vec2 ln2=(ln.rg*2.-1.)*.55; normal=normalize(normal+ (vec4(ln2.x,ln2.y,0.,0.)).xyz*.6);', lights_fragment_end: LEAF_TRANS } });
   const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.castShadow = mesh.receiveShadow = true;
   mesh.customDepthMaterial = patch(new THREE.MeshDepthMaterial({ side: THREE.DoubleSide }), { key: 'leafD', uniforms: U, vp, vPos: body + 'vec3 transformed=A+l;', fp: LEAF_FRAG, f: { map_fragment: 'vec2 cell=vec2((uSpc+vLuv.x)/4.,(vLuv.y+floor(vLeaf.y*1.999))*.5); if(texture2D(uLn,cell).b<.45) discard;' } });
   return mesh;
@@ -148,7 +148,7 @@ function mossMesh(M, N) {
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); const n = M.length, a = new Float32Array(n * 4), b = new Float32Array(n * 4);
   M.forEach((m, i) => { a.set([m.p.x, m.p.y, m.p.z, m.k], i * 4); b.set([m.n.x, m.n.y, m.n.z, m.h], i * 4); }); g.setAttribute('iP', new THREE.InstancedBufferAttribute(a, 4)); g.setAttribute('iN', new THREE.InstancedBufferAttribute(b, 4)); g.instanceCount = n;
   const m = shader({ side: THREE.DoubleSide, uniforms: { ...N }, vertexShader: NODE_GLSL + /* glsl */`attribute vec4 iP;attribute vec4 iN;varying vec3 vW;varying vec3 vN;varying float vH;varying float vR;
-   void main(){ vec3 A=iP.xyz; vec4 q; nodeXf1(iP.w,A,q); vec3 n=qrot(q,iN.xyz); vec3 s=normalize(cross(n,vec3(.31,.2,.93))),t=cross(n,s); float h=iN.w; vH=position.y; vR=h13(iP.xyz*91.); vec3 w=windAt(A)*.35; vec3 up=normalize(n+vec3(0,.35,0)); vec3 p=A-n*.002+(s*position.x+t*position.z)*h*.95+up*position.y*h*(1.+vR*.4)+w*position.y*position.y*h; vW=p; vN=normalize(n+(s*position.x+t*position.z)*.7); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
+   void main(){ vec3 A=iP.xyz; vec4 q; nodeXf1(iP.w,A,q); vec3 n=qrot(q,iN.xyz); vec3 s=normalize(cross(n,vec3(.31,.2,.93))),t=cross(n,s); float h=iN.w; { vec3 cv=A-cameraPosition,cc=uFade.xyz-cameraPosition; float t=clamp(dot(cv,cc)/dot(cc,cc),0.,1.),rr=uFade.w*mix(.7,1.,t); h*=smoothstep(.22,.62,length(cv))*(1.-(1.-smoothstep(rr*.5,rr,length(cv-cc*t)))*smoothstep(.9,.78,t)*step(.001,uFade.w)); } vH=position.y; vR=h13(iP.xyz*91.); vec3 w=windAt(A)*.35; vec3 up=normalize(n+vec3(0,.35,0)); vec3 p=A-n*.002+(s*position.x+t*position.z)*h*.95+up*position.y*h*(1.+vR*.4)+w*position.y*position.y*h; vW=p; vN=normalize(n+(s*position.x+t*position.z)*.7); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
     fragmentShader: BLADE_LIGHT + /* glsl */`varying vec3 vW;varying vec3 vN;varying float vH;varying float vR; void main(){ vec3 c=mix(vec3(.025,.040,.006),mix(vec3(.19,.25,.030),vec3(.30,.30,.045),vR),smoothstep(.0,1.,vH)); c=mix(c,vec3(.8,.84,.9),uSnow*smoothstep(.3,.8,vN.y)*vH); vec3 L=bladeLight(c,normalize(vN),vW,mix(.35,1.,vH),1.1); gl_FragColor=vec4(fogApply(L,vW,cameraPosition),1.); }` });
   const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; return mesh;
 }

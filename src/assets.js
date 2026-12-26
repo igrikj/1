@@ -11,7 +11,7 @@ export const cat = k => once['cat' + k] ||= json(`cats/${k}.json`).then(d => T.c
 export async function place(key, species) {
   const p = PLACES[key], b = SPECIES[species || p.species].bark, jobs = [];
   const set = n => jobs.push(need(n + '_c', () => tex('tex/' + n + '_c', { srgb: true })), need(n + '_n', () => tex('tex/' + n + '_n')), need(n + '_r', () => tex('tex/' + n + '_r')));
-  set(b); set(p.ground); if (key === 'yard') set('wall'); if (PLACES[key].species !== species && p.far) set(SPECIES[p.species].bark);
+  set(b); set(p.ground); if (p.lawn) set(p.lawn); if (key === 'yard') set('wall'); if (PLACES[key].species !== species && p.far) set(SPECIES[p.species].bark);
   jobs.push(need(p.bg + '_bg', () => tex('env/' + p.bg + '_bg', { aniso: 1 })), image(`env/${p.bg}_ibl.png`).then(i => T.img[p.bg + '_ibl'] = i), image(`env/${p.bg}_ibe.png`).then(i => T.img[p.bg + '_ibe'] = i));
   await Promise.all(jobs); if (!T.relief[b]) { const i = T[b + '_r'].image; T.relief[b] = { n: 256, d: pixels(i, 256, 256) }; }
 }
