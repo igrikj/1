@@ -1175,6 +1175,7 @@ export class Game {
     if (this.ph >= 2 && this.ph < 6 && l.length) return `Потеря: ${l.map((q) => q.c.name).join(', ')}. Зови и иди на голос`;
     if (this.ph === 2) return this.tape ? '' : `${GOAL[2]} (${this.done} из 4)`;
     if (this.ph === 4) return this.therm === 1 ? 'Заберите термос и выверните куртки наизнанку' : GOAL[4];
+    if (this.ph === 5 && this.d(this.me.pos, [FIRE[0], 0, FIRE[1]]) < 6) return 'Проверьте, все ли здесь свои, и уходите';
     return GOAL[this.ph] || '';
   }
   // --- network -----------------------------------------------------------------------------------------------------

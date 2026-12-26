@@ -86,7 +86,8 @@ async function boot() {
   const G = (window.G = { W, R, hud, t: 0, paused: true });
   let char = IDS.includes(Q.get('as')) ? Q.get('as') : store.get('who', 'tema');
   if (!IDS.includes(char)) char = 'tema';
-  let net = null;
+  let net = null,
+    again = () => location.reload();
   // --- the game talks through these ----------------------------------------------------------------------------------
   const rel = (x, z) => {
     const m = g.me.pos,
@@ -135,7 +136,7 @@ async function boot() {
       if (g.over) return;
       g.over = kind;
       document.exitPointerLock?.();
-      setTimeout(() => hud.end(kind, as, t, st, () => location.reload()), 1600);
+      setTimeout(() => hud.end(kind, as, t, st, () => again()), 1600);
     },
   };
   const fx = (k, ...a) => {
@@ -406,6 +407,26 @@ async function boot() {
     ? 'Левый палец: идти, правый: смотреть. Лучше в наушниках'
     : 'WASD: идти, мышь: смотреть, Shift: бежать, F: фонарь, V: голос, ЛКМ: бросить, E: действие';
   $('start').onclick = start;
+  // another night: back to the title, nothing is loaded twice
+  again = () => {
+    net?.leave();
+    net = G.net = null;
+    G.paused = true;
+    $('end').classList.remove('on');
+    $('end').hidden = true;
+    document.body.classList.remove('play');
+    for (const id of ['subs', 'rip', 'notes', 'net']) $(id).replaceChildren();
+    $('notesbox').hidden = true;
+    $('toast').classList.remove('on');
+    hud.goal('');
+    $('start').textContent = 'Войти в лес';
+    $('join').disabled = $('code').disabled = false;
+    for (const c of IDS) chips[c].disabled = false;
+    R.clearTracks();
+    fresh(char);
+    choose(char);
+    inp.x = inp.y = inp.run = 0;
+  };
   // --- together ------------------------------------------------------------------------------------------------------
   canPlayTogether().then((ok) => {
     $('friends').disabled = !ok;

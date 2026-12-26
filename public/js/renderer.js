@@ -390,6 +390,12 @@ export class Renderer {
     gl.bindVertexArray(r.vao);
     gl.drawElements(gl.TRIANGLES, r.n, r.T, 0);
   }
+  clearTracks() {
+    this.trk.bind();
+    this.gl.clearColor(0, 0, 0, 0);
+    this.gl.clear(this.gl.COLOR_BUFFER_BIT);
+    this.prints.length = 0;
+  }
   // soles pressed into the snow: [x, z, heading, half width, half length, depth, mirrored]
   stamp() {
     if (!this.prints.length) return;
