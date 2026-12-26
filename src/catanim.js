@@ -41,7 +41,7 @@ export class Rig {
 
   /** st: { mode, F, H, v, crouch, lean, look, prey, r, steep, claw, wind, air, hang, idle, ground } ; env: surface queries */
   update(dt, st, env) {
-    const S = this.S, def = this.def, T = this.t0 += dt, k22 = this.first ? 1 : ex(st.mode === 'air' ? 30 : st.ease > 0 ? 9 : 20, dt), k12 = this.first ? 1 : ex(11, dt), surf = st.mode === 'surf', hang = st.mode === 'hang', air = st.mode === 'air';
+    const S = this.S, def = this.def, T = this.t0 += dt, _ft = this.freeT = (this.freeT || 0) + 1, k22 = this.first ? 1 : ex(st.mode === 'air' ? 30 : st.ease > 0 ? 9 : 20, dt), k12 = this.first ? 1 : ex(11, dt), surf = st.mode === 'surf', hang = st.mode === 'hang', air = st.mode === 'air';
     for (const [a, b] of [[this.F, st.F], [this.H, st.H]]) { a.p.lerp(b.p, k22); a.n.lerp(b.n, k12).normalize(); a.t.lerp(b.t, k12); a.t.addScaledVector(a.n, -a.t.dot(a.n)).normalize(); }
     const F = this.F, H = this.H, v = st.v || 0, av = Math.abs(v); this.speedS += (av - this.speedS) * ex(8, dt); this.still = surf && av < .03 ? this.still + dt : 0;
     this.crouch += (clamp(st.crouch || 0) - this.crouch) * ex(7, dt); this.airW += ((air ? 1 : 0) - this.airW) * ex(air ? 26 : 16, dt); this.hangW += ((hang ? 1 - (st.hang.up || 0) : 0) - this.hangW) * ex(hang ? 16 : 10, dt); this.claw += (clamp(st.claw || 0) - this.claw) * ex(14, dt);
@@ -60,7 +60,7 @@ export class Rig {
     const a = V().subVectors(Ct, Ht), up = V().addVectors(F.n, H.n).normalize(); if (up.lengthSq() < .1) up.copy(F.n); const QB = look(a, up, Q()), qF = look(F.t, F.n, Q()), qH = look(H.t, H.n, Q());
     const flex = g.flex * A * (g.f2 === 1 ? Math.sin(ph + 2.7) : Math.sin(2 * ph) * .5) + .10 * cr - .30 * str + .50 * sit + clamp(-this.squash * 4, -.1, .3); const roll = -this.lean * .55 + g.roll * A * Math.sin(ph + .4);
     const QHp = QB.clone().slerp(qH, .42 * (1 - sit)), QCh = QB.clone().slerp(qF, .42 * (1 - sit * .7));
-    if (this.airW > .001 || air) this.airBody(dt, st, Ct, Ht, QHp, QCh); else { this.rollA = 0; this.righted = 1; }
+    if (this.airW > .001 || air) this.airBody(dt, st, Ct, Ht, QHp, QCh); else { this.rollA = 0; this.rollT = 9; this.righted = 1; }
     if (this.hangW > .001) this.hangBody(dt, st, Ct, Ht, QHp, QCh);
     rz(QHp, roll - (this.wig ? wig * 6 : 0)); rz(QCh, roll * .8); ry(QHp, g.roll * A * Math.sin(ph) * 1.3 + this.turn * -.25); ry(QCh, this.turn * .3); rx(QHp, -flex); rx(QCh, flex * .85);
     if (surf && env.clearOf) { env.clearOf(Ct, .066 * S); env.clearOf(Ht, .070 * S); }
@@ -136,7 +136,7 @@ export class Rig {
   }
   /** Paws that touch nothing: leaping, falling, dangling, washing. */
   freePaw(l, st, body, root) {
-    const S = this.S, o = V(), a = st.air, T = this.t0, sd = l.side; let k = 16; l.rollT = .5;
+    const S = this.S, o = V(), a = st.air, T = this.t0, sd = l.side; let k = 16; l.rollT = .5; if (l.rt && this.freeT === l.ft) { t4.subVectors(root, l.rt); if (t4.lengthSq() < .09) l.pos.add(t4); } (l.rt ||= V()).copy(root); l.ft = this.freeT + 1; /* a paw in the air travels with the body */
     if (l.ov) { o.copy(l.ov); l.rollT = l.ovRoll ?? .9; k = 14; l.n.lerp(t4.copy(l.ovN || Y), .3).normalize(); }
     else {
       if (st.mode === 'hang') { const c = T * 11 + (sd > 0 ? 0 : Math.PI); o.set(sd * .030, -.125 + .028 * Math.sin(c), .060 + .045 * Math.cos(c)); l.rollT = .1 + .4 * Math.sin(c); }
@@ -149,7 +149,7 @@ export class Rig {
     l.pos.lerp(o, ex(k, this.dt || .016)); if (l.pos.distanceTo(o) > .25 * S) l.pos.lerp(o, .5);
   }
   airBody(dt, st, Ct, Ht, QHp, QCh) { // flight attitude, and the righting reflex: chest turns first, pelvis follows
-    this.dt = dt; const a = st.air || { u: 1, vel: V() }, w = this.airW, F = this.F; const f = V().copy(F.t), c = V().copy(F.p).addScaledVector(UP, this.yc * .85); const q = look(f, UP, Q()), pitch = a.fall ? -.05 - .10 * Math.sin(this.t0 * 5) : lerp(-.62, .42, smooth(.05, .95, a.u ?? .5)); rx(q, pitch); this.rollA += ((a.fall ? 0 : 0) - this.rollA) * ex(5.5, dt); if (a.roll !== undefined && a.fresh) { this.rollA = a.roll; a.fresh = false; this.rollB = a.roll; } this.rollB = (this.rollB || 0) * Math.exp(-3.6 * dt);
+    this.dt = dt; const a = st.air || { u: 1, vel: V() }, w = this.airW, F = this.F; const f = V().copy(F.t), c = V().copy(F.p).addScaledVector(UP, this.yc * .85); const q = look(f, UP, Q()), pitch = a.fall ? -.05 - .10 * Math.sin(this.t0 * 5) : lerp(-.62, .42, smooth(.05, .95, a.u ?? .5)); rx(q, pitch); if (a.roll !== undefined && a.fresh) { a.fresh = false; this.roll0 = a.roll; this.rollT = 0; } this.rollT = (this.rollT ?? 9) + dt; const rt = this.rollT, r0 = this.roll0 || 0; this.rollA = r0 * (1 + 24 * rt) * Math.exp(-7.6 * rt); this.rollB = r0 * (1 + 15 * rt) * Math.exp(-5.4 * rt); /* it tips over, then the chest snaps round and drags the pelvis after it */
     const qc = q.clone(), qh = q.clone(); rz(qc, this.rollA); rz(qh, this.rollB); const arch = a.fall ? .16 : lerp(-.22, .30, Math.sin(Math.PI * clamp(a.u ?? .5))); rx(qh, -arch); rx(qc, arch * .7); const d = V().subVectors(Ct, Ht).length(), h2 = c.clone().addScaledVector(Z.clone().applyQuaternion(q), -d); Ct.lerp(c, w); Ht.lerp(h2, w); QCh.slerp(qc, w); QHp.slerp(qh, w);
   }
   hangBody(dt, st, Ct, Ht, QHp, QCh) { // dangling by the forepaws like a pendulum
@@ -186,7 +186,7 @@ export class Rig {
     this.blinkT -= dt; if (this.blinkT < 0) { this.blinkT = def.blink * (.5 + Math.random()); this.blink = 1; } this.blink = Math.max(0, this.blink - dt / .19); let slow = I.k === 'slowblink' && this.still > 1 ? Math.pow(Math.sin(Math.PI * clamp(I.t / I.d)), 1.3) * .85 : 0; const focus = prey * (this.still > .3 ? 1 : .4), open = clamp(1 - def.lid * (1.35 - .8 * focus) + .15 * fear - .10 * this.crouch * focus - slow - this.yawnW * 1.2 - this.groomW * .55, 0, 1.06); this.lid += (open - this.lid) * ex(12, dt); const bl = 1 - Math.sin(Math.PI * this.blink) * .98 * (this.blink > 0 ? 1 : 0), E = this.cat.eyeU; E.uLid.value.set(this.lid * bl, lerp(.62, .97, this.lid) * lerp(.45, 1, bl)); this.pup += (clamp(def.pupil + .34 * focus * (st.prey?.near ? 1 : .4) + .45 * fear + (st.dark || 0) * .3, .04, 1) - this.pup) * ex(4, dt); E.uPup.value = this.pup; t4.copy(g).applyQuaternion(q2.copy(qh).invert()); E.uLook.value.lerp(t5.set(clamp(t4.x, -.6, .6), clamp(t4.y, -.5, .5), 0), ex(22, dt));
   }
   tailSim(dt, st, env, A) {
-    const { P, R, off, tail, tp, tv, tl, def, id } = this, T = this.t0, S = this.S, lean = this.lean, sit = this.sit, cr = this.crouch, air = this.airW, up = clamp(def.tail - .8 * cr - air * .6 - smooth(.8, 2.2, this.speedS) * .45 - (st.steep > .55 ? .5 : 0)) * (1 - sit) * (1 - this.hangW), bal = clamp(Math.abs(lean) * 1.3, 0, 1), wind = st.wind; const swayA = (.10 + .10 * this.speedS) * Math.sin(this.phase * TAU + .8) * A + .10 * noise1(T * .6) + (this.idle.k === 'tailflick' ? .22 * Math.sin(T * 5) : 0), n = 10; let p = 0; P[tail[0]].copy(off[tail[0]]).applyQuaternion(R[0]).add(P[0]); const q = R[0].clone(); tp[0].copy(P[tail[0]]);
+    const { P, R, off, tail, tp, tv, tl, def, id } = this, T = this.t0, S = this.S, lean = this.lean, sit = this.sit, cr = this.crouch, air = this.airW, up = clamp(def.tail - .8 * cr - air * .6 - smooth(.8, 2.2, this.speedS) * .45 - (st.steep > .55 ? .5 : 0)) * (1 - sit) * (1 - this.hangW), bal = clamp(Math.abs(lean) * 1.3, 0, 1), wind = st.wind; const swayA = (.10 + .10 * this.speedS) * Math.sin(this.phase * TAU + .8) * A + .10 * noise1(T * .6) + (this.idle.k === 'tailflick' ? .22 * Math.sin(T * 5) : 0), n = 10; let p = 0; P[tail[0]].copy(off[tail[0]]).applyQuaternion(R[0]).add(P[0]); if (!this.first) { t4.subVectors(P[tail[0]], tp[0]); if (t4.lengthSq() < .25) for (let i = 1; i <= n; i++) tp[i].addScaledVector(t4, .82 * Math.max(air, this.hangW)); } const q = R[0].clone(); tp[0].copy(P[tail[0]]);
     const spin = st.air?.fall ? 1 : 0; const twitch = (st.prey && this.still > .3 ? 1 : 0) * Math.max(0, Math.sin(T * 3.1)) * Math.sin(T * 13) * .22 * (.4 + cr); const sh = st.steep > .55 ? 1 : 0;
     const des = t6.copy(tp[0]).clone(), D = V(); for (let i = 0; i < n; i++) {
       const u = i / (n - 1); let px = 0, py = 0; const base = i < 3 ? 1 : 0;

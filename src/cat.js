@@ -85,7 +85,7 @@ function* shade(pos, nor, idx, S) {
 }
 /** Geometry shared by every cat of a breed. Baking takes a moment, so it can be spread over many frames. */
 function build(key, fine) { const src = T.cats[key]; if (src._geo) return src._geo; const it = bake(key, fine); let r; do r = it.next(); while (!r.done); return r.value; }
-export async function prepare(key, q) { const src = T.cats[key]; if (!src || src._geo) return; const it = bake(key, (q.hair ?? 1) > .3); for (;;) { const t = performance.now(); let r; do { r = it.next(); if (r.done || src._geo) return; } while (performance.now() - t < 5); await new Promise(f => setTimeout(f, 12)); } }
+export async function prepare(key, q) { const src = T.cats[key]; if (!src || src._geo) return; const it = bake(key, (q.hair ?? 1) > .3); let gap = 16; for (;;) { const t = performance.now(), slice = Math.min(90, Math.max(5, gap * .3)); let r; do { r = it.next(); if (r.done || src._geo) return; } while (performance.now() - t < slice); const e = performance.now(); await new Promise(f => setTimeout(f, 12)); gap = performance.now() - e; } /* slow frames leave room for longer slices */ }
 function* bake(key, fine) {
   const src = T.cats[key]; const d = fine ? refine(src) : { ...src, sw: src.sw.slice(), si: Array.from(src.si), mask: src.mask.slice() }; soften(d); yield; const n = d.pos.length / 3, f = (a, k) => Float32Array.from(a, x => x / k), g = new THREE.BufferGeometry(), S = d.scale;
   for (let i = 0; i < n; i++) if (d.mask[i] === 3) { const sg = Math.sign(d.pos[i * 3]) || 1, D = (d.nor[i * 3] * sg * d.ear.f[0] + d.nor[i * 3 + 1] * d.ear.f[1] + d.nor[i * 3 + 2] * d.ear.f[2]) / 1e3; if (D < .25) { d.mask[i] = 0; } }
