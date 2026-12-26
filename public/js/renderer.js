@@ -15,7 +15,7 @@ export const QUALITY = {
     mb: 5,
     far: 19,
     dust: 450,
-    flakes: 1600,
+    flakes: 3000,
     alt: 1,
   },
   mid: {
@@ -30,7 +30,7 @@ export const QUALITY = {
     mb: 6,
     far: 22,
     dust: 900,
-    flakes: 3200,
+    flakes: 6000,
     alt: 1,
   },
   high: {
@@ -45,7 +45,7 @@ export const QUALITY = {
     mb: 8,
     far: 26,
     dust: 1500,
-    flakes: 5600,
+    flakes: 9000,
     alt: 0,
   },
   ultra: {
@@ -60,7 +60,7 @@ export const QUALITY = {
     mb: 10,
     far: 30,
     dust: 2200,
-    flakes: 8000,
+    flakes: 12000,
     alt: 0,
   },
 };
