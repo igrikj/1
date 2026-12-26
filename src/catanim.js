@@ -65,7 +65,7 @@ export class Rig {
     rz(QHp, roll - (this.wig ? wig * 6 : 0)); rz(QCh, roll * .8); ry(QHp, g.roll * A * Math.sin(ph) * 1.3 + this.turn * -.25); ry(QCh, this.turn * .3); rx(QHp, -flex); rx(QCh, flex * .85);
     if (surf && env.clearOf) { env.clearOf(Ct, .066 * S); env.clearOf(Ht, .070 * S); }
     this.place(Ht, Ct, QHp, QCh);
-    if (surf && env.clearOf && env.solid.length) { // the back never sinks into a fork: shove the ends, then the middle
+    if ((surf || air) && env.clearOf && env.solid.length) { // the back never sinks into a fork: shove the ends, then the middle
       for (let i = 0; i < 2; i++) { t6.copy(this.P[this.id.hips]); env.clearOf(this.P[this.id.hips], .062 * S); Ht.add(this.P[this.id.hips]).sub(t6); t6.copy(this.P[this.id.chest]); env.clearOf(this.P[this.id.chest], .060 * S); Ct.add(this.P[this.id.chest]).sub(t6); this.place(Ht, Ct, QHp, QCh); }
       t6.copy(this.P[this.id.spine2]); env.clearOf(t6, .056 * S); t6.sub(this.P[this.id.spine2]).clampLength(0, .06 * S); this.mid.lerp(t6, ex(22, dt)); } else this.mid.multiplyScalar(1 - ex(12, dt));
     if (this.mid.lengthSq() > 1e-8) { const sp = this.spine; this.P[sp[0]].addScaledVector(this.mid, .75); this.P[sp[1]].add(this.mid); this.P[sp[2]].addScaledVector(this.mid, .8); }
