@@ -40,31 +40,31 @@ export function buildTree(tree, T, qual) {
           p.copy(a).addScaledVector(n, r); const lump = noise3(p.x * 4.3, p.y * 3.1, p.z * 4.3) * .055 + noise3(p.x * 11, p.y * 8, p.z * 11) * .025; rr = r * (1 + lump * (1 + sp.gnarl)) + hAt(uu, vv) * sp.relief * clamp(r / .14, .12, 1) * 2;
           if (b.level === 0) { const y = Math.max(0, a.y), fl = tree.flareAt(a.y) - 1, lob = .5 + .5 * Math.cos(f * 5 + noise3(c * 1.5, d * 1.5, 3) * 3); rr *= 1 + fl * (.55 + .9 * lob); }
         }
-        p.copy(a).addScaledVector(n, rr); pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z); uv.push(uu, vv); node.push(A, B, w); ext.push(mossAt(p, n.y) * (fixedNode === undefined ? 1 : .5), lerp(.55, 1, n.y * .5 + .5) * (b.parent ? lerp(.55, 1, smooth(0, .12, s)) : lerp(.5, 1, smooth(0, .5, a.y))));
+        p.copy(a).addScaledVector(n, rr); pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z); uv.push(uu, vv); node.push(A, B, w); ext.push((b.dead ?? b.parent?.dead) ? -1 : mossAt(p, n.y) * (fixedNode === undefined ? 1 : .5), lerp(.55, 1, n.y * .5 + .5) * (b.parent ? lerp(.55, 1, smooth(0, .12, s)) : lerp(.5, 1, smooth(0, .5, a.y))), r);
       }
       if (i) for (let j = 0; j < seg; j++) { const q = base + i * (seg + 1) + j, r0 = q - seg - 1; idx.push(r0, r0 + 1, q, q, r0 + 1, q + 1); }
     }
-    { const tip = pos.length / 3; ptAt(len, a, t); const last = base + nr * (seg + 1); p.copy(a).addScaledVector(t, rAt(len) * .8); const k = node.length - 3; pos.push(p.x, p.y, p.z); nor.push(t.x, t.y, t.z); uv.push(0, 0); node.push(node[k], node[k + 1], node[k + 2]); ext.push(0, 1); for (let j = 0; j < seg; j++) idx.push(last + j, last + j + 1, tip); }
+    { const tip = pos.length / 3; ptAt(len, a, t); const last = base + nr * (seg + 1); p.copy(a).addScaledVector(t, rAt(len) * .8); const k = node.length - 3; pos.push(p.x, p.y, p.z); nor.push(t.x, t.y, t.z); uv.push(0, 0); node.push(node[k], node[k + 1], node[k + 2]); ext.push(0, 1, .01); for (let j = 0; j < seg; j++) idx.push(last + j, last + j + 1, tip); }
   }
   const crv = b => { const c = new THREE.CatmullRomCurve3(b.pts, false, 'centripetal'); return (s, o, tg) => { const i = tree.seg(b, s), u = (i + b._t) / (b.n - 1); c.getPoint(u, o); c.getTangent(u, tg); }; };
   for (const b of tree.branches) {
     const at = crv(b), r0 = b.rad[0], parentR = b.parent ? tree.radiusAt(b.parent, b.s0) : 0, col = b.parent ? clamp(r0 / parentR, .3, 1) : 0;
     tube(b, { ptAt: at, len: b.len, seg: b.level === 0 ? qual.trunkSeg : clamp(Math.round(r0 * 260), 7, qual.limbSeg), ringGap: b.level === 0 ? .05 : clamp(r0 * .8, .028, .06), disp: b.level < 2 || r0 > .02,
       rAt: s => tree.radiusAt(b, s) * (b.parent ? 1 + .95 * col * Math.exp(-Math.max(0, s - parentR * .72) / (r0 * 1.5)) : 1) }); // branch collar
-    if (b.level && sp.moss > .3) { // moss tufts along the upper side
+    if (b.level && sp.moss > .3 && !b.dead) { // moss tufts along the upper side
       const m = Math.round(b.len * 520 * qual.moss * smooth(.008, .05, r0)); for (let i = 0; i < m; i++) { const s = R() * b.len * .92, r = tree.radiusAt(b, s); at(s, a, t); U.copy(UP).addScaledVector(t, -t.y).normalize(); S.crossVectors(t, U); const f = R.norm() * 1.0; n.copy(U).multiplyScalar(Math.cos(f)).addScaledVector(S, Math.sin(f)); p.copy(a).addScaledVector(n, r); const k = mossAt(p, n.y); if (k * 1.1 < R() + .15) continue; moss.push({ p: p.clone(), n: n.clone(), k: tree.nodeAt(b, s), h: lerp(.006, .017, R()) * lerp(.7, 1.35, k) }); }
     }
     if (b.level === 0 && sp.moss > .3) { const m = 5200 * qual.moss; for (let i = 0; i < m; i++) { const s = .35 + Math.pow(R(), 1.7) * b.len * .55, f = R() * TAU, r = tree.radiusAt(b, s) * tree.flareAt(s - .4) * 1.01; at(s, a, t); n.set(Math.cos(f), .1, Math.sin(f)); n.addScaledVector(t, -n.dot(t)).normalize(); p.copy(a).addScaledVector(n, r); const k = mossAt(p, .25 + .5 * noise3(n.x * 2, a.y, n.z * 2) - s * .10); if (k < R()) continue; moss.push({ p: p.clone(), n: n.clone(), k: tree.nodeAt(b, s), h: lerp(.006, .014, R()) }); } }
     // twigs with leaves
     if (b.level > 0) {
-      const from = b.level === 1 ? .55 : .12, m = Math.max(2, Math.round((b.len * (1 - from)) * sp.twigs * (b.level === 1 ? 2.4 : 4.6) * qual.twigs)); let sg = 1;
+      const from = b.level === 1 ? .55 : .12, m = Math.max(2, Math.round((b.len * (1 - from)) * sp.twigs * (b.level === 1 ? 2.4 : 4.6) * qual.twigs * (b.dead ? .55 : 1))); let sg = 1;
       for (let i = 0; i <= m; i++) {
         const end = i === m, s = end ? b.len * .995 : b.len * lerp(from, .97, (i + R() * .7) / m); at(s, a, t); sg = -sg; const L = R.range(.16, .40) * (b.level === 1 ? 1.1 : .9), q0 = a.clone(), dir = t.clone(); S.crossVectors(t, UP).normalize();
         if (!end) { const ro = R() < .22 ? R.range(1.0, 2.1) : R.range(-.45, .75); dir.multiplyScalar(R.range(.25, .8)).addScaledVector(S, sg * Math.cos(ro) * R.range(.6, 1)).addScaledVector(UP, Math.sin(ro) * R.range(.6, 1)).normalize(); }
         const pts = [q0]; let q = q0; const c1 = R.norm() * .5, c2 = R.norm() * .4; for (let k = 1; k <= 4; k++) { q = q.clone().addScaledVector(dir, L / 4); pts.push(q); dir.addScaledVector(S, c1 * .25).addScaledVector(UP, c2 * .2 - .05).normalize(); }
         const nd = tree.nodeAt(b, s), rr = Math.min(.0042, tree.radiusAt(b, s) * .7), cv = new THREE.CatmullRomCurve3(pts); twigs.push(1);
         tube({ id: twigs.length, level: 3, parent: b }, { ptAt: (x, o, tg) => { cv.getPoint(x / L, o); cv.getTangent(x / L, tg); }, rAt: x => lerp(rr, .0012, x / L), len: L, seg: 4, ringGap: L / 4, disp: false, fixedNode: nd });
-        const nl = Math.round(R.range(5, 9) * sp.density * qual.leaves);
+        if (b.dead) continue; const nl = Math.round(R.range(5, 9) * sp.density * qual.leaves);
         for (let k = 0; k < nl; k++) {
           const u = end || k ? lerp(.22, 1, (k + R() * .5) / nl) : 1; cv.getPoint(u, p); cv.getTangent(u, t); S.crossVectors(t, UP).normalize(); const sd = k % 2 ? 1 : -1;
           const y = t.clone().multiplyScalar(R.range(.2, .8)).addScaledVector(S, sd * R.range(.45, 1)).addScaledVector(UP, R.range(-.95, .10)).normalize(); // hangs outward and down
@@ -74,17 +74,17 @@ export function buildTree(tree, T, qual) {
       }
     }
   }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aNode', new THREE.Float32BufferAttribute(node, 3)); g.setAttribute('aExt', new THREE.Float32BufferAttribute(ext, 2)); g.setIndex(idx);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aNode', new THREE.Float32BufferAttribute(node, 3)); g.setAttribute('aExt', new THREE.Float32BufferAttribute(ext, 3)); g.setIndex(idx);
   // recompute displaced normals but keep the seam continuous
   { const keep = g.attributes.normal.array.slice(); g.computeVertexNormals(); const m = g.attributes.normal.array; for (let i = 0; i < m.length; i += 3) { const d = m[i] * keep[i] + m[i + 1] * keep[i + 1] + m[i + 2] * keep[i + 2]; const w = d > .3 ? .6 : 0; for (let j = 0; j < 3; j++) m[i + j] = lerp(keep[i + j], m[i + j], w); const l = Math.hypot(m[i], m[i + 1], m[i + 2]); m[i] /= l; m[i + 1] /= l; m[i + 2] /= l; } }
   g.boundingSphere = new THREE.Sphere(V(0, 5, 0), 12);
 
-  const vtx = { vp: NODE_GLSL + 'attribute vec3 aNode;attribute vec2 aExt;varying vec2 vExt;varying float vPiece;varying vec3 vRest;varying vec3 vWN;', vNormal: 'vec3 objectNormal=normal; vec3 tp=position; float pc; nodeXf(aNode.x,aNode.y,aNode.z,tp,objectNormal,pc); vPiece=pc; vExt=aExt; vRest=position; vWN=objectNormal;', vPos: 'vec3 transformed=tp;' };
+  const vtx = { vp: NODE_GLSL + 'attribute vec3 aNode;attribute vec3 aExt;varying vec3 vExt;varying float vPiece;varying vec3 vRest;varying vec3 vWN;', vNormal: 'vec3 objectNormal=normal; vec3 tp=position; float pc; nodeXf(aNode.x,aNode.y,aNode.z,tp,objectNormal,pc); vPiece=pc; vExt=aExt; vRest=position; vWN=objectNormal;', vPos: 'vec3 transformed=tp;' };
   const bark = new THREE.MeshStandardMaterial({ map: T[sp.bark + '_c'], normalMap: T[sp.bark + '_n'], roughness: 1, metalness: 0, normalScale: new THREE.Vector2(1.25, 1.25), fog: true });
-  patch(bark, { ...vtx, key: 'bark', uniforms: { ...N, uArd: { value: T[sp.bark + '_r'] } }, fp: 'uniform sampler2D uArd;varying vec2 vExt;varying float vPiece;varying vec3 vRest;varying vec3 vWN;float gMoss;float gSnow;vec3 gArd;', f: {
-    map_fragment: `if(fwidth(vPiece)>1e-4) discard; @@
+  patch(bark, { ...vtx, key: 'bark', uniforms: { ...N, uArd: { value: T[sp.bark + '_r'] } }, fp: 'uniform sampler2D uArd;varying vec3 vExt;varying float vPiece;varying vec3 vRest;varying vec3 vWN;float gMoss;float gSnow;vec3 gArd;', f: {
+    map_fragment: `if(fwidth(vPiece)>1e-4) discard; if(vExt.z<.034) ${FADE} @@
       gArd=texture2D(uArd,vMapUv).rgb; float mn=fbm3(vRest*26.); gMoss=smoothstep(.30,.62,vExt.x*1.15+(mn-.45)*.55-(gArd.b-.5)*.25); vec3 mc=mix(vec3(.030,.050,.008),vec3(.17,.215,.028),smoothstep(.25,.75,fbm3(vRest*60.)))*mix(.8,1.25,vn3(vRest*4.));
-      diffuseColor.rgb*=mix(.72,1.12,gArd.b); diffuseColor.rgb=mix(diffuseColor.rgb,mc,gMoss);
+      diffuseColor.rgb*=mix(.72,1.12,gArd.b); float dry=smoothstep(-.2,-.8,vExt.x); { float dl=dot(diffuseColor.rgb,vec3(.3,.5,.2)); diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.30,.275,.245),vec3(.56,.53,.48),clamp(dl*2.6,0.,1.))*mix(.55,1.1,gArd.b)*mix(.8,1.15,mn),dry); } diffuseColor.rgb=mix(diffuseColor.rgb,mc,gMoss);
       gSnow=uSnow*smoothstep(.35,.75,vWN.y+(mn-.5)*.7+(.5-gArd.b)*.3); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.80,.84,.90),gSnow);`,
     roughnessmap_fragment: 'float roughnessFactor=mix(mix(gArd.g,.98,gMoss),.62,gSnow);',
     normal_fragment_maps: '@@ normal=normalize(mix(normal,normalize(vNormal),max(gSnow*.7,gMoss*.35)));',

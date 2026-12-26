@@ -51,6 +51,8 @@ export class Tree {
     }
     // the crown divides: one or two leaders leave the trunk steeply and carry limbs of their own
     const nF = sp.fork?.[0] ? R.int(...sp.fork) : 0; let fa = R() * TAU; for (let i = 0; i < nF; i++) { fa += TAU / nF + R.norm() * .4; const u = R.range(.34, .58) + i * .06, s = (u * H + .4), rT = this.radiusAt(trunk, s); this.limb(R, trunk, s, fa, (H * 1.02 - u * H) * R.range(.92, 1.1), rT * R.range(.62, .78), R.range(.95, 1.2), 1, true); }
+    // dry wood: bare, bleached, and not to be trusted
+    for (const b of this.branches) { const par = b.parent; b.dead = !!par?.dead || (b.level > 1 && !b.leader && R() < .13 + .07 * hard) || (b.level === 1 && !b.leader && b.pts[0].y > 2.2 && R() < .09 + .08 * hard); }
     this.links();
   }
   limb(R, parent, s, az, L, r0, rise, level, leader) {
@@ -63,7 +65,7 @@ export class Tree {
       dir.set(Math.cos(az), 0, Math.sin(az)).multiplyScalar(Math.cos(yaw)).addScaledVector(side, Math.sin(yaw)).multiplyScalar(Math.cos(pitch)); dir.y = Math.sin(pitch);
       p = p.clone().addScaledVector(dir, L / n);
     }
-    const b = this.addBranch(parent, s, pts, rad, level);
+    const b = this.addBranch(parent, s, pts, rad, level); b.leader = !!leader;
     if (leader) { let a2 = az; const m = Math.round(L / .42); for (let k = 0; k < m; k++) { const t = lerp(.16, .92, (k + R() * .6) / m), ss = t * b.len, rr = this.radiusAt(b, ss); a2 += 2.4 + R.norm() * .4; const l2 = R.range(1.1, 2.3) * (1.1 - t * .65); this.limb(R, b, ss, a2, l2, Math.min(rr * .62, .016 + l2 * .0155), sp.rise * R.range(.5, 1.2) + t * .3, 2, false); } }
     else if (level < 2 || (level === 2 && L > 1.0)) {
       const m = Math.round(sp.sub * clamp(L / 3, .45, 1.4) * (level === 2 ? .8 : 1)); let sg = R() < .5 ? -1 : 1;
@@ -195,7 +197,7 @@ export class Tree {
   }
   /** Highest stress between the load and the trunk: [ratio 0..1+, node]. 1 = snaps. */
   strain(b, s) {
-    let k = this.nodeAt(b, s), best = 0, at = -1; while (k >= 0 && this.brOf[k]) { const e = this.stress[k] / 3.1e7; if (e > best) { best = e; at = k; } k = this.par[k]; } this.strainNode = at; return best;
+    let k = this.nodeAt(b, s), best = 0, at = -1; while (k >= 0 && this.brOf[k]) { const e = this.stress[k] / (this.branches[this.brOf[k]].dead ? .85e7 : 2.1e7); if (e > best) { best = e; at = k; } k = this.par[k]; } this.strainNode = at; return best;
   }
   snap(k) {
     if (this.piece[k] || this.brOf[k] === 0) return null;
@@ -215,11 +217,13 @@ export class Tree {
 
   // ------------------------------------------------------------ queries for the game
   climbable(b) { return !b.broken && b.rad[0] > .0085; }
+  /** highest point a cat can still hug */
+  topOf(b) { if (b.top === undefined) { let s = b.len - .3; while (s > .5 && this.radiusAt(b, s) < .024) s -= .1; b.top = s; } return Math.min(b.top, b.len - .2); }
   /** A perch for the pigeon, away from the given cats. */
   perch(R, cats, prev) {
     let best = null, bs = -1e9; const n = V(), p = V(), t = V();
     for (let i = 0; i < 60; i++) {
-      const b = R.pick(this.limbs); if (!this.climbable(b) || b.len < .5) continue; const s = b.len * R.range(b.level === 1 ? .35 : .3, .9), r = this.radiusAt(b, s); if (r > .055 || r < .0065) continue;
+      const b = R.pick(this.limbs); if (!this.climbable(b) || b.leader || b.len < .5) continue; const s = b.len * R.range(b.level === 1 ? .35 : .3, .9), r = this.radiusAt(b, s); if (r > .055 || r < .0065) continue;
       this.surf(b, s, UP, p, n, t); if (Math.abs(t.y) > .55 || p.y < 1.4) continue;
       let d = 9; for (const c of cats) d = Math.min(d, c.distanceTo(p)); const dp = prev ? prev.distanceTo(p) : 3; const sc = Math.min(d, 4.2) * 1.2 + Math.min(dp, 3.5) - Math.max(0, dp - 5) * .8 + R() * 1.6; if (sc > bs) { bs = sc; best = { b, s, p: p.clone() }; }
     }
