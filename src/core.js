@@ -52,6 +52,7 @@ uniform float uTime; uniform vec3 uWind; uniform vec3 uSun; uniform vec3 uSunCol
 uniform vec4 uFog; uniform vec3 uFogCol; uniform vec4 uFogSun; uniform vec4 uFade; uniform float uSnow; uniform float uDapple;
 float h11(float p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);}
 float h12(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
 float h13(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
 vec3 h33(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx);}
 float vn2(vec2 x){vec2 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(h12(i),h12(i+vec2(1,0)),f.x),mix(h12(i+vec2(0,1)),h12(i+1.),f.x),f.y);}
@@ -67,12 +68,14 @@ vec3 fogApply(vec3 c,vec3 wp,vec3 cam){ vec3 v=wp-cam; float d=length(v); vec3 r
 `;
 export const GLSL_SHADOW = /* glsl */`
 uniform highp sampler2DShadow uShadow; uniform mat4 uShadowM; uniform float uShadowOn; uniform float uShadowTx;
-float sunShadow(vec3 wp,float bias){ if(uShadowOn<.5) return 1.; vec4 s=uShadowM*vec4(wp,1.); s.xyz/=s.w; if(any(lessThan(s.xyz,vec3(.001)))||any(greaterThan(s.xyz,vec3(.999)))) return 1.; s.z-=bias; float a=h12(gl_FragCoord.xy)*6.283; vec2 r=vec2(cos(a),sin(a))*uShadowTx*1.3; vec2 q=vec2(-r.y,r.x);
- return .25*(texture(uShadow,vec3(s.xy+r,s.z))+texture(uShadow,vec3(s.xy-r,s.z))+texture(uShadow,vec3(s.xy+q,s.z))+texture(uShadow,vec3(s.xy-q,s.z))); }
+float sunShadow(vec3 wp,float bias){ if(uShadowOn<.5) return 1.; vec4 s=uShadowM*vec4(wp,1.); s.xyz/=s.w; if(any(lessThan(s.xyz,vec3(.001)))||any(greaterThan(s.xyz,vec3(.999)))) return 1.; s.z-=bias; float d=uShadowTx*.62;
+ return .2*(texture(uShadow,s.xyz)+texture(uShadow,vec3(s.xy+d*vec2(1.,2.),s.z))+texture(uShadow,vec3(s.xy+d*vec2(-2.,1.),s.z))+texture(uShadow,vec3(s.xy+d*vec2(-1.,-2.),s.z))+texture(uShadow,vec3(s.xy+d*vec2(2.,-1.),s.z))); }
 `;
 
 // Every material goes through the same analytic height fog
 const C = THREE.ShaderChunk;
+// there is no temporal filter here, so a fixed kernel beats per-pixel rotation that would show as a weave
+C.shadowmap_pars_fragment = C.shadowmap_pars_fragment.replaceAll('interleavedGradientNoise( gl_FragCoord.xy ) * PI2', '0.6');
 C.fog_pars_vertex = '#ifdef USE_FOG\nvarying vec3 vFogW;\n#endif';
 C.fog_vertex = '#ifdef USE_FOG\n{ vec4 fw=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nfw=instanceMatrix*fw;\n#endif\nvFogW=(modelMatrix*fw).xyz; }\n#endif';
 C.fog_pars_fragment = '#ifdef USE_FOG\nvarying vec3 vFogW;\n#endif';
