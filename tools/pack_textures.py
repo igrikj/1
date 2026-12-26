@@ -18,7 +18,7 @@ def spruce():
 def vest():
     S = 1024; k = 2; I = Image.new('L', (S, S), 0); d = ImageDraw.Draw(I); Y = lambda v: int((1 - v) * S); U = lambda u: int((u % 1) * S); tape = Image.new('L', (S, S), 0); t = ImageDraw.Draw(tape)
     for v in (.13, .37): t.rectangle([0, Y(v + .085), S, Y(v)], fill=255)
-    for u in (.085, -.085, .415, .585): t.rectangle([U(u) - 24, 0, U(u) + 24, Y(.41)], fill=255)
+    for u in (.085, -.085): t.rectangle([U(u) - 24, 0, U(u) + 24, Y(.41)], fill=255)
     al = Image.new('L', (S, S), 255); a = ImageDraw.Draw(al)
     for u in (.25, .75): a.ellipse([U(u) - 88, Y(.90), U(u) + 88, Y(.53)], fill=0)
     a.polygon([(0, Y(.60)), (0, 0), (120, 0)], fill=0); a.polygon([(S, Y(.60)), (S, 0), (S - 120, 0)], fill=0); a.rectangle([0, Y(.60), 3, S], fill=0)
@@ -30,4 +30,5 @@ jobs = [lit, leaf, spruce, vest, skin,
  lambda: pbr('oak', V + '/bark_brown_02_2k_jpg/bark_brown_02_diff_2k.jpg', V + '/bark_brown_02_2k_jpg/bark_brown_02_nor_2k.jpg', V + '/bark_brown_02_2k_jpg/bark_brown_02_ao_2k.jpg', V + '/bark_brown_02_2k_jpg/bark_brown_02_rough_2k.jpg', V + '/bark_brown_02_2k_jpg/bark_brown_02_disp_2k.jpg', 1024),
  *[(lambda k: lambda: pbr(k, *[f'{E}/bark/{k}_{m}_1k.jpg' for m in ('color', 'normal', 'ao', 'roughness')], None, 1024))(k) for k in ('pine', 'birch')],
  lambda: pbr('rock', *[f'{V}/mossy_rock_2k_jpg/mossy_rock_{m}_2k.jpg' for m in ('diff', 'nor', 'ao', 'rough', 'disp')], 1024)]
-with ThreadPoolExecutor(4) as ex: [f.result() for f in [ex.submit(j) for j in jobs]]
+names = ['litter', 'leaf', 'spruce', 'vest', 'skin', 'oak', 'pine', 'birch', 'rock']; only = sys.argv[4:]   # optional: repack just these
+with ThreadPoolExecutor(4) as ex: [f.result() for f in [ex.submit(j) for n, j in zip(names, jobs) if not only or n in only]]
