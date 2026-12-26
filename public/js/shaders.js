@@ -100,6 +100,8 @@ void main(){
   // moss climbs from the root collar and sits on upward faces; damp darkening near the ground
   float gh=vP.y-vX.z, up=max(N.y,0.), nz=vn(vU*vec2(7.,5.))*.6+vn(vP.xz*9.+vP.y*7.)*.4; float ms=smoothstep(.52,.80,nz+.55*vC.g*up+.38*exp(-max(gh,0.)*1.3)+.12*N.x-.22*vC.a+uPar.y); vec3 mc=mix(vec3(.012,.018,.006),vec3(.085,.098,.030),clamp(nz*c.a*1.5+.45*(vn(vU*vec2(90.,70.))-.4),0.,1.)); a=mix(a,mc,ms*.86); ro=mix(ro,.92,ms); a*=mix(.55,1.,smoothstep(-.05,.5,gh)); a=mix(vec3(lum(a)),a,.8);
   if(uPar.z>0.){ vec4 lt=texture(uA2,vP.xz*.5); float k=smoothstep(.0,.06,lt.a-1.05+uPar.z+.35*(vn(vP.xz*4.)-.5))*smoothstep(.70,.80,normalize(vN).y); vec3 lc=lt.rgb*lt.rgb; a=mix(a,mix(vec3(lum(lc)),lc,.62)*vec3(.80,.70,.64),k); ro=mix(ro,.5,k); }   // fallen leaves caught on top of logs and stumps
+  if(uPar.w>0.){ /* roots: cracked skin, then the litter closes over them */ float cr=vn(vU*vec2(46.,9.)+vP.xz*3.)*.6+vn(vU*vec2(110.,31.))*.4; N=relief(N,vC.g*.010*cr+ms*.004*vn(vP.xz*140.+vP.y*90.)); a*=mix(1.,.55+.8*cr,vC.g);
+    vec4 lt=texture(uA2,vP.xz*.5),ln2=texture(uB2,vP.xz*.5); vec3 g0=normalize(vN)*(gl_FrontFacing?1.:-1.); float k=smoothstep(-.02,.045,(lt.a-.5)*.14+uPar.w*(.35+1.1*vn(vP.xz*3.7))*smoothstep(.1,.8,g0.y+.35)-gh); vec3 lc=lt.rgb*lt.rgb; a=mix(a,mix(vec3(lum(lc)),lc,.62)*vec3(.80,.70,.64),k); ro=mix(ro,ln2.w,k); N=normalize(mix(N,g0+vec3(ln2.x-.5,0.,.5-ln2.y)*1.6,k)); ms*=1.-k; }
   put(a,clamp(ro,.3,1.),N,n.z*vC.r*mix(1.,.8,ms),0.,0.);
 #elif defined(SCAN)
   // photoscans: own textures, wet near the soil, edges buried under the same litter as the ground around them

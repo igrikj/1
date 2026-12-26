@@ -64,23 +64,73 @@ def branchy(M, Lf, p, d, L, r, lvl, maxl, up, wob, leaves=0, cells=(4, 5, 7, 13)
     if leaves and lvl >= maxl - 1:
         for i in range(rng.poisson(leaves)): k = rng.integers(1, n); leafcard(Lf, P[k], nrmz(P[k] - P[k - 1]), rng.uniform(.06, .105), cells)
 
+def ease(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
+def collar(M, axis, R, H, r0, lod, k, flare, reach, ph, uk, vtile, disp, dark=0):
+    """Trunk and surface roots as ONE sheet. The trunk is cut into k sectors; low down each sector bends outwards, narrows into a ridge and runs on
+    as a root, while the borders between sectors dive straight into the soil. Nothing is stuck into anything, so there is no seam to see."""
+    m = 14 if lod == 0 else 4; zt = 1.15; nt = 30 if lod == 0 else 7; nr = 26 if lod == 0 else 5
+    ta = np.sort((2 * np.pi * np.arange(k) / k + ph[0] + rng.normal(0, .20, k)) % (2 * np.pi)); mid = (ta + np.r_[ta[1:], ta[0] + 2 * np.pi]) / 2; strong = rng.uniform(.45, 1., k)
+    up = np.r_[np.arange(zt, 3.2, .075 if lod == 0 else .5), np.arange(3.2, axis[-1, 2], .45 if lod == 0 else 1.1)]
+    x = np.linspace(-1, 1, m + 1); x = np.sign(x) * np.abs(x)**.92; rows_Q, rows_U, rows_V = [], [], []
+    ax2 = lambda h: np.stack([np.interp(np.clip(h, 0, None), axis[:, 2], axis[:, j]) for j in (0, 1)], -1)
+    def lobes(th):
+        q = 0
+        for i in range(k): q = q + strong[i] * np.exp(-((th - ta[i] + np.pi) % (2 * np.pi) - np.pi)**2 / (.62 * np.pi / k)**2)
+        return q
+    def skin(th, h):   # plain trunk surface at height h: slightly fluted, spreading towards the roots
+        hh = np.clip(h, 0, None); r = np.interp(hh, axis[:, 2], R) * (1 + flare * np.exp(-hh / .55) * (.20 + .62 * lobes(th)) + .035 * np.sin(2 * th + hh * 1.1 + ph[2]) + .02 * np.sin(3 * th - hh * 2.3 + ph[3]))
+        return np.concatenate([ax2(h) + np.stack([np.cos(th), np.sin(th)], -1) * r[..., None], h[..., None]], -1)
+    out = []; forks = []; fr = np.random.default_rng(int(ph[0] * 1e6))   # own generator: both LODs must grow the same main roots
+    for i in range(k):
+        lo, hi = mid[i - 1] - (2 * np.pi if i == 0 else 0), mid[i]; th = np.where(x < 0, ta[i] + x * (ta[i] - lo), ta[i] + x * (hi - ta[i])); L = reach * r0 / .2 * strong[i] * rng.uniform(.75, 1.25); s0 = strong[i]
+        # the ridge line: down the trunk, round the knee, out along the ground
+        rt = np.interp(zt, axis[:, 2], R); d0 = float(np.linalg.norm(skin(np.array(ta[i]), np.array(zt))[:2] - ax2(np.array(zt)))); kn = r0 * (1.5 + 1.5 * flare * s0); top = r0 * (.30 + .28 * s0 * min(flare, 1.2))
+        B = np.array([[d0, zt], [d0 * 1.02, .55 * zt], [r0 * (1.05 + .55 * flare * s0), .19 * zt], [kn, top]]); t = np.linspace(0, 1, 60)[:, None]; bz = (1 - t)**3 * B[0] + 3 * t * (1 - t)**2 * B[1] + 3 * t * t * (1 - t) * B[2] + t**3 * B[3]
+        w1, w2, w3 = rng.uniform(0, 6.28, 3); q = np.linspace(0, 1, 90)[1:]; slope0 = (B[3] - B[2]) / np.linalg.norm(B[3] - B[2])
+        rz = top * (1 - q)**2.6 + .035 * (1 - q) - .075 * q**1.6 + .020 * (np.sin(q * 8 + w1) - np.sin(w1)) * np.minimum(1, q * 4) * (1 - q * .5); rz += (top - rz[0])
+        ridge = np.r_[bz, np.c_[kn + L * q, rz]]; head = np.r_[np.zeros(60), (.36 * np.sin(q * 3.1 + w2) - .36 * np.sin(w2) + .16 * np.sin(q * 8.3 + w3) - .16 * np.sin(w3)) * np.minimum(1, q * 2)]
+        dd = np.diff(ridge[:, 0], prepend=ridge[0, 0]); px = np.cumsum(dd * np.cos(ta[i] + head)) + ridge[0, 0] * np.cos(ta[i]); py = np.cumsum(dd * np.sin(ta[i] + head)) + ridge[0, 0] * np.sin(ta[i])
+        G = np.c_[px, py, ridge[:, 1]]; G[:, :2] += ax2(ridge[:, 1]); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(G, axis=0), axis=1))]; sk = s[59]
+        rows = np.r_[np.linspace(0, 1, nt)**.9 * sk, sk + np.linspace(0, 1, nr + 1)[1:]**1.12 * (s[-1] - sk)]; g = np.stack([np.interp(rows, s, G[:, j]) for j in range(3)], -1); hd = np.interp(rows, s, ta[i] + head)
+        T = nrmz(np.gradient(g, axis=0)); side = np.stack([-np.sin(hd), np.cos(hd), 0 * hd], -1); nor = nrmz(np.cross(T, side)); nor = np.where((nor * np.stack([np.cos(hd), np.sin(hd), 0 * hd + 1], -1)).sum(-1, keepdims=True) < 0, -nor, nor)
+        e = ease(.25, 1., rows / sk); tt = np.clip((rows - sk) / (s[-1] - sk), 0, 1); w0 = r0 * (.30 + .16 * s0); rho = np.interp(g[:, 2], axis[:, 2], R) * (1 - e) + e * (w0 * (1 - tt)**.72 + .007); rho *= 1 + .16 * np.sin(rows * 11 + w1) * e * np.minimum(1, 4 * tt)
+        half = np.where(x < 0, ta[i] - lo, hi - ta[i]); A = half * (1 - e[:, None]) + e[:, None] * 2.25; phi = x[None] * A; tall = 1 + .25 * e * (1 - tt)
+        C = g[:, None] + side[:, None] * (np.sin(phi) * rho[:, None])[..., None] - nor[:, None] * ((1 - np.cos(phi)) * (rho * tall)[:, None])[..., None]
+        zv = zt - (zt + .42) * np.minimum(1, rows / (sk * .93)); hc = zv[:, None] * np.abs(x)[None]**1.0 + np.maximum(g[:, 2], -.42)[:, None] * (1 - np.abs(x)[None]); S_ = skin(np.broadcast_to(th, hc.shape), hc)
+        gg = ease(.06, .80, rows / sk)[:, None] * (1 - ease(.55, 1., np.abs(x))[None]); Q = S_ + (C - S_) * gg[..., None]
+        u = np.broadcast_to(th / (2 * np.pi) * uk, Q.shape[:2]); out.append((Q, u, rows, e))
+        if lod == 0 and L > .45:
+            for sg in fr.permutation([-1, 1])[:fr.integers(1, 3)]:
+                f = fr.uniform(.12, .5); j = 60 + int(f * 80); forks.append((G[j], ta[i] + head[j] + sg * fr.uniform(.45, .8), sg, L * (1 - f) * fr.uniform(.5, .9), w0 * (1 - f)**.72 * fr.uniform(.45, .7)))
+    n0 = nt + nr; nup = len(up) - 1; cols = []
+    for i, (Q, u, rows, e) in enumerate(out):
+        th = u[0] / uk * 2 * np.pi; hi_ = skin(np.broadcast_to(th, (nup, m + 1)), np.broadcast_to(up[1:][::-1, None], (nup, m + 1))); Q = np.r_[hi_, Q]; v = np.r_[-(up[1:][::-1] - zt), rows]; V = np.r_[np.zeros((1, m + 1)), np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=-1), axis=0)]; V = -(V - V[nup:nup + 1]) / vtile; U = np.broadcast_to(u[0], Q.shape[:2])
+        cols.append([Q, U, V, np.r_[np.zeros(nup), e]])
+    # bark relief, then normals that are shared across the sector borders
+    raw = [c[0].copy() for c in cols]
+    def normals(q): du = np.gradient(q, axis=1); dv = np.gradient(q, axis=0); return nrmz(np.cross(du, -dv))
+    if disp:
+        for c in cols: c[0] = c[0] + normals(c[0]) * (samp(c[1] % 1, c[2] % 1) * disp * (1 - .55 * c[3][:, None]))[..., None]
+        for i in range(k): a_, b_ = cols[i][0], cols[(i + 1) % k][0]; mm = (a_[:, -1] + b_[:, 0]) / 2; a_[:, -1] = mm; b_[:, 0] = mm
+    Ns = []
+    for i in range(k):
+        q = cols[i][0]; l, r = cols[i - 1][0], cols[(i + 1) % k][0]; Ns.append(normals(np.concatenate([l[:, -2:-1], q, r[:, 1:2]], 1))[:, 1:-1])
+    for (Q, U, V, e), N in zip(cols, Ns):
+        n = len(Q); a_, b_ = np.meshgrid(np.arange(n - 1), np.arange(m), indexing='ij'); a = a_ * (m + 1) + b_; b = a + 1; c = a + m + 1; d = c + 1
+        ao = np.clip(.50 + .5 * ease(-.02, .30, Q[..., 2]) - .30 * ease(.45, 1., np.abs(x))[None] * ease(.75, .05, Q[..., 2]), .2, 1); C = np.stack([ao, .5 * np.broadcast_to(e[:, None], ao.shape), 0 * ao, dark * ease(.75, .05, Q[..., 2] + .12 * np.sin(9 * U * 6.28 / uk + 3 * i)) if dark else 0 * ao], -1).reshape(-1, 4)
+        M.add(Q, N, np.stack([U, V], -1), C, np.stack([np.stack([a, c, b], -1), np.stack([b, c, d], -1)], 2))
+    for p, a, sg, l, r in forks:
+        n = 11; t = np.linspace(0, 1, n); a2 = a + sg * .25 * np.sin(t * 3); dx = l / (n - 1); z = p[2] * (1 - t)**1.5 - r * .85 - .07 * t**1.5; q = np.c_[p[0] + np.cumsum(np.cos(a2)) * dx - np.cos(a) * dx, p[1] + np.cumsum(np.sin(a2)) * dx - np.sin(a) * dx, z]
+        tube(M, q, r * (1 - t)**.75 + .006, 9, (.5, .6), disp=disp * .3, col=(.85, .5, 0, 0))
+
 def tree(kind, H, r0, lod, seed):
     global rng; rng = np.random.default_rng(seed); M, Lf = Mesh(), Mesh(); CUT = min(H, 11.); k = 5 + seed % 3; ph = rng.uniform(0, 6.28, 4); lean = rng.normal(0, .035 if kind != 'pine' else .012, 2); ben = rng.normal(0, .10, (3, 2))
-    amp = rng.uniform(.5, 1, 4) * (1.15 if kind == 'oak' else .55 if kind == 'pine' else .7)
-    z = np.r_[np.arange(-.35, 1.2, .045 if lod == 0 else .22), np.arange(1.2, 3.2, .07 if lod == 0 else .5), np.arange(3.2, CUT, .45 if lod == 0 else 1.1)]
-    zz = np.clip(z, 0, None); P = np.c_[lean[0] * zz + sum(ben[i, 0] * np.sin(zz * (.35 + .3 * i) + ph[i]) - ben[i, 0] * np.sin(ph[i]) for i in range(3)), lean[1] * zz + sum(ben[i, 1] * np.sin(zz * (.33 + .3 * i) + ph[i]) - ben[i, 1] * np.sin(ph[i]) for i in range(3)), z]
-    R = r0 * np.clip(1 - zz / H, .05, 1)**.8
-    def rf(r, L, th):
-        h = np.clip(L - .35, -.35, None); lob = np.abs(np.cos(k * .5 * th + ph[0]))**2.2 * (.65 + .35 * np.cos(th + ph[1])); fl = np.exp(-np.clip(h, -.2, None) / .22) * (.18 + 1.0 * lob) * amp[0] + .22 * np.exp(-np.clip(h, 0, None) / .9) * lob
-        return r * (1 + fl + .035 * np.sin(2 * th + h * 1.1 + ph[2]) + .02 * np.sin(3 * th - h * 2.3 + ph[3]))
-    dsp = {'oak': .032, 'pine': .012, 'birch': .006}[kind] * (r0 / .2)
-    tube(M, P, R, (56 if lod == 0 else 14), wrap=max(1, round(2 * np.pi * r0 / 1.0)) if kind != 'birch' else 1, tile=(1., 1.35 if kind == 'oak' else 1.1), disp=dsp if lod == 0 else 0, rfun=rf, ao=lambda q: .35 + .65 * np.clip(q[:, 2] / .35 + .15, 0, 1))
-    at = lambda h: np.array([np.interp(h, z, P[:, i]) for i in range(3)]); rad = lambda h: np.interp(h, z, R)
-    # surface roots crawling out from the flare
-    if kind != 'pine' or lod == 0:
-        for i in range(k):
-            a = (2 * np.pi * i - 2 * ph[0]) / k + rng.normal(0, .12); L = rng.uniform(.5, 1.5) * r0 / .2; n = 9 if lod == 0 else 4; t = np.linspace(0, 1, n); a2 = a + rng.normal(0, .35) * t; d = r0 * 1.05 + L * t
-            tube(M, np.c_[np.cos(a2) * d, np.sin(a2) * d, .075 * (1 - t)**1.3 - .05 * t + .018 * np.sin(t * 9 + i) - .012], r0 * .36 * (1 - t)**.8 + .010, 8 if lod == 0 else 5, (.5, .6), disp=.006 if lod == 0 else 0, col=(.75, .6, 0, 0))
+    z = np.r_[np.arange(0, 3.2, .1), np.arange(3.2, CUT, .45)]
+    P = np.c_[lean[0] * z + sum(ben[i, 0] * np.sin(z * (.35 + .3 * i) + ph[i]) - ben[i, 0] * np.sin(ph[i]) for i in range(3)), lean[1] * z + sum(ben[i, 1] * np.sin(z * (.33 + .3 * i) + ph[i]) - ben[i, 1] * np.sin(ph[i]) for i in range(3)), z]
+    R = r0 * np.clip(1 - z / H, .05, 1)**.8; at = lambda h: np.array([np.interp(h, z, P[:, i]) for i in range(3)]); rad = lambda h: np.interp(h, z, R)
+    dsp = {'oak': .030, 'pine': .012, 'birch': .006}[kind] * (r0 / .2); fl, re = {'oak': (1.25, 1.25), 'pine': (.75, .95), 'birch': (.85, 1.1)}[kind]
+    collar(M, P, R, H, r0, lod, k, fl, re, ph, max(1, round(2 * np.pi * r0 / 1.0)) if kind != 'birch' else 1, 1.35 if kind == 'oak' else 1.1, dsp if lod == 0 else 0, .85 if kind == 'birch' else 0)
+    rng = np.random.default_rng(seed + 1000 * (lod + 1))
     ml = 2 if lod == 0 else 1
     if kind == 'oak' or kind == 'birch':
         for i in range(int(H * (1.0 if lod == 0 else .8))):

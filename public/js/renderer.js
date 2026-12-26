@@ -36,20 +36,22 @@ export class Renderer {
       for (const p in P) this.people[k][p] = packedMesh(gl, assets.people.bin, P[p]);
     }
     this.torch = torchMesh(gl, this.inst);
-    const bark = (t, tint, nb, moss) => ({
+    const bark = (t, tint, nb, moss, bury = 0) => ({
       kind: 'BARK',
       uA: T[t + '_col'],
       uB: T[t + '_nrm'],
+      uA2: T.litter_col,
+      uB2: T.litter_nrm,
       uCol: [...tint, 1],
-      uPar: [nb, moss, 0, 0],
+      uPar: [nb, moss, 0, bury],
     });
     const solid = (k) =>
       k.startsWith('oak')
-        ? bark('oak', [0.82, 0.78, 0.74], 1.25, 0.04)
+        ? bark('oak', [0.5, 0.45, 0.4], 1.35, -0.1, 0.05)
         : k.startsWith('pine')
-          ? bark('pine', [0.7, 0.66, 0.62], 1.2, -0.12)
+          ? bark('pine', [0.55, 0.5, 0.46], 1.2, -0.16, 0.05)
           : k.startsWith('birch')
-            ? bark('birch', [0.95, 0.93, 0.88], 1, -0.16)
+            ? bark('birch', [0.66, 0.65, 0.61], 1, -0.2, 0.05)
             : k.startsWith('rock')
               ? bark('rock', [0.62, 0.62, 0.6], 1.2, 0.07)
               : k.startsWith('log') || k.startsWith('stump')
