@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<title>Четверо в тумане</title>
+<meta name="claude:search" content="Прототип хоррор-игры от первого лица, снятый как запись с нагрудной камеры: ночной лес, густой туман, лучи фонарей. Игрок ходит по лесу вместе с тремя друзьями, управляет фонарём, меняет качество картинки, густоту тумана и шум камеры. Похоже на игры в стиле bodycam и found footage.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<style>
+:root{color-scheme:dark;--ink:#dfe5e3;--dim:#93a09d;--lamp:#f4f7ee}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#070909;color:var(--ink);font:16px/1.5 "Golos Text","Segoe UI",Roboto,system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:0}
+#intro{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:0 max(24px,env(safe-area-inset-right)) calc(9vh + env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));background:linear-gradient(to top,rgba(5,7,7,.88),rgba(5,7,7,.25) 55%,transparent);transition:opacity .9s}
+#intro>*{max-width:560px}
+h1{font-size:clamp(34px,7vw,52px);line-height:1.05;font-weight:600;margin:0 0 10px;letter-spacing:-.01em}
+#intro p{margin:0 0 22px;color:#b9c4c1}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:44px;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:2px solid var(--lamp);outline-offset:3px}
+#start{align-self:flex-start;background:var(--lamp);color:#0b0e0d;font-weight:600;padding:12px 26px;border-radius:4px;font-size:18px}
+#start:disabled{background:#2a3130;color:#8d9996;cursor:default}
+#track{height:2px;background:#26302e;margin:18px 0 8px}#bar{height:100%;width:0;background:var(--lamp)}
+#load{font-size:14px;color:var(--dim);min-height:21px;font-variant-numeric:tabular-nums}
+.play #intro{opacity:0;pointer-events:none}
+#gear,#torch{position:fixed;display:none;width:52px;height:52px;border-radius:50%;background:rgba(8,11,11,.42);place-items:center;padding:0}
+#gear{top:calc(12px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right))}
+#torch{right:calc(20px + env(safe-area-inset-right));bottom:calc(26px + env(safe-area-inset-bottom));width:64px;height:64px}
+#torch[aria-pressed=false]{color:#66716e}
+.play #gear{display:grid}@media(pointer:coarse){.play #torch{display:grid}}
+svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#panel{position:fixed;top:calc(74px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));width:min(320px,calc(100vw - 24px));max-height:calc(100vh - 100px);overflow:auto;background:rgba(10,13,13,.93);border-radius:8px;padding:16px 18px}
+#panel label{display:block;margin:12px 0 0;font-size:15px}#panel input[type=range]{width:100%;height:32px;accent-color:var(--lamp);margin:0}
+#panel .row{display:flex;align-items:center;gap:10px;min-height:44px}#panel input[type=checkbox]{width:20px;height:20px;accent-color:var(--lamp)}
+.seg{display:grid;grid-template-columns:repeat(4,1fr);margin-top:6px;background:#161c1b;border-radius:6px}.seg button{font-size:14px;border-radius:6px}.seg [aria-pressed=true]{background:var(--lamp);color:#0b0e0d}
+#fps{font-size:13px;color:var(--dim);margin-top:8px;font-variant-numeric:tabular-nums}
+#stick{display:none;position:fixed;width:112px;height:112px;margin:-56px 0 0 -56px;border-radius:50%;border:1.5px solid rgba(223,229,227,.28);pointer-events:none}#stick i{position:absolute;inset:34px;border-radius:50%;background:rgba(223,229,227,.30)}
+.test #intro{display:none}
+</style></head><body>
+<canvas id="view" tabindex="0" aria-label="Ночной лес, вид с нагрудной камеры"></canvas>
+<main id="intro"><h1>Четверо в тумане</h1><p>Ночь, лес, нагрудная камера. Трое друзей где-то рядом, и видно только их фонари.</p><button id="start" disabled>Загружается…</button><div id="track"><div id="bar"></div></div><div id="load">Загрузка леса</div></main>
+<button id="gear" aria-label="Настройки" aria-expanded="false" aria-controls="panel"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button>
+<button id="torch" aria-label="Фонарь" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M8 3h8v4l-2 3v10a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1V10L8 7zM8 7h8M12 13v2"/></svg></button>
+<section id="panel" hidden aria-label="Настройки"><div>Качество</div><div class="seg"><button data-q="low">Низкое</button><button data-q="mid">Среднее</button><button data-q="high">Высокое</button><button data-q="ultra">Ультра</button></div><label for="fog">Густота тумана</label><input id="fog" type="range" min=".06" max=".34" step=".01"><label for="noise">Шум и сжатие камеры</label><input id="noise" type="range" min="0" max="2" step=".05"><label for="fov">Угол объектива</label><input id="fov" type="range" min=".7" max="1.35" step=".01"><label class="row"><input id="sound" type="checkbox"> Звук</label><div id="fps"></div></section>
+<div id="stick"><i></i></div>
+<script type="module" src="js/main.js"></script>
+</body></html>
