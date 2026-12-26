@@ -158,7 +158,7 @@ export class Person {
       lean = (o.lean ?? 0.07) + mv * 0.05 + clamp(slope, -0.4, 0.5) * 0.22,
       idle = 1 - mv;
     // hips ride as an inverted pendulum: as high as the planted leg allows with a nearly straight knee
-    const LL = (this.L.th + this.L.sh) * s * lerp(0.992, 0.985, mv),
+    const LL = (this.L.th + this.L.sh) * s * lerp(0.994, 0.992, mv),
       hx = Math.abs(J.thighL[0]) * s;
     let hip = 9;
     foot.forEach((f, i) => {

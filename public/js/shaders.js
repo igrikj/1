@@ -43,7 +43,7 @@ void main(){
 #elif defined(TORCH)
   vP=(uM*vec4(uLo+aP*uExt,1.)).xyz; vN=normalize(mat3(uM)*aN); vU=aU; vC=aC; vX=vec4(0);
 #elif defined(SKIN)
-  mat4 M=uBones[int(aB.x)]*aW.x+uBones[int(aB.y)]*aW.y+uBones[int(aB.z)]*aW.z+uBones[int(aB.w)]*aW.w; vec3 r=uLo+aP*uExt; if(uCol.a>1.5) { float t=smoothstep(uCol.a-2.16,uCol.a-1.99,r.y); r-=aN*.042*t; r.z-=.018*t*step(0.,aN.z); } vP=(M*vec4(r,1.)).xyz; vN=normalize(mat3(M)*aN); vU=aU*uUm; vC=aC; vX=vec4(r,0.);
+  mat4 M=uBones[int(aB.x)]*aW.x+uBones[int(aB.y)]*aW.y+uBones[int(aB.z)]*aW.z+uBones[int(aB.w)]*aW.w; vec3 r=uLo+aP*uExt; if(uCol.a>1.5) { float t=smoothstep(uCol.a-2.12,uCol.a-1.99,r.y); r+=aN*.036*t; r.z-=.012*t*step(aN.z,0.); } /* limb normals point inwards: this pulls the trouser tops in under the jacket */ vP=(M*vec4(r,1.)).xyz; vN=normalize(mat3(M)*aN); vU=aU*uUm; vC=aC; vX=vec4(r,0.);
 #else
   vec3 l=(uLo+aP*uExt)*aI0.w; float c=aI1.x,s=aI1.y; mat3 Y=mat3(c,0,-s,0,1,0,s,0,c); vec3 o=Y*l; vP=aI0.xyz+o; vN=Y*aN; vec4 t0=terr(aI0.xz); float w=aI1.z>1.5?1.:aI1.z>.5?1.-smoothstep(.02,.9,l.y):1.;
   if(aI1.z>1.5){ vP.y+=dot(t0.yz,o.xz); vN=normalize(vN-vec3(t0.y,0.,t0.z)*vN.y*.8); } else vP.y+=(terr(vP.xz).x-t0.x)*w;

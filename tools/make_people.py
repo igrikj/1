@@ -102,7 +102,9 @@ def person(tag, sex, tall):
     # waist drawcord + collar
     cn = C[-1].mean(0); ring = []; 
     for q, (dy, sc) in enumerate(((.018, .93), (.040, .90), (.056, .93), (.060, 1.0), (.045, 1.07), (.020, 1.10))): p = cn + (C[-1] - cn) * [sc, .35, sc] + [0, dy, .004]; ring.append(p)
-    CT = np.concatenate([C, np.array(ring)]); mt = len(CT); wt = weights(CT, [0, 1, 2, 3, 5, 6, 13, 14], (3, 2)); wt[mt - 6:] = wt[mt - 7]; leg = np.clip(wt[..., 13] + wt[..., 14] - .45, 0, 1); wt[..., 0] += leg; f = (.45 / np.maximum(.45, wt[..., 13] + wt[..., 14]))[..., None]; wt[..., 13:15] *= f; L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(CT, axis=0), axis=2).mean(1))]; uv = lambda X_, L_, r_: np.stack(np.meshgrid(np.linspace(0, r_, X_.shape[1] + 1), L_), -1)
+    CT = np.concatenate([C, np.array(ring)]); mt = len(CT); wt = weights(CT, [0, 1, 2, 3, 5, 6, 13, 14], (3, 2)); wt[mt - 6:] = wt[mt - 7]; 
+    # the skirt of the jacket rides on the thighs, otherwise a raised knee pushes through it
+    drop = np.clip((yh + .03 - CT[..., 1]) / .15, 0, 1)**.8 * .84; lr = np.clip(.5 + CT[..., 0] / .20, 0, 1); wt[..., 13:15] = 0; wt /= wt.sum(-1, keepdims=True); wt *= (1 - drop)[..., None]; wt[..., 13] += drop * lr; wt[..., 14] += drop * (1 - lr); L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(CT, axis=0), axis=2).mean(1))]; uv = lambda X_, L_, r_: np.stack(np.meshgrid(np.linspace(0, r_, X_.shape[1] + 1), L_), -1)
     O.add('jacket', close(CT), uv(CT, L, 1.15), (1, 0, 0, 0), close(wt).reshape(-1, 21), grid(mt, n), grid(mt, n, step=3), 'cloth')
     jac = cloud(grid(m, n), close(C).reshape(-1, 3))
     # ---- vest: draped over the jacket -------------------------------------------------------------------------
