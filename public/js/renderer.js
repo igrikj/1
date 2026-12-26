@@ -59,6 +59,26 @@ export class Renderer {
                   : /^(grass|fern)/.test(k)
                     ? { kind: 'PLAIN', uCol: [1, 1, 1, 1] }
                     : bark('oak', [0.62, 0.6, 0.58], 0.8, -0.1);
+    // scans: uPar = how deep the litter climbs, material id (1 = leaf), translucency
+    const scan = (k) => {
+      const t = k.replace(/\d+$/, ''),
+        fern = t === 's_fern';
+      return {
+        kind: 'SCAN',
+        uA: T[t + '_col'],
+        uB: T[t + '_nrm'],
+        uA2: T.litter_col,
+        uB2: T.litter_nrm,
+        uCol: fern
+          ? [0.75, 0.46, 0.45, 1]
+          : t === 's_rock'
+            ? [0.42, 0.45, 0.58, 1]
+            : t === 's_stump'
+              ? [0.72, 0.7, 0.72, 1]
+              : [0.68, 0.68, 0.7, 1],
+        uPar: fern ? [0, 1, 0.45, 0] : [t === 's_stump' ? 1 : t === 's_rock' ? 0.6 : 0.25, 0, 0, 0],
+      };
+    };
     const leaf = (k) =>
       k.startsWith('spruce')
         ? { kind: 'CARD', uA: T.spruce_col, uB: T.spruce_nrm, uCol: [0.75, 0.8, 0.75, 1], uPar: [1, 0.5, 0, 0] }
@@ -73,7 +93,7 @@ export class Renderer {
           r,
           Math.hypot(Math.max(Math.abs(p.lo[0]), Math.abs(p.lo[0] + p.ext[0])), Math.max(Math.abs(p.lo[2]), Math.abs(p.lo[2] + p.ext[2]))),
         );
-      const small = /^(grass|deb|rock1|rock3)/.test(k);
+      const small = /^(grass|deb|rock1|rock3|s_bark|s_branch)/.test(k);
       return {
         k,
         list,
@@ -84,7 +104,7 @@ export class Renderer {
         small,
         max: k.startsWith('grass') ? 13 : small ? 15 : 99,
         shMax: k.startsWith('grass') ? 6 : small ? 7 : 18,
-        solid: solid(k),
+        solid: k.startsWith('s_') ? scan(k) : solid(k),
         leaf: leaf(k),
       };
     });
@@ -100,7 +120,7 @@ export class Renderer {
       D = `#define NL ${NL}\n#define VDIV ${q.div}\n#define VST ${q.vst}\n#define SHN ${q.shn}\n#define CSN ${q.cs}\n#define MBN ${q.mb}\n#define BLEND ${this.look.blend.toFixed(3)}\n`;
     const P = (this.P = {}),
       mk = (n, v, f, d = '') => (P[n] = program(gl, v, f, D + d));
-    for (const k of ['TERRAIN', 'LEAVES', 'BARK', 'CARD', 'PLAIN', 'TORCH']) {
+    for (const k of ['TERRAIN', 'LEAVES', 'BARK', 'SCAN', 'CARD', 'PLAIN', 'TORCH']) {
       mk(k, S.geoVS, S.geoFS, `#define ${k}\n`);
       mk('D' + k, S.geoVS, S.geoFS, `#define ${k}\n#define DEPTH\n`);
     }
@@ -322,7 +342,7 @@ export class Renderer {
     gl.bindVertexArray(this.ground.vao);
     this.P[depth ? 'DTERRAIN' : 'TERRAIN']
       .use(com)
-      .set({ uSnap: snap, uA: T.litter_col, uB: T.litter_nrm, uA2: T.rock_col, uB2: T.rock_nrm });
+      .set({ uSnap: snap, uA: T.litter_col, uB: T.litter_nrm, uA2: T.soil_col, uB2: T.soil_nrm });
     gl.drawElements(gl.TRIANGLES, this.ground.n, this.ground.T, 0);
     const D = depth ? 'DLEAVES' : 'LEAVES';
     const pr = this.P[D].use(com);

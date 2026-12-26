@@ -319,6 +319,8 @@ export class Friend extends Person {
     this.goal = null;
     this.sweep = this.rand() * 6;
     this.focus = opt.focus || [0, -0.3];
+    this.probe = this.detour = 0;
+    this.side = 1;
   }
   think(dt, W, lead, others) {
     this.until -= dt;
@@ -346,13 +348,39 @@ export class Friend extends Person {
           d = sl[1] * (0.75 + r() * 0.5);
         this.goal = [lead.pos[0] + Math.sin(a) * d, 0, lead.pos[2] + Math.cos(a) * d];
         this.state = 'walk';
+        this.mark = null;
         this.until = 9;
         this.focus = [0, -0.24 - r() * 0.2];
       }
     }
+    // lost beyond the fog: rejoin the line behind the player, where nobody can see it happen
+    if (far > 27) {
+      const a = lead.yaw + Math.PI + (r() - 0.5) * 1.6;
+      this.pos[0] = lead.pos[0] + Math.sin(a) * 17;
+      this.pos[2] = lead.pos[2] + Math.cos(a) * 17;
+      this.feet = [null, null];
+      this.gy = undefined;
+      this.goal = this.mark = null;
+      this.until = 0;
+    }
     let vt = 0;
     if (this.state === 'walk') {
       let d = norm([to[0], 0, to[2]]);
+      // wedged between a log and a tree: turn away and walk around, the other side next time
+      this.probe += dt;
+      if (this.probe > 1.3) {
+        if (this.mark && Math.hypot(this.pos[0] - this.mark[0], this.pos[2] - this.mark[2]) < 0.4) {
+          this.side = -this.side;
+          this.detour = 2 + r() * 2;
+        }
+        this.mark = [...this.pos];
+        this.probe = 0;
+      }
+      if ((this.detour -= dt) > 0) {
+        const c = -0.3,
+          n = 0.95 * this.side;
+        d = [d[0] * c + d[2] * n, 0, d[2] * c - d[0] * n];
+      }
       const st = W.steer(this.pos, [Math.sin(this.yaw), 0, Math.cos(this.yaw)], 2.4);
       d = norm(add(d, mul(st, 2.2)));
       for (const q of others)

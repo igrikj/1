@@ -88,9 +88,9 @@ void main(){
   // two offset copies of the baked litter, switched by slow noise and by height, hide the 2 m tile
   vec2 u=vec2(vP.x,-vP.z)*.5; float k=vn(vP.xz*.55)*7., i=floor(k), f=k-i; vec2 oa=sin(vec2(3,7)*i)*3.7,ob=sin(vec2(3,7)*(i+1.))*3.7, dx=dFdx(u),dy=dFdy(u); vec4 ca=textureGrad(uA,u+oa,dx,dy),cb=textureGrad(uA,u+ob,dx,dy),na=textureGrad(uB,u+oa,dx,dy),nb=textureGrad(uB,u+ob,dx,dy);
   float m=smoothstep(-.12,.12,(f-.5)*2.+(cb.a-ca.a)*.8); vec4 c=mix(ca,cb,m), n=mix(na,nb,m); vec3 a=c.rgb*c.rgb;
-  float big=vn(vP.xz*.9+7.),fine=vn(vP.xz*23.); float bare=smoothstep(.62,.18,vX.x+(c.a-.5)*.5+(big-.5)*.35); vec4 so=texture(uA2,u*1.9), sn=texture(uB2,u*1.9);
-  vec3 soil=vec3(.030,.022,.016)*(.5+1.1*so.a)+so.rgb*so.rgb*.10; float moss=smoothstep(.55,.75,vn(vP.xz*.42+31.)+.25*(fine-.5))*bare; soil=mix(soil,vec3(.030,.045,.012)*(.6+.8*so.a),moss); a=mix(a*mix(.55,1.05,big),soil,bare); a=mix(vec3(lum(a)),a,.72)*vec3(.98,.88,.82);
-  vec2 nx=mix(n.xy,sn.xy,bare)*2.-1.; N=normalize(N+vec3(nx.x,0.,-nx.y)*1.15); float ao=mix(n.z,sn.z*.8,bare); float film=smoothstep(.45,.75,vn(vP.xz*3.7+11.)*.6+c.a*.5); put(a,mix(mix(n.w*.92,.27,film*.8),.70,bare),N,ao*ao,0.,0.);
+  float big=vn(vP.xz*.9+7.),fine=vn(vP.xz*23.); float bare=smoothstep(.62,.18,vX.x+(c.a-.5)*.8+(big-.5)*.35); vec4 so=texture(uA2,u*.9+.13), sn=texture(uB2,u*.9+.13);
+  vec3 soil=so.rgb*so.rgb; soil=mix(vec3(lum(soil)),soil,.8)*vec3(.40,.34,.30)*mix(.45,1.15,so.a)*mix(.7,1.1,big); a=mix(a*mix(.55,1.05,big),soil,bare); a=mix(vec3(lum(a)),a,.72)*vec3(.98,.88,.82);
+  vec2 nx=mix(n.xy,sn.xy,bare)*2.-1.; N=normalize(N+vec3(nx.x,0.,-nx.y)*1.15); float ao=mix(n.z,sn.z,bare); float film=smoothstep(.45,.75,vn(vP.xz*3.7+11.)*.6+c.a*.5); put(a,mix(mix(n.w*.92,.27,film*.8),mix(.45,.85,sn.w),bare),N,ao*ao,0.,0.);
 #elif defined(LEAVES)
   vec4 c=S(uA,vU), n=texture(uB,vU); vec3 a=c.rgb*vC.x; float wet=vC.w; a=mix(vec3(lum(a)),a,.72)*vec3(.98,.86,.80)*mix(.96,.66,wet); float film=smoothstep(.30,.72,wet); N=bump(N,n.xy*2.-1.,vU,mix(.95,.6,film)); put(a,mix(clamp(n.w,.42,.9),.13+.09*n.w,film),N,clamp(.42+vC.y,0.,1.),1.,n.z*.55);
 #elif defined(CARD)
@@ -101,6 +101,11 @@ void main(){
   float gh=vP.y-vX.z, up=max(N.y,0.), nz=vn(vU*vec2(7.,5.))*.6+vn(vP.xz*9.+vP.y*7.)*.4; float ms=smoothstep(.52,.80,nz+.55*vC.g*up+.38*exp(-max(gh,0.)*1.3)+.12*N.x-.22*vC.a+uPar.y); vec3 mc=mix(vec3(.012,.018,.006),vec3(.085,.098,.030),clamp(nz*c.a*1.5+.45*(vn(vU*vec2(90.,70.))-.4),0.,1.)); a=mix(a,mc,ms*.86); ro=mix(ro,.92,ms); a*=mix(.55,1.,smoothstep(-.05,.5,gh)); a=mix(vec3(lum(a)),a,.8);
   if(uPar.z>0.){ vec4 lt=texture(uA2,vP.xz*.5); float k=smoothstep(.0,.06,lt.a-1.05+uPar.z+.35*(vn(vP.xz*4.)-.5))*smoothstep(.70,.80,normalize(vN).y); vec3 lc=lt.rgb*lt.rgb; a=mix(a,mix(vec3(lum(lc)),lc,.62)*vec3(.80,.70,.64),k); ro=mix(ro,.5,k); }   // fallen leaves caught on top of logs and stumps
   put(a,clamp(ro,.3,1.),N,n.z*vC.r*mix(1.,.8,ms),0.,0.);
+#elif defined(SCAN)
+  // photoscans: own textures, wet near the soil, edges buried under the same litter as the ground around them
+  vec4 c=S(uA,vU), n=texture(uB,vU); vec3 a=c.rgb*uCol.rgb*mix(.75,1.1,vX.x); float ro=n.w, gh=vP.y-vX.z, up=normalize(vN).y; N=bump(N,n.xy*2.-1.,vU,1.1); a*=mix(.62,1.,smoothstep(.0,.35,gh)); ro=mix(ro*.8,ro,smoothstep(.0,.4,gh+.3*(vn(vP.xz*5.)-.5))); a*=mix(.55,1.2,vn(vP.xz*6.+vP.y*9.)*.6+vn(vP.xz*47.+vP.y*61.)*.4);
+  vec4 lt=texture(uA2,vP.xz*.5), ln2=texture(uB2,vP.xz*.5); float k=smoothstep(-.05,.10,(lt.a-.5)*.35+uPar.x*(.10+.22*vn(vP.xz*3.1))*smoothstep(.35,.8,up)-gh); vec3 lc=lt.rgb*lt.rgb; a=mix(a,mix(vec3(lum(lc)),lc,.62)*vec3(.80,.70,.64),k); ro=mix(ro,ln2.w,k); N=normalize(mix(N,normalize(vN)*(gl_FrontFacing?1.:-1.)+vec3(ln2.x-.5,0.,.5-ln2.y)*1.6,k));
+  float damp=smoothstep(.62,.80,vn(vP.xz*13.+vP.y*19.)*.7+vn(vP.xz*71.+vP.y*53.)*.3); ro=mix(.88+.1*ro,.42,damp*(1.-k)*.7); a*=mix(1.,.6,damp); put(a,uPar.y>.5?.55:clamp(ro,.42,1.),N,n.z*n.z*.9,uPar.y,uPar.z);
 #elif defined(PLAIN)
   float v=vn(vP.xz*31.+vP.y*17.); put(vC.rgb*vC.rgb*uCol.rgb*mix(.6,1.25,v)*mix(.65,1.15,vX.x),.62,N,mix(.45,1.,smoothstep(0.,.12,vX.y)),1.,.45);
 #elif defined(VEST)

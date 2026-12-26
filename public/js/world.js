@@ -46,7 +46,15 @@ export function buildWorld(seed = 7) {
     let d = a - b;
     return d - Math.round(d / WS) * WS;
   };
-  const dist = (x, z, p) => Math.hypot(wrapD(x, p[0]), wrapD(z, p[1]));
+  // offset from the nearest point of collider s to (x, z); colliders are [x, z, radius] or, for logs, + [dir x, dir z, half length]
+  const offs = (x, z, s) => {
+    const a = wrapD(x, s[0]),
+      b = wrapD(z, s[1]);
+    if (!s[5]) return [a, b];
+    const t = clamp(a * s[3] + b * s[4], -s[5], s[5]);
+    return [a - s[3] * t, b - s[4] * t];
+  };
+  const dist = (x, z, p) => Math.hypot(...offs(x, z, p));
   // trees: dart throwing, density follows slow noise; the start glade stays open like in the reference
   const S = [32, 32],
     T = [];
@@ -96,23 +104,30 @@ export function buildWorld(seed = 7) {
   scatter(95, ['sap0', 'sap1', 'sap2'], 0.7, 1.25, 0, { min: 0.5, glade: 3.4, f: clump(9, 5) });
   scatter(80, ['shrub0', 'shrub1'], 0.6, 1.15, 0, { min: 0.5, glade: 4.2, f: clump(8, 13) });
   scatter(80, ['spruce0', 'spruce1'], 0.6, 1.2, 0, { min: 0.8, glade: 4.6, f: clump(6, 21), r: 0.12 });
-  scatter(270, ['fern0', 'fern1'], 0.55, 1.05, 0, { min: 0.2, glade: 2.2, f: clump(10, 33) });
+  scatter(270, ['fern0', 'fern1', 's_fern0', 's_fern1'], 0.55, 1.05, 0, { min: 0.2, glade: 2.2, f: clump(10, 33) });
   scatter(1500, ['grass0', 'grass1', 'grass2'], 0.55, 1.15, 0, { f: clump(13, 41) });
   scatter(150, ['rock3', 'rock1'], 0.5, 1.1, 2, { sink: 0.05, pow: 2 });
-  scatter(26, ['rock0', 'rock2'], 0.5, 1.1, 2, { sink: 0.16, glade: 3, r: 0.5 });
-  scatter(12, ['stump0'], 0.75, 1.2, 1, { min: 1, glade: 3.5, r: 0.36 });
+  scatter(34, ['s_rock0', 's_rock1', 's_rock2', 's_rock3'], 0.22, 0.62, 2, { sink: 0.1, glade: 3, r: 1.05 });
+  scatter(12, ['stump0', 's_stump'], 0.85, 1.25, 1, { min: 1, glade: 3.5, r: 0.36 });
   scatter(620, ['deb0', 'deb1', 'deb3', 'deb3'], 0.6, 1.4, 2);
   scatter(44, ['deb2'], 0.8, 1.3, 2, { glade: 1.5 });
-  for (const [x, z, y] of [
-    [29.7, 31.5, 0.9],
-    [12, 50, 1.9],
-    [52, 14, 2.6],
-    [8, 12, 0.9],
+  scatter(210, ['s_branch0', 's_branch1', 's_branch2'], 0.7, 1.35, 2);
+  scatter(260, ['s_bark0', 's_bark1', 's_bark2', 's_bark3'], 0.6, 1.3, 2);
+  // fallen trunks: [mesh, x, z, heading, half length]
+  for (const [k, x, z, y, h] of [
+    ['s_wreck', 29.7, 31.5, 0.9, 1.9],
+    ['s_trunk', 34.08, 34.6, 0.6, 1.4],
+    ['log0', 12, 50, 1.9, 2.1],
+    ['s_wreck', 52, 14, 2.6, 1.9],
+    ['s_trunk', 22, 23, 0.4, 1.4],
+    ['log0', 8, 12, 0.9, 2.1],
+    ['s_trunk', 44, 47, 1.2, 1.4],
+    ['s_wreck', 17, 38, 2.0, 1.9],
   ]) {
-    put('log0', x, z, 1, 2, 0.02, y);
-    for (let i = -2; i <= 2; i++) solid.push([x + Math.cos(y) * i * 1.05, z - Math.sin(y) * i * 1.05, 0.3, 1]);
+    put(k, x, z, 1, 2, 0.02, y);
+    solid.push([x, z, k === 's_trunk' ? 0.2 : 0.3, Math.cos(y), -Math.sin(y), h]);
   }
-  put('stump0', 33.5, 33.3, 0.85, 1);
+  put('s_stump', 33.5, 33.3, 1.05, 1);
   solid.push([33.5, 33.3, 0.32]);
   for (const [k, x, z, s] of [
     ['fern1', 33.3, 29.9, 0.8],
@@ -127,8 +142,14 @@ export function buildWorld(seed = 7) {
     ['deb0', 32.5, 29.7, 1],
     ['deb1', 31.2, 30.9, 1.1],
     ['deb3', 31.9, 29.3, 1],
+    ['s_branch0', 32.9, 31.0, 1.2],
+    ['s_branch1', 31.0, 30.2, 1.1],
+    ['s_bark2', 31.7, 31.3, 1],
+    ['s_bark0', 33.0, 32.4, 1.1],
+    ['s_rock1', 35.6, 32.4, 0.42],
+    ['s_rock3', 28.6, 33.0, 0.36],
   ])
-    put(k, x, z, s, k[0] === 'd' ? 2 : 0);
+    put(k, x, z, s, /^(d|s_)/.test(k) ? 2 : 0);
   // rgba16f terrain map: height, slope x, slope z, leaf density
   const D = new Float32Array(HN * HN * 4),
     dx = WS / HN;
@@ -155,8 +176,7 @@ export function buildWorld(seed = 7) {
     const m = (v) => ((v % WS) + WS) % WS;
     let hit = 0;
     for (const s of grid[(Math.floor(m(p[2]) / cell) % G) * G + (Math.floor(m(p[0]) / cell) % G)]) {
-      const x = wrapD(p[0], s[0]),
-        z = wrapD(p[2], s[1]),
+      const [x, z] = offs(p[0], p[2], s),
         d = Math.hypot(x, z),
         q = s[2] + r;
       if (d < q && d > 1e-4) {
@@ -172,8 +192,9 @@ export function buildWorld(seed = 7) {
       az = 0;
     const m = (v) => ((v % WS) + WS) % WS;
     for (const s of grid[(Math.floor(m(p[2]) / cell) % G) * G + (Math.floor(m(p[0]) / cell) % G)]) {
-      const x = wrapD(s[0], p[0]),
-        z = wrapD(s[1], p[2]),
+      const o = offs(p[0], p[2], s),
+        x = -o[0],
+        z = -o[1],
         f = x * d[0] + z * d[2];
       if (f < 0 || f > look) continue;
       const l = x * d[2] - z * d[0],

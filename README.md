@@ -41,8 +41,11 @@ python tools/make_litter.py  build soil.jpg build/litter.exr 2048
 python tools/pack_litter.py  build/litter.exr build
 python tools/make_forest.py  build bark_disp.jpg
 python tools/make_people.py  path/to/ara3d-data/assets build
+python tools/make_scans.py   path/to/polyhaven build public/assets
 python tools/pack_textures.py build downloads public/assets
 ```
+
+Фотосканы (пень, стволы, ветки, кора, камни, папоротник, земля) взяты с Poly Haven: для `make_scans.py` нужна папка, где каждый ассет лежит отдельно в glTF 1k, а `forest_leaves_02` — картинками 2k.
 
 Геометрию кладёт на место `python tools/pack_geometry.py build public/assets`.
 

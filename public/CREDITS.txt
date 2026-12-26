@@ -2,9 +2,13 @@ Third-party material in this build
 
 ez-tree 1.1.0, MIT licence: pine and birch bark, conifer twig texture.
 aframe-enviropacks 0.10.0, MIT licence (texture sets are CC0 scans from Texture Haven and CC0 Textures): bark_brown_02, forrest_ground_03, mossy_rock.
+Poly Haven (polyhaven.com), CC0 1.0, photoscans, simplified for this build:
+  tree_stump_01, dead_tree_trunk, fern_02 (Rob Tuytel; fern_02 with Rico Cilliers), dead_tree_trunk_02 (Jenelle van Heerden, Rico Cilliers),
+  dry_branches_medium_01 (Rico Cilliers), bark_debris_01 (Greg Zaal, Jenelle van Heerden), rock_moss_set_01 (Kless Gyzen),
+  forest_leaves_02 ground (Rob Tuytel).
 ara3d-data 1.4.0, CC0 1.0 (MakeHuman body, skins, eyes, shoes): base bodies of the characters.
 
-Leaves, leaf litter, trees, shrubs, ferns, clothing, vests, torches, terrain, animation and sound were made for this project.
+The remaining models and textures (leaves, leaf litter, trees, shrubs, small ferns, clothing, vests, torches, terrain), the animation and the sound were made for this project.
 
 --- ez-tree licence ---
 MIT License

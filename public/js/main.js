@@ -72,9 +72,12 @@ async function boot() {
       'vest_nrm',
       'skin_m',
       'skin_f',
+      'soil_col',
+      'soil_nrm',
+      ...['stump', 'trunk', 'wreck', 'branch', 'bark', 'rock', 'fern'].flatMap((k) => ['s_' + k + '_col', 's_' + k + '_nrm']),
     ];
   let got = 0;
-  const total = 24.6e6,
+  const total = 34.2e6,
     tick = (n) => {
       got += n;
       $('bar').style.width = Math.min(100, (got / total) * 100) + '%';
@@ -97,7 +100,7 @@ async function boot() {
     js('models'),
     bin('people'),
     js('people'),
-    ...names.map((n) => loadTexture(gl, base + n + '.webp', tick)),
+    ...names.map((n) => loadTexture(gl, base + n + '.webp', tick, touch ? (n.startsWith('s_') ? 512 : 1024) : 4096)),
   ]);
   const assets = { models: { bin: mb, json: mj }, people: { bin: pb, json: pj }, tex: Object.fromEntries(names.map((n, i) => [n, tx[i]])) };
   $('load').textContent = 'Выращиваю деревья…';

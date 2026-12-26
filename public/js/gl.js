@@ -201,17 +201,33 @@ export function gridMesh(gl, P, I) {
   gl.bindVertexArray(null);
   return { vao, n: I.length, T: I instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT };
 }
-export async function loadTexture(gl, url, onBytes) {
+// cap: phones get textures halved on the GPU (a canvas resize would premultiply and spoil data kept in alpha)
+export async function loadTexture(gl, url, onBytes, cap = 4096) {
   const r = await fetch(url);
   if (!r.ok) throw new Error(url + ' ' + r.status);
   const b = await r.blob();
   onBytes(b.size);
   const im = await createImageBitmap(b, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
-  const t = gl.createTexture();
+  let t = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, t);
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
   gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, im);
+  for (let w = im.width, h = im.height; w > cap; w >>= 1, h >>= 1) {
+    const half = gl.createTexture(),
+      fb = [gl.createFramebuffer(), gl.createFramebuffer()];
+    gl.bindTexture(gl.TEXTURE_2D, half);
+    gl.texStorage2D(gl.TEXTURE_2D, 1 + Math.floor(Math.log2(w >> 1)), gl.RGBA8, w >> 1, h >> 1);
+    [gl.READ_FRAMEBUFFER, gl.DRAW_FRAMEBUFFER].forEach((k, i) => {
+      gl.bindFramebuffer(k, fb[i]);
+      gl.framebufferTexture2D(k, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, i ? half : t, 0);
+    });
+    gl.blitFramebuffer(0, 0, w, h, 0, 0, w >> 1, h >> 1, gl.COLOR_BUFFER_BIT, gl.LINEAR);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    fb.forEach((b) => gl.deleteFramebuffer(b));
+    gl.deleteTexture(t);
+    t = half;
+  }
   gl.generateMipmap(gl.TEXTURE_2D);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
