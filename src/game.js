@@ -17,7 +17,7 @@ import { read } from './input.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), t1 = V(), t2 = V(), t3 = V(), t4 = V();
 
 export const TIERS = {
-  low: { shadow: 1024, msaa: 2, volSteps: 6, volScale: .25, vol: false, ao: false, dof: false, dofTaps: 12, mb: 3, trunkSeg: 26, limbSeg: 10, leaves: .55, twigs: .7, moss: .3, litter: .35, far: .5, shells: 7, hair: .40, px: .8, every: 3 },
+  low: { shadow: 1024, msaa: 2, volSteps: 6, volScale: .25, vol: false, ao: false, dof: false, dofTaps: 12, mb: 3, trunkSeg: 26, limbSeg: 10, leaves: .55, twigs: .7, moss: .3, litter: .35, far: .5, shells: 6, hair: .40, px: .8, every: 3 },
   mid: { shadow: 1536, msaa: 2, volSteps: 8, volScale: .25, vol: true, ao: false, dof: true, dofTaps: 16, mb: 3, trunkSeg: 34, limbSeg: 14, leaves: .8, twigs: .85, moss: .6, litter: .6, far: .8, shells: 8, hair: .70, px: 1, every: 2 },
   high: { shadow: 2048, msaa: 4, volSteps: 12, volScale: .33, vol: true, ao: true, dof: true, dofTaps: 24, mb: 4, trunkSeg: 48, limbSeg: 18, leaves: 1, twigs: 1, moss: 1, litter: 1, far: 1, shells: 8, hair: 1, px: 1.25, every: 1 },
   ultra: { shadow: 3072, msaa: 4, volSteps: 18, volScale: .4, vol: true, ao: true, dof: true, dofTaps: 34, mb: 6, trunkSeg: 56, limbSeg: 22, leaves: 1.1, twigs: 1, moss: 1.2, litter: 1.2, far: 1.2, shells: 9, hair: 1, px: 1.75, every: 1 },
@@ -32,7 +32,7 @@ export class View {
   /** portrait of a cat on its branch: slow drift, subject shifted aside to leave room for the page */
   portrait(dt) {
     const p = this.p, m = this.shot, T0 = this.g.real, h = p.rig.P[p.rig.id.head], c = p.rig.P[p.rig.id.spine3], cam = this.cam, a = this.rect.w / this.rect.h; t1.copy(h).lerp(c, m.body ?? .42); if (this.first) this.piv.copy(t1); else this.piv.lerp(t1, 1 - Math.exp(-2.2 * dt)); this.first = false;
-    this.drag = damp(this.drag || 0, 0, .35, dt); const face = Math.atan2(p.F.t.x, p.F.t.z) + m.yaw + Math.sin(T0 * .13) * .10 + this.drag, el = m.el + Math.sin(T0 * .17 + 1) * .035, D = m.dist * (a < 1 ? 1.12 : 1); cam.position.set(this.piv.x + Math.sin(face) * Math.cos(el) * D, this.piv.y + Math.sin(el) * D, this.piv.z + Math.cos(face) * Math.cos(el) * D); cam.up.set(0, 1, 0); cam.lookAt(this.piv); this.fov = cam.fov = a < 1 ? 42 : 33; cam.aspect = a; const W = this.rect.w, H = this.rect.h; cam.setViewOffset(W, H, -W * (m.sx || 0), -H * (m.sy || 0), W, H); cam.updateProjectionMatrix(); this.focus = cam.position.distanceTo(h); this.aperture = .55; this.hint.set(p.F.p, null, dt, WARM);
+    this.drag = damp(this.drag || 0, 0, .35, dt); const face = Math.atan2(p.F.t.x, p.F.t.z) + m.yaw * Math.sign(this.g.poseSide || 1) + Math.sin(T0 * .13) * .10 + this.drag, el = m.el + Math.sin(T0 * .17 + 1) * .035, D = m.dist * (a < 1 ? 1.12 : 1); cam.position.set(this.piv.x + Math.sin(face) * Math.cos(el) * D, this.piv.y + Math.sin(el) * D, this.piv.z + Math.cos(face) * Math.cos(el) * D); cam.up.set(0, 1, 0); cam.lookAt(this.piv); this.fov = cam.fov = a < 1 ? 42 : 33; cam.aspect = a; const W = this.rect.w, H = this.rect.h; cam.setViewOffset(W, H, -W * (m.sx || 0), -H * (m.sy || 0), W, H); cam.updateProjectionMatrix(); this.focus = cam.position.distanceTo(h); this.aperture = .55; this.hint.set(p.F.p, null, dt, WARM);
   }
   look(dx, dy, w) { if (dx || dy) { this.yaw -= dx; this.el = clamp(this.el + dy, -.95, 1.25); this.idle = 0; } if (w) this.dist = clamp(this.dist * (1 + w * .08), .62, 2.2); }
   clear(yaw, el, D) { // free length of the boom in this direction
@@ -76,10 +76,20 @@ export class Game {
   addView(p, dev) { const v = new View(this, p, dev); this.views.push(v); return v; }
   /** how many twigs hang between a camera at this angle and the cat */
   veil(p, yaw) { const T = this.tree, c = T.cur, ux = Math.sin(yaw), uz = Math.cos(yaw); let n = 0; for (let k = 1; k < T.nodes; k++) { if (T.r[k] > .03) continue; const x = c[k * 3] - p.x, y = c[k * 3 + 1] - p.y - .16, z = c[k * 3 + 2] - p.z, u = x * ux + z * uz; if (u < .05 || u > 1.6) continue; const dx = x - ux * u, dz = z - uz * u; if (dx * dx + y * y + dz * dz < .16) n++; } return n; }
+  /** how much wood and foliage stands between this point and the sun */
+  shade(p) { const T = this.tree, c = T.cur, S = G.uSun.value; let n = 0; for (let k = 1; k < T.nodes; k++) { const x = c[k * 3] - p.x, y = c[k * 3 + 1] - p.y - .22, z = c[k * 3 + 2] - p.z, u = x * S.x + y * S.y + z * S.z; if (u < .12) continue; const d2 = x * x + y * y + z * z - u * u, r = T.r[k]; if (r > .03 && d2 < (r + .14) * (r + .14)) n += 4; else if (r <= .03 && d2 < .07) n += .5; } return n; }
   /** sit a cat on a comfortable limb for the menu */
   pose(p) {
-    const T = this.tree, sun = G.uSun.value; let best = -1e9; for (const b of T.limbs) { if (b.level !== 1 || b.leader || b.dead || b.len < 1.4) continue; for (let s = .55; s < b.len * .7; s += .12) { const r = T.radiusAt(b, s); if (r < .034 || r > .085) continue; T.axis(b, s, t1); const tn = T.tan(b, s, t2), y = t1.y; if (y < 1.5 || y > 5) continue; let kids = 0; for (const k of b.kids) if (Math.abs(k.s0 - s + .1) < .34) kids += k.rad[0] > .012 ? 1 : .3; const yaw = Math.atan2(tn.x, tn.z), side = Math.sin(yaw + (this.poseYaw ?? .8)) * sun.x + Math.cos(yaw + (this.poseYaw ?? .8)) * sun.z; const sc = -Math.abs(tn.y) * 3 - kids * .8 - Math.abs(r - .05) * 14 - Math.abs(y - 2.6) * .25 + side * .8 - this.veil(t1, yaw + .72) * .35; if (sc > best) { best = sc; p.b = b; p.s = s; } } }
-    if (best < -1e8) return false; p.dir = 1; p.mode = 'limb'; p.v = p.x = p.xv = 0; p.anchors(1); p.rig.first = true; p.cat._first = false; return true;
+    const T = this.tree, sun = G.uSun.value, az = Math.atan2(sun.x, sun.z); let best = -1e9;
+    for (const b of T.limbs) {
+      if (b.level !== 1 || b.leader || b.dead || b.len < 1.4) continue;
+      for (let s = .5; s < b.len * .7; s += .14) {
+        const r = T.radiusAt(b, s); if (r < .034 || r > .09) continue; T.axis(b, s, t1); const tn = T.tan(b, s, t2), y = t1.y; if (y < 1.3 || y > 5.5) continue;
+        let kids = 0; for (const k of b.kids) if (Math.abs(k.s0 - s + .1) < .34) kids += k.rad[0] > .012 ? 1 : .3; const base = -Math.abs(tn.y) * 3 - kids * .8 - Math.abs(r - .055) * 14 - Math.abs(y - 2.6) * .2 - Math.min(this.shade(t1), 6) * .35;
+        for (const side of [.72, -.72]) for (const dir of [1, -1]) { if (dir < 0 && s < .7) continue; const yaw = Math.atan2(tn.x * dir, tn.z * dir) + side, key = angDiff(yaw, az), sc = base - Math.abs(Math.abs(key) - .85) * 1.1 - (key * side > 0 ? 0 : .5) - Math.min(this.veil(t1, yaw), 9) * .35; if (sc > best) { best = sc; p.b = b; p.s = s; p.dir = dir; this.poseSide = side; } }
+      }
+    }
+    this.poseScore = best; if (best < -1e8) return false; p.mode = 'limb'; p.v = p.x = p.xv = 0; p.anchors(1); p.rig.first = true; p.cat._first = false; return true;
   }
   seat(p) { p.surf.tree = this.tree; p.reset(p.slot ?? this.players.indexOf(p)); p.rig.first = true; p.cat._first = false; }
   clearCast() { for (const v of this.views) v.hint.dispose(); this.views = []; for (const p of [...this.players]) this.removePlayer(p); }

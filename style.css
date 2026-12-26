@@ -126,7 +126,7 @@ body:not(.loading) #load { opacity: 0; pointer-events: none; }
   #who { max-width: none; text-align: center; } #cat-trait { margin-top: 4px; } #cat-bio { font-size: 15px; margin-inline: auto; }
   #cat-stats { justify-content: space-between; gap: 2px 8px; margin-top: 10px; } #cat-stats dt { font-size: 13px; } #cat-stats i { width: 8px; height: 8px; }
   .foot { margin-top: -6px; } #play { min-height: 58px; }
-  #tip, #tip.up { bottom: calc(var(--sb) + 226px); font-size: 15px; }
+  #tip { bottom: calc(var(--sb) + 216px); font-size: 15px; } #tip.up { bottom: 318px; }
 }
 @media (max-height: 520px) and (orientation: landscape) {
   #menu { grid-template-columns: minmax(0, 1fr) minmax(290px, 340px); gap: 0 16px; } #how { gap: 8px; } #cat-bio { display: none; } .pick h2 { font-size: 32px; min-width: 5em; } #cat-stats { margin-top: 6px; gap: 2px 14px; }

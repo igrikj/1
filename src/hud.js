@@ -17,7 +17,7 @@ export class Hud {
     this.clear(); const x = this.x; x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); this.t = (this.t || 0) + dt;
     for (const view of game.views) {
       const r = view.css; if (!r) continue; x.save(); x.beginPath(); x.rect(r.x, r.y, r.w, r.h); x.clip(); x.translate(r.x, r.y);
-      const k = clamp(Math.min(r.w / 760, r.h / 520), .72, 1.15); this.names(game, view, r, k); this.pigeon(game, view, r, k); this.wind(game, view, r, k); this.body(game, view, r, k, dt); this.score(game, view, r, k); x.restore();
+      const k = clamp(Math.min(r.w / 760, r.h / 520), this.touch ? .88 : .72, 1.15); this.tall = this.touch && r.h > r.w; this.names(game, view, r, k); this.pigeon(game, view, r, k); this.wind(game, view, r, k); this.body(game, view, r, k, dt); this.score(game, view, r, k); x.restore();
     }
     if (game.views.length > 1 && game.views.every(q => q.css)) { x.fillStyle = '#120a06'; const [a, b] = game.views.map(q => q.css); if (b.x > a.x) x.fillRect(this.w / 2 - 1.5, 0, 3, this.h); if (game.views.length > 2 || b.y > a.y) x.fillRect(0, this.h / 2 - 1.5, this.w, 3); }
   }
@@ -35,7 +35,7 @@ export class Hud {
   }
 
   pigeon(g, view, r, k) {
-    const P = g.pigeon, x = this.x; if (P.mode !== 'perch' && P.mode !== 'fly') return; const m = this.state(view), d = P.p.distanceTo(view.p.F.p); w.copy(P.p); w.y += .30; const s = this.project(w, view.cam, r), pad = 46 * k, top = 74 * k, bottom = r.h - (this.touch ? 150 : 110) * k; const inside = !s.behind && s.x > pad && s.x < r.w - pad && s.y > top && s.y < r.h - pad; const hot = clamp(P.alert), col = mix(INK, HOT, smooth(.35, .9, hot));
+    const P = g.pigeon, x = this.x; if (P.mode !== 'perch' && P.mode !== 'fly') return; const m = this.state(view), d = P.p.distanceTo(view.p.F.p); w.copy(P.p); w.y += .30; const s = this.project(w, view.cam, r), pad = 46 * k, top = 74 * k, bottom = r.h - (this.tall ? 330 : this.touch ? 150 : 110) * k; const inside = !s.behind && s.x > pad && s.x < r.w - pad && s.y > top && s.y < r.h - pad; const hot = clamp(P.alert), col = mix(INK, HOT, smooth(.35, .9, hot));
     if (inside) { // a drop above the bird that fills as it grows suspicious
       const a = smooth(.7, 2.2, d) * .95 + (hot > .2 ? .6 : 0), q = 11 * k; if (a < .03) return; x.save(); x.translate(s.x, s.y - 6 + Math.sin(this.t * 3) * 2); x.globalAlpha = clamp(a); x.beginPath(); x.arc(0, -q * 1.1, q, 0, 7); x.fillStyle = DARK; x.fill(); if (hot > .02) { x.beginPath(); x.moveTo(0, -q * 1.1); x.arc(0, -q * 1.1, q * .8, -Math.PI / 2, -Math.PI / 2 + hot * Math.PI * 2); x.fillStyle = col; x.fill(); } x.beginPath(); x.arc(0, -q * 1.1, q, 0, 7); x.strokeStyle = col; x.lineWidth = 2 * k; x.stroke(); x.beginPath(); x.moveTo(-4 * k, 3 * k); x.lineTo(4 * k, 3 * k); x.lineTo(0, 8 * k); x.fillStyle = col; x.fill(); x.restore(); m.edge = null; return;
     }
@@ -46,12 +46,12 @@ export class Hud {
   bird(px, py, s) { const x = this.x; x.save(); x.translate(px, py); x.scale(s / 10, s / 10); x.beginPath(); x.moveTo(-9, 3); x.quadraticCurveTo(-3, 1, -1, -2); x.quadraticCurveTo(1, -8, 5, -7); x.lineTo(9, -5); x.lineTo(6.6, -4); x.quadraticCurveTo(8, 3, 1, 5.4); x.quadraticCurveTo(-4, 6, -9, 3); x.fillStyle = INK; x.fill(); x.restore(); }
 
   wind(g, view, r, k) { // the needle shows where it blows as seen from the camera
-    const x = this.x, W = g.windV, p = Math.hypot(W.x, W.z), f = view.cam.getWorldDirection(new THREE.Vector3()), yaw = Math.atan2(f.x, f.z), a = Math.atan2(W.x, W.z) - yaw, cx = r.w / 2, cy = 34 * k, gust = clamp(g.wind.gust ?? 0), s = 15 * k; x.save(); x.translate(cx - 30 * k, cy); x.beginPath(); x.arc(0, 0, s + 5 * k, 0, 7); x.fillStyle = DARK; x.fill(); x.rotate(-a); const c = mix(INK, HOT, smooth(.45, 1, gust)); x.beginPath(); x.moveTo(0, -s); x.lineTo(s * .58, s * .66); x.lineTo(0, s * .30); x.lineTo(-s * .58, s * .66); x.closePath(); x.fillStyle = c; x.fill(); x.restore(); this.text(`${(p * 4.5).toFixed(0)} м/с`, cx - 4 * k, cy + 1, 16 * k, { a: 'left', c, w: 700 });
+    const x = this.x, W = g.windV, p = Math.hypot(W.x, W.z), f = view.cam.getWorldDirection(new THREE.Vector3()), yaw = Math.atan2(f.x, f.z), a = Math.atan2(W.x, W.z) - yaw, cx = this.tall ? r.w / 2 + 34 : r.w / 2, cy = 34 * k, gust = clamp(g.wind.gust ?? 0), s = 15 * k; x.save(); x.translate(cx - 30 * k, cy); x.beginPath(); x.arc(0, 0, s + 5 * k, 0, 7); x.fillStyle = DARK; x.fill(); x.rotate(-a); const c = mix(INK, HOT, smooth(.45, 1, gust)); x.beginPath(); x.moveTo(0, -s); x.lineTo(s * .58, s * .66); x.lineTo(0, s * .30); x.lineTo(-s * .58, s * .66); x.closePath(); x.fillStyle = c; x.fill(); x.restore(); this.text(`${(p * 4.5).toFixed(0)} м/с`, cx - 4 * k, cy + 1, 16 * k, { a: 'left', c, w: 700 });
   }
 
   state(view) { let m = this.mem.get(view.p); if (!m) this.mem.set(view.p, m = { bal: 0, x: 0, sg: 1, str: 0, hang: 0 }); return m; }
   body(g, view, r, k, dt) { // balance arc, straining wood, grip
-    const p = view.p, m = this.state(view), x = this.x, limb = p.mode === 'limb', cx = r.w / 2, cy = r.h - (this.touch && r.h > 520 ? 172 : 74) * k; const need = limb && ((p.thin || 0) > .18 || Math.abs(p.x) > .22) ? 1 : 0; m.bal = damp(m.bal, need, need ? 9 : 3, dt); m.str = damp(m.str, limb ? p.strain : 0, 10, dt); m.hang = damp(m.hang, p.mode === 'hang' ? 1 : 0, 10, dt);
+    const p = view.p, m = this.state(view), x = this.x, limb = p.mode === 'limb', cx = r.w / 2, cy = this.tall ? r.h - 272 : r.h - 74 * k; const need = limb && ((p.thin || 0) > .18 || Math.abs(p.x) > .22) ? 1 : 0; m.bal = damp(m.bal, need, need ? 9 : 3, dt); m.str = damp(m.str, limb ? p.strain : 0, 10, dt); m.hang = damp(m.hang, p.mode === 'hang' ? 1 : 0, 10, dt);
     if (limb) { v.crossVectors(p.F.t, UP).normalize(); w.setFromMatrixColumn(view.cam.matrixWorld, 0); const d = v.dot(w); if (Math.abs(d) > .25) m.sg = Math.sign(d); }
     m.x = damp(m.x, p.x * m.sg, 24, dt);
     if (m.bal > .02) {

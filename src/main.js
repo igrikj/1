@@ -23,7 +23,7 @@ const tidy = () => {
 const save = () => { try { localStorage.setItem('cats', JSON.stringify(S)); } catch { } };
 
 // ---------------------------------------------------------------- renderer, quality
-const canvas = $('view'); let renderer = null, game = null, hud = null, tier = 'mid', dpr = 1, state = 'load', sync = null, run = null, sitter = null, busy = false, menuSeed = 21;
+const canvas = $('view'); let renderer = null, game = null, hud = null, tier = 'mid', dpr = 1, state = 'load', sync = null, run = null, sitter = null, busy = false, menuSeed = 331;
 function guess() {
   const gl = renderer.getContext(), e = gl.getExtension('WEBGL_debug_renderer_info'), n = String(e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
   if (/swiftshader|llvmpipe|software|basic render/i.test(n)) return 'low';
@@ -44,7 +44,7 @@ function layout() {
   const w = innerWidth, h = innerHeight, n = game.views.length, wide = w > h * 1.05, F = Math.round;
   const cells = n < 2 ? [[0, 0, 1, 1]] : n === 2 ? wide ? [[0, 0, .5, 1], [.5, 0, .5, 1]] : [[0, 0, 1, .5], [0, .5, 1, .5]] : n === 3 ? [[0, 0, .5, .5], [.5, 0, .5, .5], [0, .5, 1, .5]] : [[0, 0, .5, .5], [.5, 0, .5, .5], [0, .5, .5, .5], [.5, .5, .5, .5]];
   game.views.forEach((v, i) => { const [x, y, a, b] = cells[i]; v.css = { x: x * w, y: y * h, w: a * w, h: b * h }; v.rect = { x: F(x * w * dpr), y: F((1 - y - b) * h * dpr), w: F(a * w * dpr), h: F(b * h * dpr) }; });
-  if (game.menu && game.views[0]) { const low = h < 520, tall = !wide && w <= 760; game.views[0].shot = tall ? { yaw: .72, el: .05, dist: 1.05, sx: 0, sy: -.24, body: .30 } : { yaw: .72, el: .04, dist: low ? 1.25 : 1.32, sx: w > 760 ? -.17 : -.2, sy: -.05, body: .40 }; }
+  if (game.menu && game.views[0]) { const low = h < 520, tall = !wide && w <= 760; game.views[0].shot = tall ? { yaw: .72, el: .05, dist: 1.0, sx: 0, sy: -.235, body: .30 } : { yaw: .66, el: .04, dist: low ? 1.05 : 1.12, sx: w > 760 ? -.10 : -.15, sy: low ? -.08 : -.13, body: .36 }; }
 }
 
 // ---------------------------------------------------------------- menu
@@ -65,7 +65,7 @@ function seats() {
 $('add-seat').onclick = () => { const used = S.seats.map(s => s.dev), dev = Object.keys(DEV).sort((a, b) => devOK(b) - devOK(a)).find(d => !used.includes(d)) || 'pad0', key = CAT_KEYS.find(k => !S.seats.some(s => s.key === k)) || 'ginger'; S.seats.push({ key, dev }); paint(); };
 let swapping = null;
 async function turn(d) { // next cat takes the branch
-  S.cat = CAT_KEYS[(CAT_KEYS.indexOf(S.cat) + d + 4) % 4]; paint(); audio.start(); if (swapping) return; swapping = (async () => { try { while (sitter && sitter.key !== S.cat && state === 'menu') { const key = S.cat, b = sitter.b, s = sitter.s; await A.cat(key); await prepare(key, game.q); await game.recast(sitter, key); Object.assign(sitter, { b, s, mode: 'limb', dir: 1, x: 0, xv: 0, v: 0 }); sitter.anchors(1); game.fx('land', sitter.F.p, .4, sitter); game.fx('rustle', sitter.F.p, .5); setTimeout(() => state === 'menu' && audio.play('meow', sitter.F.p, .8, CATS[key].voice), 350); } } finally { swapping = null; } })();
+  S.cat = CAT_KEYS[(CAT_KEYS.indexOf(S.cat) + d + 4) % 4]; paint(); audio.start(); if (swapping) return; swapping = (async () => { try { while (sitter && sitter.key !== S.cat && state === 'menu') { const key = S.cat, b = sitter.b, s = sitter.s, dir = sitter.dir; await A.cat(key); await prepare(key, game.q); await game.recast(sitter, key); Object.assign(sitter, { b, s, mode: 'limb', dir, x: 0, xv: 0, v: 0 }); sitter.anchors(1); game.fx('land', sitter.F.p, .4, sitter); game.fx('rustle', sitter.F.p, .5); setTimeout(() => state === 'menu' && audio.play('meow', sitter.F.p, .8, CATS[key].voice), 350); } } finally { swapping = null; } })();
 }
 $('prev').onclick = () => turn(-1); $('next').onclick = () => turn(1);
 $('name').oninput = e => { S.name = cleanName(e.target.value); save(); }; $('code').oninput = e => { S.code = cleanCode(e.target.value); save(); }; $('code').onkeydown = e => { if (e.key === 'Enter') $('join').click(); };
