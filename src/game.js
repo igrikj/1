@@ -17,8 +17,8 @@ import { read } from './input.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), t1 = V(), t2 = V(), t3 = V(), t4 = V();
 
 export const TIERS = {
-  low: { shadow: 1024, msaa: 0, volSteps: 6, volScale: .25, vol: false, ao: false, dof: false, dofTaps: 12, mb: 3, trunkSeg: 26, limbSeg: 10, leaves: .55, twigs: .7, moss: .3, litter: .35, far: .5, shells: 6, hair: .28, px: .75, every: 3 },
-  mid: { shadow: 1536, msaa: 2, volSteps: 8, volScale: .25, vol: true, ao: false, dof: true, dofTaps: 16, mb: 3, trunkSeg: 34, limbSeg: 14, leaves: .8, twigs: .85, moss: .6, litter: .6, far: .8, shells: 7, hair: .55, px: 1, every: 2 },
+  low: { shadow: 1024, msaa: 2, volSteps: 6, volScale: .25, vol: false, ao: false, dof: false, dofTaps: 12, mb: 3, trunkSeg: 26, limbSeg: 10, leaves: .55, twigs: .7, moss: .3, litter: .35, far: .5, shells: 7, hair: .40, px: .8, every: 3 },
+  mid: { shadow: 1536, msaa: 2, volSteps: 8, volScale: .25, vol: true, ao: false, dof: true, dofTaps: 16, mb: 3, trunkSeg: 34, limbSeg: 14, leaves: .8, twigs: .85, moss: .6, litter: .6, far: .8, shells: 8, hair: .70, px: 1, every: 2 },
   high: { shadow: 2048, msaa: 4, volSteps: 12, volScale: .33, vol: true, ao: true, dof: true, dofTaps: 24, mb: 4, trunkSeg: 48, limbSeg: 18, leaves: 1, twigs: 1, moss: 1, litter: 1, far: 1, shells: 8, hair: 1, px: 1.25, every: 1 },
   ultra: { shadow: 3072, msaa: 4, volSteps: 18, volScale: .4, vol: true, ao: true, dof: true, dofTaps: 34, mb: 6, trunkSeg: 56, limbSeg: 22, leaves: 1.1, twigs: 1, moss: 1.2, litter: 1.2, far: 1.2, shells: 9, hair: 1, px: 1.75, every: 1 },
 };
@@ -28,16 +28,22 @@ export const levelSpec = n => { const [place, species] = ORDER[(n - 1) % ORDER.l
 /** One player's window: orbit camera that keeps bark and branches out of the lens. */
 export class View {
   constructor(game, player, dev) { this.g = game; this.p = player; this.dev = dev; this.cam = new THREE.PerspectiveCamera(52, 1, .03, 200); this.hint = new Hint(game.scene); this.yaw = 0; this.off = 0; this.offT = 0; this.el = .26; this.dist = 1.12; this.d = 1.1; this.piv = V(); this.idle = 9; this.roll = 0; this.kick = 0; this.first = true; this.rect = { x: 0, y: 0, w: 1, h: 1 }; this.segs = []; }
-  reset() { this.yaw = this.p.yaw; this.off = this.offT = 0; this.el = .24; this.first = true; this.idle = 9; }
+  reset() { this.yaw = this.p.yaw; this.off = this.offT = 0; this.el = .24; this.first = true; this.idle = 9; this.intro = 0; }
+  /** portrait of a cat on its branch: slow drift, subject shifted aside to leave room for the page */
+  portrait(dt) {
+    const p = this.p, m = this.shot, T0 = this.g.real, h = p.rig.P[p.rig.id.head], c = p.rig.P[p.rig.id.spine3], cam = this.cam, a = this.rect.w / this.rect.h; t1.copy(h).lerp(c, m.body ?? .42); if (this.first) this.piv.copy(t1); else this.piv.lerp(t1, 1 - Math.exp(-2.2 * dt)); this.first = false;
+    this.drag = damp(this.drag || 0, 0, .35, dt); const face = Math.atan2(p.F.t.x, p.F.t.z) + m.yaw + Math.sin(T0 * .13) * .10 + this.drag, el = m.el + Math.sin(T0 * .17 + 1) * .035, D = m.dist * (a < 1 ? 1.12 : 1); cam.position.set(this.piv.x + Math.sin(face) * Math.cos(el) * D, this.piv.y + Math.sin(el) * D, this.piv.z + Math.cos(face) * Math.cos(el) * D); cam.up.set(0, 1, 0); cam.lookAt(this.piv); this.fov = cam.fov = a < 1 ? 42 : 33; cam.aspect = a; const W = this.rect.w, H = this.rect.h; cam.setViewOffset(W, H, -W * (m.sx || 0), -H * (m.sy || 0), W, H); cam.updateProjectionMatrix(); this.focus = cam.position.distanceTo(h); this.aperture = .55; this.hint.set(p.F.p, null, dt, WARM);
+  }
   look(dx, dy, w) { if (dx || dy) { this.yaw -= dx; this.el = clamp(this.el + dy, -.95, 1.25); this.idle = 0; } if (w) this.dist = clamp(this.dist * (1 + w * .08), .62, 2.2); }
   clear(yaw, el, D) { // free length of the boom in this direction
     const T = this.g.tree, ce = Math.cos(el), dx = -Math.sin(yaw) * ce, dy = Math.sin(el), dz = -Math.cos(yaw) * ce, q = t3; let L = D;
     for (let t = .16; t < D + .06; t += .055) { q.set(this.piv.x + dx * t, this.piv.y + dy * t, this.piv.z + dz * t); const s = this.segs.length ? T.sdf(q, this.segs) : 9; if (s < (t < .34 ? .0 : .075) || q.y < this.g.gy(q.x, q.z) + .06) { L = t - .06; break; } } return Math.max(L, .1);
   }
   update(dt) {
+    if (this.g.menu && this.shot) return this.portrait(dt); if (this.cam.view) { this.cam.clearViewOffset(); this.focus = 0; this.aperture = undefined; }
     const p = this.p, g = this.g, T = g.tree, m = p.mode; this.idle += dt; const c = p.center(t1); c.y += m === 'hang' ? .02 : .085; if (this.first) this.piv.copy(c); else { this.piv.x = damp(this.piv.x, c.x, 13, dt); this.piv.z = damp(this.piv.z, c.z, 13, dt); this.piv.y = damp(this.piv.y, c.y, 9, dt); }
     // follow the cat when the hand is off the mouse
-    const lazy = this.dev === 'kbm' && g.mouseLook ? 3.2 : 1.0; let to = null, k = 1.5; if (m === 'climb') { to = Math.atan2(-Math.cos(p.th), -Math.sin(p.th)); k = 3; } else if (Math.abs(p.v) > .2 || m === 'air' && p.air?.tgt) to = m === 'limb' ? Math.atan2(p.F.t.x, p.F.t.z) : p.yaw;
+    const lazy = (this.dev === 'kbm' || this.dev === 'all') && g.mouseLook ? 3.2 : 1.0; let to = null, k = 1.5; if (m === 'climb') { to = Math.atan2(-Math.cos(p.th), -Math.sin(p.th)); k = 3; } else if (Math.abs(p.v) > .2 || m === 'air' && p.air?.tgt) to = m === 'limb' ? Math.atan2(p.F.t.x, p.F.t.z) : p.yaw;
     if (to !== null && this.idle > (m === 'climb' ? .5 : lazy)) { const d = angDiff(this.yaw, to); if (Math.abs(d) < 2.5 || m === 'climb') this.yaw += d * (1 - Math.exp(-k * dt)) * clamp((this.idle - .5) * 2); const e = m === 'climb' ? (p.vs < -.1 ? .62 : -.02) : m === 'limb' ? .30 : .24; this.el = damp(this.el, e, 1.1, dt); }
     T.gather(this.piv, this.dist + .35, this.segs); this.segs = this.segs.filter(n => T.r[n] > .026);
     // look for the least intrusive angle with room for the lens
@@ -45,7 +51,8 @@ export class View {
     const yaw = this.yaw + this.off, L = this.clear(yaw, this.el, this.dist); this.d = this.first ? L : damp(this.d, L, L < this.d ? 20 : 2.6, dt); this.first = false; p.camYaw = yaw; p.camPitch = this.el;
     const ce = Math.cos(this.el), D = Math.max(this.d, .22), cam = this.cam; cam.position.set(this.piv.x - Math.sin(yaw) * ce * D, this.piv.y + Math.sin(this.el) * D, this.piv.z - Math.cos(yaw) * ce * D); const gy = g.gy(cam.position.x, cam.position.z) + .07; if (cam.position.y < gy) cam.position.y = gy;
     this.kick = damp(this.kick, 0, 7, dt); const w = g.wind.power, T0 = g.time; cam.position.y += -this.kick * .05 + noise1(T0 * 1.9) * .0035 * w; cam.position.x += noise1(T0 * 1.6 + 7) * .0045 * w; this.roll = damp(this.roll, (m === 'limb' ? p.x * .10 : m === 'hang' ? .06 : 0) + noise1(T0 * 1.1 + 3) * .010 * w, 5, dt);
-    t2.copy(this.piv); t2.y += .035; cam.up.set(0, 1, 0); cam.lookAt(t2); cam.rotateZ(this.roll); const a = this.rect.w / this.rect.h, base = 50 + clamp(Math.abs(p.v) - 1.2, 0, 2) * 3 + (m === 'air' ? 5 : 0) + g.zoom * -9, f = a >= 1.15 ? base : Math.min(74, 2 * Math.atan(Math.tan(base * Math.PI / 360) * 1.15 / Math.max(a, .5)) * 180 / Math.PI); cam.fov = this.fov = this.fov ? damp(this.fov, f, 5, dt) : f; cam.aspect = a; cam.updateProjectionMatrix();
+    t2.copy(this.piv); t2.y += .035; cam.up.set(0, 1, 0); cam.lookAt(t2); cam.rotateZ(this.roll);
+    if (this.intro > 0) { this.intro = Math.max(0, this.intro - dt / 2.8); const k = smooth(0, 1, this.intro), H = T.height * .62, a0 = yaw + .9 * k; t4.set(-Math.sin(a0) * 5.2, H, -Math.cos(a0) * 5.2); cam.position.lerp(t4, k); t4.copy(t2).lerp(t3.set(0, H * .92, 0), k * .8); cam.up.set(0, 1, 0); cam.lookAt(t4); } const a = this.rect.w / this.rect.h, base = 50 + clamp(Math.abs(p.v) - 1.2, 0, 2) * 3 + (m === 'air' ? 5 : 0) + g.zoom * -9, f = a >= 1.15 ? base : Math.min(74, 2 * Math.atan(Math.tan(base * Math.PI / 360) * 1.15 / Math.max(a, .5)) * 180 / Math.PI); cam.fov = this.fov = this.fov ? damp(this.fov, f, 5, dt) : f; cam.aspect = a; cam.updateProjectionMatrix();
     const tg = p.kind === 'local' && !g.menu && p.target && m !== 'air' ? p.target : null; this.hint.set(p.F.p, tg ? p.spot(tg, t4) : null, dt, tg?.prey ? PREY : WARM);
   }
 }
@@ -53,17 +60,27 @@ const PREY = new THREE.Color(1, .42, .18), WARM = new THREE.Color(1, .92, .72);
 
 export class Game {
   constructor(renderer, q) {
-    this.r = renderer; this.q = q; this.scene = new THREE.Scene(); this.scene.fog = new THREE.Fog(0, 1, 100); this.post = new Post(renderer, q); this.wind = new Wind(); this.windV = V(); this.players = []; this.views = []; this.host = true; this.easy = true; this.goal = 5; this.level = 0; this.time = 0; this.phase = 'none'; this.scaleT = 1; this.slow = 1; this.zoom = 0; this.res = 1; this.fps = 60; this.arena = 5.6; this.startA = 0; this.slip = 0; this.events = null; this.snaps = []; this.menu = false; this.frame = 0; this.R = rng((Math.random() * 1e9) | 0); this.sens = 1;
+    this.r = renderer; this.q = q; this.scene = new THREE.Scene(); this.scene.fog = new THREE.Fog(0, 1, 100); this.post = new Post(renderer, q); this.wind = new Wind(); this.windV = V(); this.players = []; this.views = []; this.host = true; this.easy = true; this.goal = 5; this.level = 0; this.time = 0; this.real = 0; this.phase = 'none'; this.scaleT = 1; this.slow = 1; this.zoom = 0; this.res = 1; this.fps = 60; this.arena = 5.6; this.startA = 0; this.slip = 0; this.events = null; this.snaps = []; this.menu = false; this.frame = 0; this.R = rng((Math.random() * 1e9) | 0); this.sens = 1;
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
   }
   async init() { await Promise.all([A.common(), A.cat('pigeon')]); this.bird = new Pigeon(this.scene); this.plumes = new Plumes(this.scene); this.dust = new Dust(this.scene); this.pigeon = { landed: false, p: V(0, 5, 0), eye: V(0, 5.2, 0), b: null, s: 0, n: 0, alert: 0, tired: 0, fwd: V(1, 0, 0), up: V(0, 1, 0), mode: 'away', fold: 0, flap: 1, flare: 0, freq: 0 }; }
   emit(k, d) { this.events?.(k, d); }
+  /** new quality tier: the picture changes now, trees and cats when they are next built */
+  setQuality(q) { this.q = q; for (const s of this.post.sets.values()) s.all.forEach(x => x.dispose()); this.post = new Post(this.r, q); if (this.env?.light) { const L = this.env.light; if (L.shadow.mapSize.x !== q.shadow) { L.shadow.map?.dispose(); L.shadow.map = null; L.shadow.mapSize.set(q.shadow, q.shadow); } } }
+  async recoat() { for (const p of this.players) { const k = p.key; p.key = ''; await this.recast(p, k); } }
 
   // ------------------------------------------------------------ cast
   async addPlayer(o) { await A.cat(o.key); const p = new Player(this, o); p.cat = new Cat(o.key, this.scene, { shells: this.q.shells, hair: this.q.hair }); p.rig = new Rig(p.cat); p.L = p.rig.L; p.surf = new Surface(this.tree, (x, z) => this.gy(x, z)); p.st.say = () => this.fx('mrr', p.F.p, .7, p); this.players.push(p); if (this.tree) this.seat(p); return p; }
   removePlayer(p) { const i = this.players.indexOf(p); if (i < 0) return; this.players.splice(i, 1); p.cat.dispose(); this.views = this.views.filter(v => v.p !== p || (v.hint.dispose(), false)); }
   async recast(p, key) { if (p.key === key) return; await A.cat(key); p.cat.dispose(); p.key = key; p.def = CATS[key]; p.cat = new Cat(key, this.scene, { shells: this.q.shells, hair: this.q.hair }); p.rig = new Rig(p.cat); p.L = p.rig.L; p.rig.first = true; }
   addView(p, dev) { const v = new View(this, p, dev); this.views.push(v); return v; }
+  /** how many twigs hang between a camera at this angle and the cat */
+  veil(p, yaw) { const T = this.tree, c = T.cur, ux = Math.sin(yaw), uz = Math.cos(yaw); let n = 0; for (let k = 1; k < T.nodes; k++) { if (T.r[k] > .03) continue; const x = c[k * 3] - p.x, y = c[k * 3 + 1] - p.y - .16, z = c[k * 3 + 2] - p.z, u = x * ux + z * uz; if (u < .05 || u > 1.6) continue; const dx = x - ux * u, dz = z - uz * u; if (dx * dx + y * y + dz * dz < .16) n++; } return n; }
+  /** sit a cat on a comfortable limb for the menu */
+  pose(p) {
+    const T = this.tree, sun = G.uSun.value; let best = -1e9; for (const b of T.limbs) { if (b.level !== 1 || b.leader || b.dead || b.len < 1.4) continue; for (let s = .55; s < b.len * .7; s += .12) { const r = T.radiusAt(b, s); if (r < .034 || r > .085) continue; T.axis(b, s, t1); const tn = T.tan(b, s, t2), y = t1.y; if (y < 1.5 || y > 5) continue; let kids = 0; for (const k of b.kids) if (Math.abs(k.s0 - s + .1) < .34) kids += k.rad[0] > .012 ? 1 : .3; const yaw = Math.atan2(tn.x, tn.z), side = Math.sin(yaw + (this.poseYaw ?? .8)) * sun.x + Math.cos(yaw + (this.poseYaw ?? .8)) * sun.z; const sc = -Math.abs(tn.y) * 3 - kids * .8 - Math.abs(r - .05) * 14 - Math.abs(y - 2.6) * .25 + side * .8 - this.veil(t1, yaw + .72) * .35; if (sc > best) { best = sc; p.b = b; p.s = s; } } }
+    if (best < -1e8) return false; p.dir = 1; p.mode = 'limb'; p.v = p.x = p.xv = 0; p.anchors(1); p.rig.first = true; p.cat._first = false; return true;
+  }
   seat(p) { p.surf.tree = this.tree; p.reset(p.slot ?? this.players.indexOf(p)); p.rig.first = true; p.cat._first = false; }
   clearCast() { for (const v of this.views) v.hint.dispose(); this.views = []; for (const p of [...this.players]) this.removePlayer(p); }
 
@@ -132,7 +149,7 @@ export class Game {
     this.time += h; this.levelT += h; this.windV.copy(this.wind.sample(this.time)); G.uWind.value.copy(this.windV); for (const p of this.players) { if (p.kind === 'bot') think(p, h, this); if (p.kind === 'remote') p.follow(h); else p.update(h); } this.jostle(h); const L = this.tree.loads; L.length = 0; for (const p of this.players) if (p.load.b) L.push(p.load); if (this.pigeon.mode === 'perch') L.push(this.bl ||= { b: null, s: 0, w: 3.4 }), this.bl.b = this.pigeon.b, this.bl.s = this.pigeon.s; this.tree.step(h, this.windV, this.time); this.birdStep(h);
   }
   tick(real) {
-    if (!this.tree || this.phase === 'load') return; const dt = Math.min(real, .06); this.slow = damp(this.slow, this.scaleT, this.scaleT < this.slow ? 14 : 3, dt); this.zoom = damp(this.zoom, this.zoomT || 0, 4, dt); if (this.phase === 'caught') { this.phaseT += dt; if (this.host && this.phaseT > 5.2) { this.phase = 'next'; this.emit('next'); } }
+    if (!this.tree || this.phase === 'load') return; const dt = Math.min(real, .06); this.real += dt; this.slow = damp(this.slow, this.scaleT, this.scaleT < this.slow ? 14 : 3, dt); this.zoom = damp(this.zoom, this.zoomT || 0, 4, dt); if (this.phase === 'caught') { this.phaseT += dt; if (this.host && this.phaseT > 5.2) { this.phase = 'next'; this.emit('next'); } }
     for (const v of this.views) { if (v.dev === 'none') continue; const o = read(v.dev, v.p.in, this.sens); v.look(o.lx, o.ly, o.w); if (this.frozen) Object.assign(v.p.in, { x: 0, y: 0, jump: false, claw: false }); }
     const d = dt * this.slow, n = Math.max(1, Math.ceil(d * 60 - .25)); for (let i = 0; i < n; i++) this.sub(d / n);
     for (const p of this.players) { p.surf.begin(p.F.p); p.rig.update(d, p.st, p.surf); this.footfalls(p); p.cat.upload(d); } const P = this.pigeon; if (P.mode !== 'gone' && P.mode !== 'away') this.bird.update(d, { pos: P.p, fwd: P.fwd, up: P.up, fold: P.fold, flap: P.flap, freq: P.freq, flare: P.flare, alert: P.alert, tuck: P.tuck, bank: P.bank });
@@ -140,6 +157,6 @@ export class Game {
   }
   render(W, H, layout) {
     const n = this.views.length; if (!n || !this.tree) return; const L = this.env.light, r = this.r; this.frame++; if (!L.shadow.map) { r.shadowMap.needsUpdate = true; r.setRenderTarget(null); r.render(this.scene, this.views[0].cam); } else if (this.frame % this.q.every === 0 || this.frame < 5) r.shadowMap.needsUpdate = true; G.uShadow.value = L.shadow.map.depthTexture; G.uShadowM.value = L.shadow.matrix; G.uShadowOn.value = 1;
-    this.views.forEach((v, i) => { const c = v.p.center(t1), R = v.rect; G.uFade.value.set(c.x, c.y, c.z, this.menu ? .22 : .27); const px = 2 * Math.tan(v.cam.fov * Math.PI / 360) / (R.h * this.res); for (const p of this.players) { const d = v.cam.position.distanceTo(p.center(t2)), k = clamp((R.h * this.res / 820) * (1.15 / Math.max(d, .3)), .05, 1); p.cat.setDetail(k, px); } for (const o of this.views) o.hint.show(o === v); const foc = v.cam.position.distanceTo(c); this.dust.u.uScale.value = R.h * this.res / (2 * Math.tan(v.cam.fov * Math.PI / 360)); this.post.render(i, this.scene, v.cam, R, { ...this.place, focus: v.focus || foc, aperture: v.aperture ?? .34, motionBlur: this.still ? 0 : .45, vig: n > 1 ? .4 : .55, flash: 0 }, this.res); });
+    this.views.forEach((v, i) => { const c = v.p.center(t1), R = v.rect; G.uFade.value.set(c.x, c.y, c.z, this.menu ? .06 : .27); const px = 2 * Math.tan(v.cam.fov * Math.PI / 360) / (R.h * this.res); for (const p of this.players) { const d = v.cam.position.distanceTo(p.center(t2)), k = clamp((R.h * this.res / 820) * (1.15 / Math.max(d, .3)), .05, 1); p.cat.setDetail(k, px); } for (const o of this.views) o.hint.show(o === v); const foc = v.cam.position.distanceTo(c); this.dust.u.uScale.value = R.h * this.res / (2 * Math.tan(v.cam.fov * Math.PI / 360)); this.post.render(i, this.scene, v.cam, R, { ...this.place, focus: v.focus || foc, aperture: v.aperture ?? .34, motionBlur: this.still ? 0 : .45, vig: n > 1 ? .4 : .55, flash: 0 }, this.res); });
   }
 }

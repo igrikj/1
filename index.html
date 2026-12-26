@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Хвост трубой</title>
+<meta name="claude:search" content="Трёхмерная браузерная игра про кошек от третьего лица. Выбираешь одну из четырёх кошек, карабкаешься по дереву на когтях, держишь равновесие на ветках под ветром и ловишь голубя, который перелетает с места на место. До четырёх игроков: по коду комнаты, на одном экране или с соперниками под управлением компьютера. Симулятор кошки, платформер, cat climbing game, multiplayer.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#1b110b">
+<link rel="stylesheet" href="./style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+</head>
+<body class="loading">
+<canvas id="view" aria-label="Дерево, кошка и голубь"></canvas>
+<canvas id="hud" aria-hidden="true"></canvas>
+<div id="fade"></div>
+
+<div id="pads" hidden>
+  <div id="stick"><i></i></div>
+  <div id="buttons">
+    <button id="b-meow" type="button">Мяу</button>
+    <button id="b-crouch" type="button">Красться</button>
+    <button id="b-claw" type="button">Когти</button>
+    <button id="b-jump" type="button">Прыжок</button>
+  </div>
+</div>
+
+<p id="banner" hidden><b></b><span></span></p>
+<p id="tip" hidden></p>
+<p id="toast" role="status" aria-live="polite"></p>
+<div id="corner" hidden>
+  <button id="room-tag" type="button" hidden></button>
+  <button id="menu-btn" type="button" aria-label="Пауза"><i></i><i></i></button>
+</div>
+
+<main id="menu" hidden>
+  <h1>Хвост трубой</h1>
+  <section id="who" aria-label="Кошка">
+    <div class="pick">
+      <button id="prev" type="button" aria-label="Предыдущая кошка"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button>
+      <h2 id="cat-name"></h2>
+      <button id="next" type="button" aria-label="Следующая кошка"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></svg></button>
+    </div>
+    <p id="cat-trait"></p>
+    <p id="cat-bio"></p>
+    <dl id="cat-stats"></dl>
+  </section>
+  <section id="how" aria-label="Игра">
+    <div class="seg" id="mode" role="radiogroup" aria-label="Как играть">
+      <button type="button" role="radio" data-v="solo">Один</button>
+      <button type="button" role="radio" data-v="split">Один экран</button>
+      <button type="button" role="radio" data-v="net">По сети</button>
+    </div>
+    <div id="p-solo" class="pane">
+      <div class="line"><span>Соперники</span><div class="seg small" id="bots" role="radiogroup" aria-label="Соперники"><button type="button" role="radio" data-v="0">0</button><button type="button" role="radio" data-v="1">1</button><button type="button" role="radio" data-v="2">2</button><button type="button" role="radio" data-v="3">3</button></div></div>
+    </div>
+    <div id="p-split" class="pane" hidden><ul id="seats"></ul><button id="add-seat" class="quiet" type="button">Добавить игрока</button><p id="seat-note"></p></div>
+    <div id="p-net" class="pane" hidden>
+      <label class="line" for="name"><span>Имя</span><input id="name" maxlength="16" autocomplete="off" spellcheck="false"></label>
+      <div class="line"><label for="code">Код комнаты</label><span class="join"><input id="code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD"><button id="join" class="quiet" type="button">Войти</button></span></div>
+      <p id="net-note">Создай комнату и отправь друзьям код — они открывают эту же страницу и входят, до четырёх кошек на дереве.</p>
+    </div>
+    <div class="line"><span>Сложность</span><div class="seg small" id="hard" role="radiogroup" aria-label="Сложность"><button type="button" role="radio" data-v="easy">Котёнок</button><button type="button" role="radio" data-v="hard">Охотник</button></div></div>
+    <button id="play" type="button">На дерево</button>
+    <p class="foot"><button id="open-help" class="link" type="button">Управление</button><button id="open-set" class="link" type="button">Настройки</button></p>
+  </section>
+</main>
+
+<dialog id="pause" aria-label="Пауза">
+  <h2>Пауза</h2>
+  <button id="resume" class="big" type="button">Продолжить</button>
+  <button id="p-help" class="quiet" type="button">Управление</button>
+  <button id="p-set" class="quiet" type="button">Настройки</button>
+  <button id="leave" class="quiet" type="button">Выйти в меню</button>
+</dialog>
+
+<dialog id="settings" aria-label="Настройки">
+  <h2>Настройки</h2>
+  <label class="line" for="quality"><span>Графика</span><select id="quality"><option value="auto">Сама подстроится</option><option value="low">Быстрая</option><option value="mid">Средняя</option><option value="high">Высокая</option><option value="ultra">Предельная</option></select></label>
+  <label class="line" for="volume"><span>Звук</span><input id="volume" type="range" min="0" max="100" step="5"></label>
+  <label class="line" for="sens"><span>Скорость камеры</span><input id="sens" type="range" min="30" max="220" step="10"></label>
+  <p id="set-note"></p>
+  <button class="big close" type="button">Готово</button>
+</dialog>
+
+<dialog id="help" aria-label="Управление">
+  <h2>Управление</h2>
+  <div id="keys"></div>
+  <ul class="rules">
+    <li>Подойди к стволу и держи вперёд — кошка полезет сама. Боком можно обойти ствол.</li>
+    <li>На тонкой ветке следи за дугой внизу: наклоняйся против крена. Порыв ветра качает сильнее.</li>
+    <li>Сорвалась — успей нажать «Когти», и она повиснет. Прыжок подтянет обратно.</li>
+    <li>Голубь слышит шаги. Красться медленнее, зато он не вспорхнет.</li>
+    <li>Ветки гнутся под весом. Сухие, серые, без листьев — ломаются первыми.</li>
+  </ul>
+  <button class="big close" type="button">Понятно</button>
+</dialog>
+
+<dialog id="result" aria-label="Итог">
+  <h2 id="r-title"></h2>
+  <ol id="r-list"></ol>
+  <button id="again" class="big" type="button">Ещё раз</button>
+  <button id="r-leave" class="quiet" type="button">Выйти в меню</button>
+</dialog>
+
+<div id="load"><h1>Хвост трубой</h1><div id="bar"><i></i></div><p id="load-text">Расчёсываем кошек…</p></div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,189 @@
+// The page around the game: menu, windows, devices, rooms, pause, results and the frame loop.
+import * as THREE from 'three';
+import { stats, clamp } from './core.js';
+import * as A from './assets.js';
+import { Game, TIERS, levelSpec } from './game.js';
+import { CATS, CAT_KEYS, prepare } from './cat.js';
+import { Hud, TINT } from './hud.js';
+import { Sync } from './sync.js';
+import { connect, makeCode, cleanCode, cleanName } from './net.js';
+import { bindCanvas, bindTouch, unlock, flush, hit, padCount, touch, mouse } from './input.js';
+import * as audio from './audio.js';
+
+const $ = id => document.getElementById(id), wait = ms => new Promise(f => setTimeout(f, ms));
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ---------------------------------------------------------------- what the player chose, kept between visits
+const S = { cat: 'ginger', mode: 'solo', bots: 1, hard: 'easy', name: '', code: '', quality: 'auto', volume: 80, sens: 100, seats: [{ key: 'ginger', dev: 'kbm' }, { key: 'siamese', dev: 'kb2' }], seen: {} };
+try { Object.assign(S, JSON.parse(localStorage.getItem('cats') || '{}')); } catch { }
+const tidy = () => {
+  if (!CATS[S.cat]) S.cat = 'ginger'; if (!['solo', 'split', 'net'].includes(S.mode)) S.mode = 'solo'; S.bots = clamp(S.bots | 0, 0, 3); S.name = cleanName(S.name); S.code = cleanCode(S.code);
+  if (!Array.isArray(S.seats) || S.seats.length < 2) S.seats = [{ key: 'ginger', dev: 'kbm' }, { key: 'siamese', dev: 'kb2' }]; S.seats = S.seats.slice(0, 4).map(s => ({ key: CATS[s?.key] ? s.key : 'ginger', dev: String(s?.dev || 'kbm') })); if (!S.seen || typeof S.seen !== 'object') S.seen = {};
+};
+const save = () => { try { localStorage.setItem('cats', JSON.stringify(S)); } catch { } };
+
+// ---------------------------------------------------------------- renderer, quality
+const canvas = $('view'); let renderer = null, game = null, hud = null, tier = 'mid', dpr = 1, state = 'load', sync = null, run = null, sitter = null, busy = false, menuSeed = 21;
+function guess() {
+  const gl = renderer.getContext(), e = gl.getExtension('WEBGL_debug_renderer_info'), n = String(e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
+  if (/swiftshader|llvmpipe|software|basic render/i.test(n)) return 'low';
+  if (matchMedia('(pointer: coarse)').matches) return /adreno[^0-9]*(7[3-9]\d|8\d\d)|apple|mali-g[67]1\d|immortalis|xclipse 9/i.test(n) ? 'mid' : 'low';
+  return /nvidia|geforce|rtx|radeon (rx|pro)|apple m\d|arc/i.test(n) ? 'high' : 'mid';
+}
+const quality = () => { tier = TIERS[S.quality] ? S.quality : guess(); return { ...TIERS[tier] }; };
+const pace = { t: 0, n: 0, calm: 0, lite: 0 };
+/** keep it smooth: first fewer pixels, then fewer lens effects, then a thinner coat */
+function adapt(dt) {
+  if (dt > .25 || document.hidden) return; pace.t += dt; pace.n++; if (pace.t < 1.4) return; const ms = pace.t / pace.n * 1000; pace.t = pace.n = 0; pace.ms = ms;
+  if (ms > 27 && game.res > .55) { game.res = Math.max(.55, game.res - (ms > 45 ? .2 : .1)); pace.calm = 0; }
+  else if (ms > 34 && S.quality === 'auto' && pace.lite < 3) { pace.lite++; const q = game.q; if (pace.lite === 1) { q.dof = q.ao = q.vol = false; } if (pace.lite === 2) { q.hair *= .55; for (const p of game.players) p.cat.q.hair = q.hair; q.every = Math.max(q.every, 3); } if (pace.lite === 3) { for (const p of game.players) p.cat.nShell = Math.min(p.cat.nShell, 4); q.every = 4; } }
+  else if (ms < 18.5 && game.res < 1 && ++pace.calm > 5) { game.res = Math.min(1, game.res + .1); pace.calm = 0; } else if (ms >= 18.5) pace.calm = 0;
+}
+function resize() { const w = innerWidth, h = innerHeight; if (!w || !h) return; dpr = Math.min(devicePixelRatio || 1, game.q.px * (touch.on ? 1.25 : 1)); renderer.setPixelRatio(1); renderer.setSize(Math.round(w * dpr), Math.round(h * dpr), false); hud.resize(w, h, Math.min(devicePixelRatio || 1, 2)); layout(); }
+function layout() {
+  const w = innerWidth, h = innerHeight, n = game.views.length, wide = w > h * 1.05, F = Math.round;
+  const cells = n < 2 ? [[0, 0, 1, 1]] : n === 2 ? wide ? [[0, 0, .5, 1], [.5, 0, .5, 1]] : [[0, 0, 1, .5], [0, .5, 1, .5]] : n === 3 ? [[0, 0, .5, .5], [.5, 0, .5, .5], [0, .5, 1, .5]] : [[0, 0, .5, .5], [.5, 0, .5, .5], [0, .5, .5, .5], [.5, .5, .5, .5]];
+  game.views.forEach((v, i) => { const [x, y, a, b] = cells[i]; v.css = { x: x * w, y: y * h, w: a * w, h: b * h }; v.rect = { x: F(x * w * dpr), y: F((1 - y - b) * h * dpr), w: F(a * w * dpr), h: F(b * h * dpr) }; });
+  if (game.menu && game.views[0]) { const low = h < 520, tall = !wide && w <= 760; game.views[0].shot = tall ? { yaw: .72, el: .05, dist: 1.05, sx: 0, sy: -.24, body: .30 } : { yaw: .72, el: .04, dist: low ? 1.25 : 1.32, sx: w > 760 ? -.17 : -.2, sy: -.05, body: .40 }; }
+}
+
+// ---------------------------------------------------------------- menu
+const radio = (box, value, pick) => { for (const b of box.querySelectorAll('button')) { b.setAttribute('aria-checked', String(b.dataset.v === String(value))); b.tabIndex = b.dataset.v === String(value) ? 0 : -1; if (!b.onclick) { b.onclick = () => pick(b.dataset.v); b.onkeydown = e => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return; e.preventDefault(); const l = [...box.children], q = l[(l.indexOf(b) + d + l.length) % l.length]; q.focus(); q.click(); }; } } };
+const DEV = { kbm: 'WASD и мышь', kb2: 'Стрелки и Enter', pad0: 'Геймпад 1', pad1: 'Геймпад 2', pad2: 'Геймпад 3', pad3: 'Геймпад 4' };
+const devOK = d => d.startsWith('pad') ? +d.slice(3) < padCount() : !touch.on || matchMedia('(any-pointer: fine)').matches;
+function paint() {
+  tidy(); const c = CATS[S.cat]; $('cat-name').textContent = c.name; $('cat-trait').textContent = `${c.trait} · ${c.breed.toLowerCase()}`; $('cat-bio').textContent = c.bio;
+  $('cat-stats').replaceChildren(...Object.entries(c.stars).map(([k, n]) => { const d = document.createElement('div'), t = document.createElement('dt'), v = document.createElement('dd'); t.textContent = k[0].toUpperCase() + k.slice(1); v.setAttribute('aria-label', `${n} из 5`); for (let i = 0; i < 5; i++) { const o = document.createElement('i'); if (i < n) o.className = 'on'; v.append(o); } d.append(t, v); return d; }));
+  radio($('mode'), S.mode, v => { S.mode = v; paint(); }); radio($('bots'), S.bots, v => { S.bots = +v; paint(); }); radio($('hard'), S.hard, v => { S.hard = v; paint(); }); for (const m of ['solo', 'split', 'net']) $('p-' + m).hidden = S.mode !== m;
+  $('play').textContent = busy ? 'Минутку…' : S.mode === 'net' ? 'Создать комнату' : 'На дерево'; $('play').disabled = busy; $('name').placeholder = c.name; if (document.activeElement !== $('name')) $('name').value = S.name; if (document.activeElement !== $('code')) $('code').value = S.code; seats(); save();
+}
+function seats() {
+  const opt = (v, t, on) => { const o = document.createElement('option'); o.value = v; o.textContent = t; o.selected = on; return o; };
+  $('seats').replaceChildren(...S.seats.map((s, i) => { const li = document.createElement('li'), dot = document.createElement('i'), cat = document.createElement('select'), dev = document.createElement('select'), del = document.createElement('button'); dot.style.background = TINT[s.key]; cat.setAttribute('aria-label', `Кошка игрока ${i + 1}`); dev.setAttribute('aria-label', `Управление игрока ${i + 1}`); cat.append(...CAT_KEYS.map(k => opt(k, CATS[k].name, k === s.key))); dev.append(...Object.entries(DEV).map(([k, t]) => opt(k, devOK(k) ? t : t + ' — нет', k === s.dev))); cat.onchange = () => { s.key = cat.value; paint(); }; dev.onchange = () => { const o = S.seats.find(q => q !== s && q.dev === dev.value); if (o) o.dev = s.dev; s.dev = dev.value; paint(); }; del.type = 'button'; del.textContent = '×'; del.setAttribute('aria-label', `Убрать игрока ${i + 1}`); del.disabled = S.seats.length < 3; del.onclick = () => { S.seats.splice(i, 1); paint(); }; li.append(dot, cat, dev, del); return li; }));
+  $('add-seat').hidden = S.seats.length > 3; const bad = S.seats.filter(s => !devOK(s.dev)); $('seat-note').textContent = bad.length ? `Не подключено: ${bad.map(s => DEV[s.dev].toLowerCase()).join(', ')}. Подключи и нажми на нём любую кнопку.` : S.seats.length < 4 ? 'Для третьего и четвёртого игрока нужны геймпады.' : '';
+}
+$('add-seat').onclick = () => { const used = S.seats.map(s => s.dev), dev = Object.keys(DEV).sort((a, b) => devOK(b) - devOK(a)).find(d => !used.includes(d)) || 'pad0', key = CAT_KEYS.find(k => !S.seats.some(s => s.key === k)) || 'ginger'; S.seats.push({ key, dev }); paint(); };
+let swapping = null;
+async function turn(d) { // next cat takes the branch
+  S.cat = CAT_KEYS[(CAT_KEYS.indexOf(S.cat) + d + 4) % 4]; paint(); audio.start(); if (swapping) return; swapping = (async () => { try { while (sitter && sitter.key !== S.cat && state === 'menu') { const key = S.cat, b = sitter.b, s = sitter.s; await A.cat(key); await prepare(key, game.q); await game.recast(sitter, key); Object.assign(sitter, { b, s, mode: 'limb', dir: 1, x: 0, xv: 0, v: 0 }); sitter.anchors(1); game.fx('land', sitter.F.p, .4, sitter); game.fx('rustle', sitter.F.p, .5); setTimeout(() => state === 'menu' && audio.play('meow', sitter.F.p, .8, CATS[key].voice), 350); } } finally { swapping = null; } })();
+}
+$('prev').onclick = () => turn(-1); $('next').onclick = () => turn(1);
+$('name').oninput = e => { S.name = cleanName(e.target.value); save(); }; $('code').oninput = e => { S.code = cleanCode(e.target.value); save(); }; $('code').onkeydown = e => { if (e.key === 'Enter') $('join').click(); };
+$('join').onclick = () => { if (S.code.length < 3) return note('Введи код, который прислал друг.', true); start({ mode: 'net', code: S.code }); };
+$('play').onclick = () => start({ mode: S.mode, code: S.mode === 'net' ? makeCode() : '' });
+const note = (t, bad) => { $('net-note').textContent = t; $('net-note').classList.toggle('bad', !!bad); };
+
+// drag the menu picture: turn around the cat, flick to change it
+{ let x0 = null, lx = 0; const m = $('menu'); m.addEventListener('pointerdown', e => { if (e.target.closest('button,input,select,#how')) return; x0 = lx = e.clientX; }); addEventListener('pointermove', e => { if (x0 === null || state !== 'menu') return; const v = game.views[0]; if (v) v.drag = clamp((v.drag || 0) - (e.clientX - lx) * .006, -2.4, 2.4); lx = e.clientX; }); addEventListener('pointerup', () => { x0 = null; }); }
+
+async function toMenu() {
+  state = 'menu'; sync?.close(); sync = null; run = null; unlock(); for (const d of document.querySelectorAll('dialog[open]')) d.close(); hideAll(); if (location.hash.startsWith('#room-')) history.replaceState(null, '', location.pathname + location.search);
+  document.body.classList.add('dark'); await wait(stats.done && !document.body.classList.contains('loading') ? 420 : 0); game.menu = true; game.host = true; game.frozen = false; game.scaleT = game.slow = 1; game.zoomT = 0; game.clearCast(); await game.build(1, menuSeed);
+  await A.cat(S.cat); sitter = await game.addPlayer({ key: S.cat, kind: 'menu', name: CATS[S.cat].name, id: 'menu' }); game.pose(sitter); game.addView(sitter, 'none'); layout(); $('menu').hidden = false; paint(); await wait(60); document.body.classList.remove('dark');
+}
+const hideAll = () => { $('menu').hidden = $('pads').hidden = $('corner').hidden = $('banner').hidden = $('tip').hidden = true; hud?.clear(); };
+
+// ---------------------------------------------------------------- a match
+const seedNow = () => 1 + Math.floor(Math.random() * 2e9);
+async function start(o) {
+  if (busy) return; busy = true; audio.start(); audio.volume(S.volume / 100); note(o.mode === 'net' ? 'Подключаемся…' : $('net-note').textContent); paint(); let link = null;
+  try {
+    if (o.mode === 'split' && S.seats.some(s => !devOK(s.dev))) { S.mode = 'split'; return; }
+    if (o.mode === 'net') { link = await connect(o.code); if (link === 'full') return note('В этой комнате уже четыре кошки.', true); if (!link) return note('Не получилось подключиться. Если страница открыта не из Claude, запусти сервер из папки server.', true); note(link.local ? 'Сеть недоступна: увидят друг друга только вкладки этого браузера.' : 'Создай комнату и отправь друзьям код — они открывают эту же страницу и входят, до четырёх кошек на дереве.', link.local); }
+    await swapping; document.body.classList.add('dark'); await wait(420); state = 'play'; hideAll(); sitter = null; game.menu = false; game.clearCast(); game.seed = 0; game.phase = 'none'; game.easy = S.hard !== 'hard'; game.goal = 5; game.host = o.mode !== 'net'; run = { ...o, t: 0 };
+    if (o.mode === 'net') {
+      S.code = o.code; S.mode = 'net'; const me = { key: S.cat, name: S.name || CATS[S.cat].name }; me.player = await game.addPlayer({ key: me.key, name: me.name, kind: 'local', id: link.id, slot: Math.random() * 6 | 0 }); game.addView(me.player, 'all');
+      sync = new Sync(game, link, me, { level: (l, s) => level(l, s || seedNow()), over: () => results(), full: () => { toMenu(); note('В этой комнате уже четыре кошки.', true); }, lost: () => toast('Связь пропала — играешь без друзей'), people: (p, on) => { toast(on ? `На дереве ${p.name}` : `Кошка ушла: ${p.name}`); tag(); } });
+      try { history.replaceState(null, '', '#room-' + o.code); } catch { } $('room-tag').hidden = false; tag();
+    } else {
+      $('room-tag').hidden = true; if (o.mode === 'solo') { const p = await game.addPlayer({ key: S.cat, name: S.name || CATS[S.cat].name, kind: 'local', id: 'p0', slot: 0 }); game.addView(p, 'all'); const rest = CAT_KEYS.filter(k => k !== S.cat); for (let i = 0; i < S.bots; i++) await game.addPlayer({ key: rest[i], name: CATS[rest[i]].name, kind: 'bot', id: 'b' + i, slot: i + 1, skill: game.easy ? .45 + .1 * i : .85 + .05 * i }); }
+      else for (const [i, s] of S.seats.entries()) { const twin = S.seats.filter((q, j) => j < i && q.key === s.key).length, p = await game.addPlayer({ key: s.key, name: CATS[s.key].name + (twin ? ' ' + (twin + 1) : ''), kind: 'local', id: 'p' + i, slot: i }); game.addView(p, s.dev); }
+      if (o.f) for (const p of game.players) p.feathers = o.f[p.id] || 0; await level(o.level || 1, o.seed || seedNow());
+    }
+    $('corner').hidden = false; pads();
+  } catch (e) { console.error(e); toast('Что-то сломалось: ' + (e.message || e)); await toMenu(); } finally { busy = false; paint(); }
+}
+const tag = () => { const b = $('room-tag'); if (run?.mode === 'net') b.textContent = `Код ${run.code} · ${game.players.length} из 4`; };
+$('room-tag').onclick = async () => { const t = run?.code || ''; try { await navigator.clipboard.writeText(t); toast('Код скопирован: ' + t); } catch { toast('Код комнаты: ' + t); } };
+let building = Promise.resolve();
+function level(n, seed) { // one tree after another, behind a short blackout
+  return building = building.catch(() => { }).then(async () => {
+    document.body.classList.add('dark'); await wait(game.phase === 'none' ? 0 : 420); if ($('result').open) $('result').close(); const s = await game.build(n, seed); if (state !== 'play') return; layout(); for (const v of game.views) v.intro = calm ? 0 : 1; pace.t = pace.n = 0; await wait(80); document.body.classList.remove('dark'); banner(s.name, `Уровень ${n} · ${s.tree.toLowerCase()}`); tag();
+  });
+}
+function banner(a, b) { const e = $('banner'); e.hidden = true; void e.offsetWidth; e.children[0].textContent = a; e.children[1].textContent = b; e.hidden = false; clearTimeout(banner.t); banner.t = setTimeout(() => { e.hidden = true; }, 4200); }
+function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2600); }
+const meters = h => h.toFixed(1).replace('.', ',') + ' м';
+function onEvent(k, d) {
+  if (state !== 'play') return; const mine = p => game.views.some(v => v.p === p), solo = game.views.length === 1;
+  if (k === 'catch') toast(mine(d) && solo ? 'Есть! Голубь в лапах' : `Голубь пойман: ${d.name}`);
+  if (k === 'snap' && mine(d)) toast('Ветка сломалась'); if (k === 'fell' && mine(d.p) && d.h > 1.6) toast(`${meters(d.h)} вниз — и на четыре лапы`);
+  if (k === 'swat' && (mine(d.x) || mine(d.y))) toast(`${d.x.name}: лапой по соседу`);
+  if (k === 'next') { if (game.players.some(p => p.feathers >= game.goal)) { game.phase = 'over'; results(); } else level(game.level + 1, seedNow()); }
+}
+function results() {
+  const L = [...game.players].sort((a, b) => b.feathers - a.feathers); unlock(); $('r-title').textContent = L.length > 1 ? `Победа: ${L[0].name}` : 'Пять перьев!'; $('r-list').replaceChildren(...L.map(p => { const li = document.createElement('li'), i = document.createElement('i'), n = document.createElement('span'), s = document.createElement('small'), b = document.createElement('b'); i.style.background = TINT[p.key]; n.textContent = p.name; const f = p.falls || 0; s.textContent = p.kind === 'remote' ? '' : f ? `падений: ${f}` : 'ни одного падения'; b.textContent = p.feathers; li.append(i, n, s, b); return li; }));
+  const boss = !sync || sync.host; $('again').disabled = !boss; $('again').textContent = boss ? 'Ещё раз' : 'Ждём хозяина комнаты'; if (!$('result').open) $('result').showModal();
+}
+$('again').onclick = () => { for (const p of game.players) { p.feathers = 0; p.falls = 0; } run.t = 0; $('result').close(); level(1, seedNow()); };
+$('r-leave').onclick = $('leave').onclick = () => toMenu();
+
+// ---------------------------------------------------------------- pause, settings, help
+const paused = () => $('pause').open || $('settings').open || $('help').open;
+function pause() { if (state !== 'play' || paused() || $('result').open || document.body.classList.contains('dark')) return; unlock(); $('pause').showModal(); }
+$('menu-btn').onclick = pause; $('resume').onclick = () => $('pause').close(); bindCanvas.unlock = () => { if (state === 'play') pause(); };
+document.addEventListener('visibilitychange', () => { if (document.hidden && !sync) pause(); }); addEventListener('gamepadconnected', () => state === 'menu' && paint()); addEventListener('gamepaddisconnected', () => state === 'menu' && paint());
+$('open-set').onclick = $('p-set').onclick = () => { $('quality').value = S.quality; $('volume').value = S.volume; $('sens').value = S.sens; setNote(); $('settings').showModal(); };
+const NAMES = { low: 'быстрая', mid: 'средняя', high: 'высокая', ultra: 'предельная' }; const setNote = () => { $('set-note').textContent = S.quality === 'auto' ? `Сейчас ${NAMES[tier]}. Если станет дёргаться, картинка сама упростится.` : state === 'play' ? 'Дерево и шерсть обновятся на следующем уровне.' : ''; };
+$('quality').onchange = async e => { S.quality = e.target.value; save(); pace.lite = 0; game.res = 1; game.setQuality(quality()); setNote(); resize(); if (state === 'menu') { $('settings').close(); await toMenu(); } };
+$('volume').oninput = e => { S.volume = +e.target.value; audio.start(); audio.volume(S.volume / 100); save(); }; $('sens').oninput = e => { S.sens = +e.target.value; game.sens = S.sens / 100; save(); };
+const HELP = [['', 'Клавиатура 1', 'Клавиатура 2', 'Геймпад', 'Экран'], ['Идти, лезть, держать равновесие', 'W A S D', 'Стрелки', 'Левый стик', 'Левый стик'], ['Прыжок', 'Пробел', 'Enter', 'A', 'Прыжок'], ['Когти: вцепиться, ударить', 'E или клик', '/', 'X, R2', 'Когти'], ['Красться', 'Shift', 'Правый Shift', 'B, L2', 'Красться'], ['Мяукнуть', 'Q', 'Точка', 'Y', 'Мяу'], ['Осмотреться', 'Мышь', '—', 'Правый стик', 'Палец справа']];
+$('open-help').onclick = $('p-help').onclick = () => { const cols = touch.on ? [0, 4, 3] : [0, 1, 2, 3], t = document.createElement('table'); HELP.forEach((r, i) => { const tr = t.insertRow(); for (const c of cols) { const x = document.createElement(i && c ? 'td' : 'th'); x.textContent = r[c]; tr.append(x); } }); $('keys').replaceChildren(t); $('help').showModal(); };
+for (const b of document.querySelectorAll('dialog .close')) b.onclick = () => b.closest('dialog').close(); for (const d of document.querySelectorAll('dialog')) d.addEventListener('click', e => { if (e.target === d && d.id !== 'result') d.close(); }); $('result').addEventListener('cancel', e => e.preventDefault());
+
+// ---------------------------------------------------------------- first-time hints, each shown until it has been done once
+const T = (pc, ph) => touch.on ? ph : pc;
+const TIPS = [
+  ['go', p => p.mode === 'ground' && game.levelT > 2.6, () => T('W — вперёд, прямо в ствол. Дальше кошка полезет сама', 'Веди стик вперёд, прямо в ствол. Дальше кошка полезет сама'), p => p.mode === 'climb'],
+  ['up', p => p.mode === 'climb' && p.t - p.modeT > .8, () => T('Держи W. A и D — вокруг ствола. На ветку кошка выберется сама', 'Держи вперёд, вбок — вокруг ствола. На ветку кошка выберется сама'), p => p.mode === 'limb'],
+  ['bal', p => p.mode === 'limb' && p.thin > .3, () => T('Тонко! Клонит вправо — жми A, влево — D', 'Тонко! Веди стик против наклона'), (p, t) => t > 3.5 && p.mode === 'limb' && Math.abs(p.x) < .3],
+  ['jump', p => p.mode === 'limb' && p.target && !p.target.prey && p.t - p.modeT > 2, () => T('Светлая метка — куда допрыгнет. Пробел', 'Светлая метка — куда допрыгнет. Жми «Прыжок»'), p => p.mode === 'air' && p.air?.tgt],
+  ['sneak', p => p.mode === 'limb' && game.pigeon.landed && p.preyD < 2.6, () => T('Голубь близко. Shift — красться, он слышит шаги', 'Голубь близко. «Красться» — он слышит шаги'), (p, t) => p.crouch > .6 && t > 1.2],
+  ['pounce', p => p.target?.prey && p.mode !== 'air', () => T('Достанешь! Пробел', 'Достанешь! «Прыжок»'), p => p.mode === 'air'],
+];
+const tip = { k: null, t: 0, gap: 0 };
+function tips(dt) {
+  const e = $('tip'), v = game.views.length === 1 && state === 'play' && game.phase === 'play' ? game.views[0] : null; if (!v) { e.hidden = true; tip.k = null; return; } const p = v.p; tip.gap -= dt;
+  e.classList.toggle('up', p.mode === 'limb' || p.mode === 'hang'); if (tip.k) { tip.t += dt; const [k, on, , done] = tip.k; if (done(p, tip.t)) { S.seen[k] = 1; save(); } if (S.seen[k] ? tip.t > .6 : !on(p) && tip.t > 1.5) { tip.k = null; e.hidden = true; tip.gap = .8; } return; }
+  if (tip.gap > 0) return; tip.k = TIPS.find(([k, on]) => !S.seen[k] && on(p)) || null; if (tip.k) { tip.t = 0; e.textContent = tip.k[2](); e.hidden = false; }
+}
+
+// ---------------------------------------------------------------- touch
+const pads = () => { const on = touch.on && state === 'play' && game.views.length === 1; $('pads').hidden = !on; hud.touch = on; };
+addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && !touch.on) { touch.on = true; pads(); } }, true); addEventListener('keydown', () => { if (touch.on && state === 'play' && matchMedia('(any-pointer: fine)').matches) { touch.on = false; pads(); } });
+
+// ---------------------------------------------------------------- frame loop
+let last = 0, shown = 0;
+function frame(now) {
+  requestAnimationFrame(frame); const dt = Math.min(.1, (now - last) / 1000 || 0); adapt((now - last) / 1000 || 0); last = now; if (!game?.tree) return;
+  if (state === 'play' && hit('Escape')) pause(); const hold = state === 'play' && (paused() || $('result').open); if (hold && !sync) { flush(); return; }
+  game.frozen = hold; game.mouseLook = mouse.locked; if (game.phase !== 'load') game.tick(dt); flush(); if (sync) sync.tick(dt); if (run) run.t += dt; if (game.phase === 'load' || !game.views.length) return;
+  game.render(renderer.domElement.width, renderer.domElement.height); shown++; if (state === 'play') { hud.draw(game, dt); tips(dt); }
+}
+
+async function boot(old) {
+  try {
+    if (old?.S) Object.assign(S, old.S); tidy(); const room = /^#room-([a-z0-9]{3,6})$/i.exec(location.hash); if (room) { S.code = cleanCode(room[1]); S.mode = 'net'; }
+    stats.on = () => { $('bar').firstElementChild.style.width = Math.round(100 * stats.done / Math.max(stats.total, 26)) + '%'; };
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); canvas.addEventListener('webglcontextlost', () => { $('load-text').textContent = 'Видеокарта сбросила картинку. Обнови страницу.'; document.body.classList.add('loading'); });
+    game = new Game(renderer, quality()); game.sens = S.sens / 100; game.events = onEvent; hud = new Hud($('hud')); hud.keys = { all: { l: 'A', r: 'D', jump: 'Пробел' }, kbm: { l: 'A', r: 'D', jump: 'Пробел' }, kb2: { l: '', r: '', jump: 'Enter' }, pad0: { jump: 'A' }, pad1: { jump: 'A' }, pad2: { jump: 'A' }, pad3: { jump: 'A' } };
+    bindCanvas(canvas, () => state === 'play' && game.views.some(v => v.dev === 'all' || v.dev === 'kbm') && !touch.on); bindTouch($('pads'), $('stick'), $('stick').firstElementChild, { jump: $('b-jump'), claw: $('b-claw'), crouch: $('b-crouch'), meow: $('b-meow') });
+    await Promise.all([game.init(), A.cat(S.cat), document.fonts.load('700 20px Unbounded', 'Кот'), document.fonts.load('600 16px Onest', 'Кот')]); addEventListener('resize', resize); requestAnimationFrame(frame); resize(); await toMenu(); resize();
+    while (shown < 3) await wait(30); document.body.classList.remove('loading');
+    if (old?.run) { if (old.run.mode === 'net') await start({ mode: 'net', code: cleanCode(old.run.code) }); else { S.mode = old.run.mode; await start(old.run); pause(); } }
+    for (const k of CAT_KEYS) { await wait(900); if (state === 'menu') { await A.cat(k); await prepare(k, game.q); } }
+  } catch (e) { console.error(e); document.body.classList.add('loading'); $('load-text').textContent = /webgl/i.test(e.message || '') ? 'Браузеру не хватает WebGL 2. Обнови его или включи аппаратное ускорение.' : 'Не загрузилось: ' + (e.message || e) + '. Обнови страницу.'; }
+}
+if (/[?&]debug\b/.test(location.search)) window.__cats = { get game() { return game; }, get sync() { return sync; }, get state() { return state; }, S, start, level, toMenu, pace };
+const hot = window.claude?.hot; hot?.snapshot?.(() => ({ S, run: run && state === 'play' ? { mode: run.mode, code: run.code, level: game.level, seed: game.seed, f: Object.fromEntries(game.players.map(p => [p.id, p.feathers])) } : null }));
+if (hot?.ready) hot.ready(boot); else boot(hot?.data);
