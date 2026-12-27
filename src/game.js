@@ -61,7 +61,8 @@ export class View {
   }
   /** the angle nearest to straight behind from which the cat is in view and nothing thick fills the frame; the present one is kept until another is clearly better */
   solve() {
-    const o0 = this.offT, e0 = this.offET; let best = this.first ? -9 : this.rate(o0, e0, -9) + (this.held > 0 ? .30 : .12), bo = o0, be = e0; for (const e of TILT) for (const o of TURN) { if (o === o0 && e === e0) continue; const c = this.first ? 0 : Math.abs(o - o0) * .10 + Math.abs(e - e0) * .10, sc = this.rate(o, e, best + c) - c; if (sc > best) { best = sc; bo = o; be = e; } }
+    const gr = this.p.mode === 'ground', turn = gr ? AHEAD : TURN; if (this.p.mode === 'air' && !this.first) return; /* on the ground forward follows the lens, so the lens stays straight behind; a leap keeps its frame */
+    if (gr) this.offT = 0; const o0 = this.offT, e0 = this.offET; let best = this.first ? -9 : this.rate(o0, e0, -9) + (this.held > 0 ? .30 : .12), bo = o0, be = e0; for (const e of TILT) for (const o of turn) { if (o === o0 && e === e0) continue; const c = this.first ? 0 : Math.abs(o - o0) * .10 + Math.abs(e - e0) * .10, sc = this.rate(o, e, best + c) - c; if (sc > best) { best = sc; bo = o; be = e; } }
     if (bo !== o0 || be !== e0) { this.offT = bo; this.offET = be; this.held = .7; }
   }
   out(p, r) { const T = this.g.tree, B = this.big; if (B.length) for (let i = 0; i < 3; i++) { const d = T.sdf(p, B); if (d > r - .002) return; T.grad(p, B, t5); p.addScaledVector(t5, r - d); } }
@@ -74,7 +75,7 @@ export class View {
   update(dt) {
     if (this.g.menu && this.shot) return this.portrait(dt); if (this.cam.view) { this.cam.clearViewOffset(); this.focus = 0; this.aperture = undefined; }
     const p = this.p, g = this.g, T = g.tree, m = p.mode; this.idle += dt; const c = p.center(t1); c.y += m === 'hang' ? .02 : .085; if (this.first) this.piv.copy(c); else { this.piv.x = damp(this.piv.x, c.x, 13, dt); this.piv.z = damp(this.piv.z, c.z, 13, dt); this.piv.y = damp(this.piv.y, c.y, 9, dt); }
-    this.push *= Math.exp(-4 * dt); this.held = (this.held || 0) - dt; const [far, tilt] = FRAME[m] || FRAME.ground, fresh = p.t - (p.modeT || 0), S = p.rig?.S || 1; this.dist = this.first ? far * this.zm : damp(this.dist, far * this.zm * (.6 + .4 * S), m === 'air' ? 3.5 : 2.2, dt);
+    this.push *= Math.exp(-4 * dt); this.held = (this.held || 0) - dt; const [far0, tilt] = FRAME[m] || FRAME.ground, far = far0 * lerp(.76, 1, clamp((this.rect.w / this.rect.h - .5) / .6)), fresh = p.t - (p.modeT || 0), S = p.rig?.S || 1; this.dist = this.first ? far * this.zm : damp(this.dist, far * this.zm * (.6 + .4 * S), m === 'air' ? 3.5 : 2.2, dt);
     // swing in behind the cat: at once when she takes hold of the tree, later when the hand is off the mouse
     const lazy = (this.dev === 'kbm' || this.dev === 'all') && g.mouseLook ? 2.4 : .8, took = m === 'climb' || m === 'limb', turnIn = took && fresh < 1.6; let to = null, k = 3; if (m === 'climb') to = Math.atan2(-Math.cos(p.th), -Math.sin(p.th)); else if (turnIn || Math.abs(p.v) > .2 || m === 'air' && p.air?.tgt) to = m === 'limb' ? Math.atan2(p.F.t.x, p.F.t.z) : p.yaw; if (m !== this.lm) { this.lm2 = this.lm; this.lm = m; }
     /* brushing past a limb on the way up is not a reason to turn */
@@ -86,11 +87,11 @@ export class View {
     if (this.first || ++this.tick % 3 === 0) this.solve(); if (this.first) { this.vy = this.yaw + this.offT; this.ve = this.el + this.offET; this.wy = this.we = 0; } else { [this.vy, this.wy] = ease2(this.vy, this.vy + angDiff(this.vy, this.yaw + this.offT), this.wy, .40, 1.7, dt); [this.ve, this.we] = ease2(this.ve, this.el + this.offET, this.we, .42, 1.0, dt); }
     // look a little ahead of her: up the trunk, along the limb
     if (m === 'climb') t3.set(0, p.vs < -.1 ? -.20 : .30, 0); else if (m === 'limb') t3.set(p.F.t.x, p.F.t.y * .8, p.F.t.z).multiplyScalar(.20 + .12 * clamp(p.v)).add(t5.set(0, .09, 0)); else if (m === 'ground') t3.set(Math.sin(p.yaw), 0, Math.cos(p.yaw)).multiplyScalar(.24 * clamp(p.v / 1.5)).add(t5.set(0, .14, 0)); else t3.set(0, .07, 0); if (this.first) this.lead.copy(t3); else this.lead.lerp(t3, 1 - Math.exp(-2.4 * dt));
-    const yaw = this.vy, el = clamp(this.ve, -.95, 1.3); this.first = false; p.camYaw = yaw; p.camPitch = this.el; p.camHand = this.idle < .4;
+    const yaw = this.vy, el = clamp(this.ve, -.95, 1.3); this.first = false; p.camYaw = yaw; p.camBase = this.yaw; p.camPitch = this.el; p.camHand = this.idle < .4;
     /* the boom keeps its length: wood on the way opens up in the shader, so the picture never jerks closer */
     const cam = this.cam; this.at(yaw, el, this.dist, cam.position); const rad = Math.hypot(cam.position.x, cam.position.z); if (rad > 7.2) { cam.position.x *= 7.2 / rad; cam.position.z *= 7.2 / rad; } if (g.env.key === 'yard' && cam.position.z < -6.6) cam.position.z = -6.6; const gy = g.gy(cam.position.x, cam.position.z) + .10; if (cam.position.y < gy) cam.position.y = gy; this.d = cam.position.distanceTo(this.piv); if (this.tick % 2 === 0 || !this.cut) this.cutT = smooth(.12, .45, this.hidden(cam.position)); this.cut = damp(this.cut || 0, this.cutT, this.cutT > (this.cut || 0) ? 9 : 4, dt);
     this.kick = damp(this.kick, 0, 7, dt); const w = g.wind.power, T0 = g.time; cam.position.y += -this.kick * .05 + noise1(T0 * 1.9) * .0035 * w; cam.position.x += noise1(T0 * 1.6 + 7) * .0045 * w; this.roll = damp(this.roll, (m === 'limb' ? p.x * .10 : m === 'hang' ? .06 : 0) + noise1(T0 * 1.1 + 3) * .010 * w, 5, dt);
-    t2.copy(this.piv).add(this.lead); cam.up.set(0, 1, 0); cam.lookAt(t2); cam.rotateZ(this.roll);
+    t2.copy(this.piv).add(this.lead); if (this.rect.w < this.rect.h * .8) t2.y -= .10; cam.up.set(0, 1, 0); cam.lookAt(t2); cam.rotateZ(this.roll);
     let face = 0; if (this.intro > 0) face = this.opening(dt, yaw, el); const a = this.rect.w / this.rect.h, base = 50 + clamp(Math.abs(p.v) - 1.2, 0, 2) * 3 + (m === 'air' ? 5 : 0) + g.zoom * -9 - 15 * face, f = a >= 1.15 ? base : Math.min(74, 2 * Math.atan(Math.tan(base * Math.PI / 360) * 1.15 / Math.max(a, .5)) * 180 / Math.PI); cam.fov = this.fov = this.fov ? damp(this.fov, f, 5, dt) : f; cam.aspect = a; cam.updateProjectionMatrix();
     const tg = p.kind === 'local' && !g.menu && p.target && m !== 'air' ? p.target : null; p.odds = tg?.prey ? damp(p.odds || 0, g.odds(p), 9, dt) : 0; this.hint.set(p.F.p, tg ? p.spot(tg, t4) : null, dt, tg?.prey ? CHANCE.copy(COLD).lerp(AMBER, smooth(.15, .45, p.odds)).lerp(PREY, smooth(.5, .8, p.odds)) : WARM);
   }
@@ -98,7 +99,7 @@ export class View {
 /* critically damped approach with a speed limit: starts and stops softly */
 const ease2 = (x, to, v, T, max, dt) => { const w = 2 / T, k = w * dt, e = 1 / (1 + k + .48 * k * k + .235 * k * k * k), d = clamp(x - to, -max * T, max * T), g = x - d, t = (v + w * d) * dt; return [g + (d + t) * e, (v - w * t) * e]; };
 /* boom length and height angle behind the cat */
-const FRAME = { ground: [1.45, .24], climb: [1.68, .05], limb: [1.45, .32], air: [1.70, .24], hang: [1.45, .10] }, TURN = [0, .3, -.3, .6, -.6, .95, -.95, 1.35, -1.35], TILT = [0, .30, -.24, .62];
+const FRAME = { ground: [1.45, .24], climb: [1.68, .05], limb: [1.45, .32], air: [1.70, .24], hang: [1.45, .10] }, TURN = [0, .3, -.3, .6, -.6, .95, -.95, 1.35, -1.35], AHEAD = [0], TILT = [0, .30, -.24, .62];
 const LUCK = .16, CHANCE = new THREE.Color(), COLD = new THREE.Color(.45, .47, .50), AMBER = new THREE.Color(1, .78, .30), PREY = new THREE.Color(1, .36, .14), WARM = new THREE.Color(1, .92, .72);
 
 export class Game {

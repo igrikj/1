@@ -61,7 +61,7 @@ vec3 hairLight(vec3 alb,vec3 N,vec3 Tn,vec3 wp,float t,float gloss){
   vec3 Vv=normalize(cameraPosition-wp); float sh=sunShadow(wp+N*.006,.0011); float TL=dot(Tn,uSun),TV=dot(Tn,Vv); float sTL=sqrt(max(0.,1.-TL*TL)); float nl=dot(N,uSun); float fd=smoothstep(.55,1.5,length(cameraPosition-wp)); float occ=mix(mix(.30,.66,fd),1.,smoothstep(0.,.85,t)); gloss*=1.-.45*fd; float nv=max(0.,dot(N,Vv)); occ=mix(occ,max(occ,.88),pow(1.-nv,2.2));
   float dif=clamp(nl*.72+.28,0.,1.)*mix(1.,sTL,.45); vec3 H=normalize(uSun+Vv); float s1=pow(max(0.,sqrt(max(0.,1.-pow(dot(normalize(Tn+N*.10),H),2.)))),70.); float s2=pow(max(0.,sqrt(max(0.,1.-pow(dot(normalize(Tn-N*.14),H),2.)))),18.);
   float vis=smoothstep(-.25,.35,nl); vec3 spec=(vec3(.16)*s1+alb*.34*s2)*gloss*vis; float rim=pow(max(0.,dot(-Vv,uSun)),3.)*smoothstep(.25,1.,t)*pow(1.-abs(dot(N,Vv)),1.5); vec3 trans=(alb*1.6+.06)*rim*1.5;
-  vec3 amb=mix(uGnd,uSky,smoothstep(-1.7,.7,N.y)); amb=mix(vec3(dot(amb,vec3(.3,.55,.15))),amb,.42); float fr=pow(1.-nv,3.); amb*=(1.+.34*dot(N,uSun))*mix(1.16,.86,nv*nv); return uSunCol*sh*((alb*dif*occ)*.3183*1.12+spec*occ*.42+trans*.3183)+amb*(alb*occ*(.98)+fr*.045*occ);
+  vec3 amb=mix(uGnd,uSky,smoothstep(-1.7,.7,N.y)); amb=mix(vec3(dot(amb,vec3(.3,.55,.15))),amb,.42); float fr=pow(1.-nv,3.); amb*=(1.+.34*dot(N,uSun))*mix(1.16,.86,nv*nv); return uSunCol*sh*((alb*dif*occ)*.3183*1.12+spec*occ*.42+trans*.3183)+amb*(alb*occ*(.98)+fr*.045*occ)+uSky*(.10+alb*.55)*pow(1.-nv,2.)*smoothstep(1.15,1.6,length(cameraPosition-wp))*(.45+.55*sh); // from afar the coat catches the sky along its edge, so she reads against bark
 }
 `;
 

@@ -33,11 +33,11 @@ export class Player {
     if (this.coil) { if (this.mode === 'air' || this.mode === 'hang') this.coil = 0; else if ((this.coil -= dt) <= 0) { this.coil = 0; this.jump(); } } // haunches load first, then the leap
     this.weigh(dt); this.anchors(dt);
   }
-  /** On a limb the keys mean along and across it, whatever the exact angle of the camera; what a held key means does not change while it is held. */
+  /** On a limb the keys mean along and across it, whatever the exact angle of the camera; swings the camera makes on its own do not count, and what a held key means does not change while it is held. */
   steer(ml) {
-    const t = this.tree.tan(this.b, clamp(this.s, 0, this.b.len), a5); if (Math.hypot(t.x, t.z) < .25) return this.camYaw; const by = Math.atan2(t.x, t.z), H = Math.PI / 2, held = ml > .3;
-    if (!held || this.quad == null || this.camHand) { const q = angDiff(by, this.camYaw) / H; if (this.quad == null || !held || Math.abs(angDiff(this.quad * H, q * H)) > .95) this.quad = Math.round(q); }
-    else if (this.quadB !== this.b) { let best = -9; const f = this.F.t; for (let q = 0; q < 4; q++) { const y = by + q * H, wx = Math.sin(y) * this.my - Math.cos(y) * this.mx, wz = Math.cos(y) * this.my + Math.sin(y) * this.mx, sc = wx * f.x + wz * f.z + .3 * Math.cos(angDiff(y, this.camYaw)); if (sc > best) { best = sc; this.quad = q; } } }
+    const t = this.tree.tan(this.b, clamp(this.s, 0, this.b.len), a5); const cam = this.camBase ?? this.camYaw; if (Math.hypot(t.x, t.z) < .25) return this.camYaw; const by = Math.atan2(t.x, t.z), H = Math.PI / 2, held = ml > .3;
+    if (!held || this.quad == null || this.camHand) { const q = angDiff(by, cam) / H; if (this.quad == null || !held || Math.abs(angDiff(this.quad * H, q * H)) > 1.25) { const ev = 2 * Math.round(q / 2); this.quad = Math.abs(q - ev) < .76 ? ev : Math.round(q); } } /* forward and back get the wide sectors */
+    else if (this.quadB !== this.b) { let best = -9; const f = this.F.t; for (let q = 0; q < 4; q++) { const y = by + q * H, wx = Math.sin(y) * this.my - Math.cos(y) * this.mx, wz = Math.cos(y) * this.my + Math.sin(y) * this.mx, sc = wx * f.x + wz * f.z + .3 * Math.cos(angDiff(y, cam)); if (sc > best) { best = sc; this.quad = q; } } }
     this.quadB = this.b; return by + this.quad * H;
   }
   onGround(dt) {
