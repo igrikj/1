@@ -14,11 +14,11 @@ def joints(B):
     l=B['leg'];bl=B['bodyLen'];w=B['bodyW']**.6;hs=B['headS'];up=(l-1)*.150
     b=lambda x,y,z:V(x,y+up,z*bl); J={}
     J['hips']=b(0,.207,-.138); J['spine1']=b(0,.213,-.090); J['spine2']=b(0,.215,-.040); J['spine3']=b(0,.213,.010); J['chest']=b(0,.207,.058)
-    J['neck1']=b(0,.217,.098); J['neck2']=b(0,.241,.118)+V(0,.006,.0)*(B['neckL']-1)*4
-    J['head']=J['neck2']+V(0,.020,.015); J['_hc']=J['head']+V(0,.0195,.032)*(hs/1.5)**.9; c=.01*hs; hc=J['_hc']
+    J['neck1']=b(0,.217,.095); J['neck2']=b(0,.237,.112)+V(0,.006,.0)*(B['neckL']-1)*4
+    J['head']=J['neck2']+V(0,.018,.012); J['_hc']=J['head']+V(0,.0195,.032)*(hs/1.5)**.9; c=.01*hs; hc=J['_hc']
     J['jaw']=hc+V(0,-1.3,.6)*c; J['jaw_e']=hc+V(0,-2.0,2.8)*c; J['head_e']=hc+V(0,0,3.6)*c
     J['scap']=b(.026*w,.238,.052); J['shoulder']=b(.035*w,.172,.108); J['elbow']=V(.0385*w,.119*l,.060*bl); J['wrist']=V(.0365*w,.035*l,.078*bl); J['ftoe']=V(.0370*w,.012,.094*bl); J['ftoe_e']=J['ftoe']+V(0,-.002,.017)
-    J['hip']=b(.033*w,.194,-.128); J['knee']=V(.0455*w,.124*l,-.084*bl); J['hock']=V(.0400*w,.061*l,-.160*bl); J['htoe']=V(.0400*w,.012,-.134*bl); J['htoe_e']=J['htoe']+V(0,-.002,.017)
+    J['hip']=b(.033*w,.194,-.128); J['knee']=V(.0455*w,.124*l,-.084*bl); J['hock']=V(.0400*w,.0675*l,-.162*bl); J['htoe']=V(.0400*w,.012,-.134*bl); J['htoe_e']=J['htoe']+V(0,-.002,.017)
     t0=b(0,.219,-.172);L=.285*B['tail']
     for i in range(11): u=i/10; J[f'tail{i}']=t0+V(0,-.030*math.sin(u*1.5),-L*u*.985)
     return J
@@ -28,8 +28,8 @@ def frame(B,J): return J['_hc'],.01*B['headS'],2.35+1.85*B['muzzle'],B['drop']
 def torso(F,B,J):
     w=B['bodyW'];bl=B['bodyLen'];up=(B['leg']-1)*.150;be=B['belly']
     T=np.array([ # z, top, bottom, half width
-     [-.188,.216,.202,.005],[-.181,.230,.176,.022],[-.163,.2395,.156,.0365],[-.132,.2445,.145,.0445],[-.095,.2465,.137,.0460],[-.055,.2455,.129,.0470],[-.010,.2430,.122,.0485],
-     [.030,.2425,.1165,.0490],[.064,.2455,.1145,.0470],[.088,.2440,.1200,.0430],[.105,.2360,.1310,.0360],[.117,.2230,.1500,.0245],[.124,.2050,.1760,.0060]])
+     [-.188,.216,.202,.005],[-.181,.230,.176,.022],[-.163,.2395,.156,.0385],[-.132,.2445,.150,.0480],[-.095,.2465,.142,.0512],[-.055,.2455,.130,.0528],[-.010,.2430,.121,.0540],
+     [.030,.2425,.1160,.0532],[.064,.2455,.1140,.0498],[.088,.2440,.1200,.0430],[.105,.2360,.1310,.0360],[.117,.2230,.1500,.0245],[.124,.2050,.1760,.0060]])
     z=T[:,0]*bl;g=np.exp(-((T[:,0]+.02)/.07)**2)*(be-1)*.05;yt=PchipInterpolator(z,T[:,1]+up);yb=PchipInterpolator(z,T[:,2]+up-g);hw=PchipInterpolator(z,T[:,3]*w)
     sl,X,Y,Z=F.box(V(0,.2+up,z[0]),V(0,.2+up,z[-1]),.130)
     zz=np.clip(Z,z[0],z[-1]);a=hw(zz);t,b=yt(zz),yb(zz);yc=b+(t-b)*.46;h=np.where(Y>yc,t-yc,yc-b);y=Y-yc
@@ -43,9 +43,9 @@ def limbs(F,B,J):
     F.ell(e+V(0,.006,-.012),(.0090*t,.013,.011),.018)                                                   # elbow
     paw(F,ft,t,1.0)
     hi,k,h,ht=J['hip'],J['knee'],J['hock'],J['htoe']
-    F.chain([hi+V(-.004,.004,-.002),(hi+k)/2+V(.0,.002,.000),k+V(-.002,.006,-.006)],np.array([.0430,.0385,.0285])*t**.6,.034,flat=.78*w**.5)
-    F.ell((hi+k)/2+V(-.002,-.010,-.028),(.0205*w**.5,.046,.033),.030,rot('x',-22))                      # back of the thigh
-    F.chain([k+V(-.002,.008,-.008),k*.55+h*.45+V(0,.000,-.001),h+V(0,.001,.001),(h+ht)/2+V(0,0,.0),ht+V(0,.004,-.008)],np.array([.0285,.0205,.0136,.0130,.0138])*t,.022)
+    F.chain([hi+V(-.004,.004,-.002),(hi+k)/2+V(.004,.001,.003),k+V(.001,.005,-.003)],np.array([.0440,.0430,.0325])*t**.6,.030,flat=.80*w**.5)
+    F.ell((hi+k)/2+V(-.002,-.010,-.028),(.0225*w**.5,.048,.037),.028,rot('x',-22))                      # back of the thigh
+    F.chain([k+V(-.002,.008,-.008),k*.55+h*.45+V(0,.000,-.001),h+V(0,.001,.001),(h+ht)/2+V(0,0,.0),ht+V(0,.004,-.008)],np.array([.0310,.0215,.0134,.0128,.0138])*t,.020)
     F.ell(h+V(0,.004,-.005),(.0088*t,.0110,.0090),.012)                                                 # point of the hock
     paw(F,ht,t,.95)
 
@@ -58,13 +58,13 @@ def paw(F,c,t,s):
 
 def lip(ax,z,zt,md):
     """height of the lip line, head units: down from the philtrum, round under the whisker pad, up towards the corner"""
-    return -.84-md-.17*np.sin(np.clip(ax/.60,0,1)*np.pi*.5)+.12*np.clip((ax-.60)/.60,0,1)**1.4
+    return -.84-md-.21*np.sin(np.clip(ax/.60,0,1)*np.pi*.5)+.20*np.clip((ax-.60)/.60,0,1)**1.4
 
 def neck(F,B,J):
     o,c,zt,md=frame(B,J);nk=B['neck'];P=lambda x,y,z:o+V(x,y,z)*c
     # neck: short, it runs from the nape straight into the shoulders
     F.cone(J['neck1']+V(0,-.012,-.012),J['neck2']+V(0,.0,.002),.0415*nk,.0345*nk,.040)
-    F.cone(J['neck1']+V(0,-.026,.004),P(0,-1.35,-.1),.0300*nk,.0290*nk,.034)
+    F.cone(J['neck1']+V(0,-.026,.004),P(0,-1.30,.05),.0310*nk,.0300*nk,.044)
     F.cone(J['neck2'],P(0,.2,-1.0),.0330*nk,.0320*nk,.024)
 
 def head(F,B,J):
@@ -74,15 +74,15 @@ def head(F,B,J):
     # skull
     F.ell(P(0,.35,-.35),R(2.46*W,2.18,2.60),.012)
     F.ell(P(0,.86+br,.88),R(2.02*W,1.36,1.40),.014)                                     # forehead
-    F.ell(P(1.66*W,-.84,.02),R(1.36*ck,1.42*ck,1.66),.018,rot('y',-10))                 # jowls
+    F.ell(P(1.66*W,-.84,.02),R(1.42*ck,1.46*ck,1.70),.018,rot('y',-10))                 # jowls
     F.cone(P(1.55*W,-.25,1.10),P(1.75*W,-.65,.30),.90*c,1.0*c,.012)                       # cheekbone
     # muzzle
     F.cone(P(0,1.05,1.50),P(0,.02-md,zt-.46),.74*c,.50*c,.011)                           # bridge
     F.cone(P(0,-.55,1.55),P(0,-.62-md,zt-1.02),1.42*c,.80*c*mw,.016)
-    F.ell(P(.50*mw,-.56-md,zt-.66),R(.70*mw,.53,.74),.0100,rot('y',-14))                  # whisker pads
-    F.cone(P(0,-1.55,.4),P(0,-1.10-md,zt-1.60),1.05*c,.48*c*mw,.014)
+    F.ell(P(.55*mw,-.56-md,zt-.66),R(.62*mw,.52,.72),.0075,rot('y',-14))                  # whisker pads
+    F.cone(P(0,-1.55,.4),P(0,-1.10-md,zt-1.60),1.05*c,.40*c*mw,.014)
     F.cone(P(1.25*W,-1.55,.4),P(.40,-1.06-md,zt-1.50),.74*c,.42*c,.014)                   # jaw
-    F.ell(P(0,-1.02-md,zt-1.02),R(.46*mw,.30,.48),.0070)                                 # chin
+    F.ell(P(0,-1.02-md,zt-1.10),R(.35*mw,.28,.42),.0070)                                 # chin
     F.ell(P(0,.02-md,zt-.10),R(.40*mw**.5,.25,.32),.0036)                                 # nose leather
     F.ell(P(.24,-.06-md,zt-.05),R(.15,.14,.18),.0018)
     # eyes: a full globe with soft lids round it
@@ -95,7 +95,7 @@ def head(F,B,J):
     sl,X,Y,Z=F.box(P(0,-.95-md,zt-1.0),P(1.5,-.95-md,zt),.012); x=X/c; z=(Z-o[2])/c; y=(Y-o[1])/c
     d=np.maximum(np.maximum(np.abs(y-lip(x,z,zt,md))*c-.00038,(x-1.06*mw)*c),(zt-1.9-z)*c); F.sub(sl,d,.0010)
     sl,X,Y,Z=F.box(P(0,-.6-md,zt),P(0,-.6-md,zt),.012); y=(Y-o[1])/c; z=(Z-o[2])/c
-    d=np.maximum(np.maximum(np.sqrt(X**2+((z-zt+.20)*c)**2)-.0010,(y+.16+md)*c),(-.86-md-y)*c); F.sub(sl,d,.0014)
+    d=np.maximum(np.maximum(np.sqrt(X**2+((z-zt+.20)*c)**2)-.0016,(y+.16+md)*c),(-.86-md-y)*c); F.sub(sl,d,.0028)
     F.ell(P(.21,-.05-md,zt+.13),R(.10,.07,.16),.0006,sub=True)
     # the lids stay closed here: the shader opens them along an exact curve (eyeGap in src/fur.js)
 
@@ -118,10 +118,10 @@ def ear(F,B,J):
     base,a,f,sd,L,c=ear_frame(B,J);wd=ear_wd(B,c); sl,X,Y,Z=F.box(base,base+a*L,wd*2.0); D=np.stack([X,Y,Z],-1)-base
     t=(D@a)/L;x=D@sd;z=D@f;tt=np.clip(t,-.30,1);w=ear_w(tt,wd);o,i=ear_cup(x,z,tt,w,wd,L)
     o=np.maximum(np.maximum(o,(t-1.0)*L),(-.30-t)*L); fl=.04+.34*(x/wd)**2; e=(fl-t)*L*.8; k=.006; h=np.maximum(k-np.abs(i-e),0)/k; i=np.maximum(np.maximum(i,e)+h*h*k*.25,(t-.97)*L)     # the cup has a floor above the skull
-    F.add(sl,o.astype(np.float32),.0085); F.sub(sl,i.astype(np.float32),.0036)
+    F.add(sl,o.astype(np.float32),.0125); F.sub(sl,i.astype(np.float32),.0036)
 
 def tail(F,B,J):
-    r=PchipInterpolator([0,.10,.35,.75,.95,1.0],np.array([.0190,.0150,.0132,.0120,.0098,.0075])*B['tailT'])
+    r=PchipInterpolator([0,.10,.35,.75,.95,1.0],np.array([.0190,.0150,.0132,.0116,.0086,.0058])*B['tailT'])
     F.chain([J[f'tail{i}'] for i in range(11)],[float(r(i/10)) for i in range(11)],.022,sub=3)
 
 def build(F,B,J):
@@ -130,7 +130,7 @@ def build(F,B,J):
     head(F,B,J)
 
 # ---- skin: a leg pulls only what lies close to its own bone, the belly and the flank hang on the spine
-REACH=dict(scap=(.030,.056),humer=(.024,.044),radius=(.019,.032),mcarp=(.018,.030),ftoe=(.022,.035),femur=(.032,.056),tibia=(.022,.036),mtars=(.017,.029),htoe=(.022,.035))
+REACH=dict(scap=(.030,.056),humer=(.024,.044),radius=(.019,.032),mcarp=(.018,.030),ftoe=(.022,.035),femur=(.046,.078),tibia=(.024,.042),mtars=(.017,.029),htoe=(.022,.035))
 def trunk(co): t=np.clip((co[:,1]-.078)/.024,0,1); return t*t*(3-2*t)      # 0 on the free legs, 1 on the body
 def midline(co,bi,n):
     """no leg reaches across the middle of the belly or the chest, the lower leg does not even come near"""
@@ -170,7 +170,7 @@ def groom(co,nr,q,J,B,hm,mask,Wt,bi,ed):
     tang=lambda d:(lambda t:t/(np.linalg.norm(t,axis=1,keepdims=True)+1e-6))(d-nr*(d*nr).sum(1,keepdims=True)); d=tang(d); N=len(co); deg=np.maximum(np.bincount(ed.ravel(),minlength=N),1)[:,None]
     for _ in range(14): S=np.zeros_like(d); np.add.at(S,ed[:,0],d[ed[:,1]]); np.add.at(S,ed[:,1],d[ed[:,0]]); d=tang(d*.4+S/deg*.6)
     for _ in range(5): S=np.zeros(N); np.add.at(S,ed[:,0],L[ed[:,1]]); np.add.at(S,ed[:,1],L[ed[:,0]]); L=np.where((mask==0)&(L>0),L*.5+S/deg[:,0]*.5,L)
-    lay=np.full(N,f['lay']); lay=mix(lay,.90,hm*ss(3.4,1.8,dn)); lay=mix(lay,f['lay']-.10,np.clip(chest+hm*ss(1.3,2.7,np.abs(q[:,0]))*ss(.4,-.8,q[:,1]),0,1)); lay=mix(lay,.72,tw); lay=np.where((tw>.5)&(tu>.96)&(nr[:,2]<-.6),.10,lay); lay=mix(lay,.88,lw)
+    lay=np.full(N,f['lay']); lay=mix(lay,.95,hm*ss(3.8,2.2,dn)); lay=mix(lay,f['lay']-.10,np.clip(chest+hm*ss(1.3,2.7,np.abs(q[:,0]))*ss(.4,-.8,q[:,1]),0,1)); lay=mix(lay,.72,tw); lay=np.where((tw>.5)&(tu>.96)&(nr[:,2]<-.6),.10,lay); lay=mix(lay,.88,lw)
     return L/1000,d,lay
 COATS={ # millimetres
- 'short': dict(body=12,belly=16,chest=16,leg=7.5,breech=15,paw=2.6,nose=1.8,face=4.0,crown=6.0,cheek=11,ear=2.2,tail=10.5,lay=.84)}
+ 'short': dict(body=12,belly=16,chest=16,leg=7.5,breech=15,paw=2.6,nose=2.0,face=5.2,crown=6.5,cheek=13.5,ear=2.2,tail=10.5,lay=.84)}

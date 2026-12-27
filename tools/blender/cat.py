@@ -7,7 +7,7 @@ from skimage import measure
 sys.path.insert(0,__file__.rsplit('/',1)[0]); import sculpt as S2   # breeds marked v2 are sculpted there
 
 BREEDS = {
- 'ginger':  dict(v2=1,coat='short',drop=.85,scale=1.0,bodyW=.80,bodyLen=1.0,belly=1.0,leg=1.0,legT=.93,headS=1.66,headW=1.0,cheek=1.0,muzzle=.58,muzW=1.0,ear=1.0,earOut=.10,earW=1.0,tail=1.0,tailT=1.0,neck=1.0,neckL=1.0,eye=.87,top=.74,brow=.0),
+ 'ginger':  dict(v2=1,coat='short',drop=.85,scale=1.0,bodyW=.80,bodyLen=1.0,belly=1.0,leg=1.0,legT=.93,headS=1.77,headW=1.0,cheek=1.0,muzzle=.58,muzW=1.0,ear=1.0,earOut=.10,earW=1.0,tail=1.0,tailT=1.0,neck=1.0,neckL=1.0,eye=.87,top=.74,brow=.0),
  'siamese': dict(drop=.72,scale=.98,  bodyW=.84,bodyLen=1.02,belly=.86, leg=1.07, legT=.84, headS=1.27, headW=.94,  cheek=.88,  muzzle=1.04, muzW=.80,ear=1.20,earOut=.55, earW=1.12,tail=1.14,tailT=.80,neck=.80,eye=.90,top=.63,brow=.06),
  'coon':    dict(drop=.74,scale=1.13, bodyW=1.0,bodyLen=1.07,belly=1.0, leg=1.03, legT=1.10,headS=1.30, headW=.99,  cheek=1.0,  muzzle=1.05, muzW=1.02,ear=1.18,earOut=.06,earW=1.04,tail=1.20,tailT=1.1, neck=.98,eye=.85,top=.60,brow=.10),
  'british': dict(drop=.34,ridge=.35,eyeY=-.02,scale=1.04, bodyW=1.22,bodyLen=.90, belly=1.18,leg=.84,  legT=1.24,headS=1.36, headW=1.10, cheek=1.42, muzzle=.62,  muzW=1.0,ear=.80, earOut=.62, earW=1.06,tail=.84, tailT=1.3, neck=1.22,eye=.91,top=.66,brow=-.05),
