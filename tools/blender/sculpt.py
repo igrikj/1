@@ -89,7 +89,7 @@ def head(F,B,J):
     e=eye(B,J); F.ell(e['c']+e['f']*e['r']*1.12,V(1.30,1.14,.95)*e['r'],.0190,sub=True)              # orbit
     F.ell(e['c'],V(1,1,1)*e['r']*1.105,.0095)
     F.cone(e['c']+V(-.55*e['r'],1.06*e['r'],.18*e['r']),e['c']+V(.75*e['r'],1.02*e['r'],-.22*e['r']),.34*c,.30*c,.012)      # brow
-    F.cone(P(0,1.0,1.85),P(0,-.25-md*.3,zt-.95),.66*c,.56*c,.012)                          # the bridge stays broad between the eyes
+    F.cone(P(0,1.0,1.85),P(0,-.25-md*.3,zt-.95),.66*c*min(1,W)**2.4,.56*c*min(1,W)**2.4,.012)                          # the bridge stays broad between the eyes
     ear(F,B,J)
     # mouth: a fine line with a turned up corner
     sl,X,Y,Z=F.box(P(0,-.95-md,zt-1.0),P(1.5,-.95-md,zt),.012); x=X/c; z=(Z-o[2])/c; y=(Y-o[1])/c
@@ -156,6 +156,7 @@ def groom(co,nr,q,J,B,hm,mask,Wt,bi,ed):
     y,z=co[:,1],co[:,2]; bl=B['bodyLen']; up=(B['leg']-1)*.150; W=lambda *n:sum(Wt[:,bi[k+s]] for k in n for s in 'LR'); body=1-hm
     lw=np.clip(W('radius','mcarp','ftoe','mtars','htoe')+.6*W('tibia')+.35*W('humer'),0,1); tw=np.clip(sum(Wt[:,bi[f'tail{i}']] for i in range(10)),0,1); tu=np.clip((J['tail0'][2]-z)/(.285*B['tail']),0,1)
     L=np.full(len(co),float(f['body'])); L=mix(L,f['belly'],ss(-.2,-.85,nr[:,1])*ss(.095,.13,y-up)*body); chest=ss(.060*bl,.110*bl,z)*ss(.45,-.25,nr[:,1])*body; L=mix(L,f['chest'],chest)
+    if 'ruff' in f: L=mix(L,f['ruff'],ss(.075*bl,.115*bl,z)*ss(.85,.1,nr[:,1])*(1-chest)*body)      # the mane goes all round the neck
     L=mix(L,f['leg'],lw*ss(.135,.100,y)); L=mix(L,f['breech'],np.clip(ss(-.115*bl,-.165*bl,z)*W('femur')*ss(.2,-.5,nr[:,2]),0,1)); L=mix(L,f['paw'],ss(.038,.020,y)); L=mix(L,f['tail'],tw*ss(0,.2,tu)); L*=1-.25*ss(.90,1,tu)*tw
     zt=2.35+1.85*B['muzzle']; nz=np.array([0,-.05-B['drop'],zt]); dn=np.linalg.norm((q-nz)/np.array([1.,1.,1.15]),axis=1)
     hl=mix(f['nose'],f['face'],ss(.5,2.6,dn)); hl=mix(hl,f['crown'],ss(2.6,4.6,dn)*ss(-.6,.6,q[:,1])); hl=mix(hl,f['cheek'],ss(1.3,2.7,np.abs(q[:,0]))*ss(.4,-.8,q[:,1])*ss(1.9,.2,q[:,2])); hl=mix(hl,f['cheek'],ss(-1.7,-2.6,q[:,1])*ss(1.6,.0,q[:,2]))
@@ -173,4 +174,7 @@ def groom(co,nr,q,J,B,hm,mask,Wt,bi,ed):
     lay=np.full(N,f['lay']); lay=mix(lay,.95,hm*ss(3.8,2.2,dn)); lay=mix(lay,f['lay']-.10,np.clip(chest+hm*ss(1.3,2.7,np.abs(q[:,0]))*ss(.4,-.8,q[:,1]),0,1)); lay=mix(lay,.72,tw); lay=np.where((tw>.5)&(tu>.96)&(nr[:,2]<-.6),.10,lay); lay=mix(lay,.88,lw)
     return L/1000,d,lay
 COATS={ # millimetres
- 'short': dict(body=12,belly=16,chest=16,leg=7.5,breech=15,paw=2.6,nose=2.0,face=5.2,crown=6.5,cheek=13.5,ear=2.2,tail=10.5,lay=.84)}
+ 'short': dict(body=12,belly=16,chest=16,leg=7.5,breech=15,paw=2.6,nose=2.0,face=5.2,crown=6.5,cheek=13.5,ear=2.2,tail=10.5,lay=.84),
+ 'sleek': dict(body=8.5,belly=10,chest=10.5,leg=5.2,breech=9,paw=2.3,nose=1.8,face=3.8,crown=4.6,cheek=7.0,ear=1.8,tail=7.0,lay=.89),
+ 'plush': dict(body=14,belly=16,chest=17,leg=9.5,breech=15,paw=3.4,nose=2.3,face=6.2,crown=7.5,cheek=15,ear=2.6,tail=15,lay=.62),
+ 'long':  dict(body=34,belly=50,chest=56,ruff=46,leg=14,breech=52,paw=6.5,nose=2.4,face=7.0,crown=11,cheek=32,ear=4.2,tail=58,lay=.78)}

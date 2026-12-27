@@ -8,9 +8,9 @@ sys.path.insert(0,__file__.rsplit('/',1)[0]); import sculpt as S2   # breeds mar
 
 BREEDS = {
  'ginger':  dict(v2=1,coat='short',drop=.85,scale=1.0,bodyW=.80,bodyLen=1.0,belly=1.0,leg=1.0,legT=.93,headS=1.77,headW=1.0,cheek=1.0,muzzle=.58,muzW=1.0,ear=1.0,earOut=.10,earW=1.0,tail=1.0,tailT=1.0,neck=1.0,neckL=1.0,eye=.87,top=.74,brow=.0),
- 'siamese': dict(drop=.72,scale=.98,  bodyW=.84,bodyLen=1.02,belly=.86, leg=1.07, legT=.84, headS=1.27, headW=.94,  cheek=.88,  muzzle=1.04, muzW=.80,ear=1.20,earOut=.55, earW=1.12,tail=1.14,tailT=.80,neck=.80,eye=.90,top=.63,brow=.06),
- 'coon':    dict(drop=.74,scale=1.13, bodyW=1.0,bodyLen=1.07,belly=1.0, leg=1.03, legT=1.10,headS=1.30, headW=.99,  cheek=1.0,  muzzle=1.05, muzW=1.02,ear=1.18,earOut=.06,earW=1.04,tail=1.20,tailT=1.1, neck=.98,eye=.85,top=.60,brow=.10),
- 'british': dict(drop=.34,ridge=.35,eyeY=-.02,scale=1.04, bodyW=1.22,bodyLen=.90, belly=1.18,leg=.84,  legT=1.24,headS=1.36, headW=1.10, cheek=1.42, muzzle=.62,  muzW=1.0,ear=.80, earOut=.62, earW=1.06,tail=.84, tailT=1.3, neck=1.22,eye=.91,top=.66,brow=-.05),
+ 'siamese': dict(v2=1,coat='sleek',drop=.90,scale=.98,bodyW=.71,bodyLen=1.05,belly=.90,leg=1.09,legT=.83,headS=1.62,headW=.92,cheek=.84,muzzle=.78,muzW=.88,ear=1.30,earOut=.50,earW=1.20,tail=1.14,tailT=.78,neck=.84,neckL=1.5,eye=.86,top=.74,brow=.04),
+ 'coon':    dict(v2=1,coat='long',drop=.98,scale=1.13,bodyW=.86,bodyLen=1.10,belly=1.0,leg=1.05,legT=1.08,headS=1.70,headW=.97,cheek=.95,muzzle=.82,muzW=1.20,ear=1.30,earOut=.02,earW=1.10,tail=1.18,tailT=.95,neck=1.05,neckL=1.2,eye=.82,top=.74,brow=.10),
+ 'british': dict(v2=1,coat='plush',drop=.74,scale=1.04,bodyW=1.08,bodyLen=.94,belly=1.45,leg=.90,legT=1.20,headS=1.86,headW=1.07,cheek=1.27,muzzle=.46,muzW=1.16,ear=.92,earOut=.44,earW=1.06,tail=.84,tailT=1.45,neck=1.26,neckL=.6,eye=.90,top=.74,brow=-.06),
 }
 
 def V(*a): return np.array(a, np.float64)
@@ -204,7 +204,7 @@ def tail(F,B,J):
 
 def build_field(B,vox):
     if B.get('v2'):
-        J=S2.joints(B); w=B['bodyW']; F=Field((-3*vox,-.004,J['tail10'][2]-.016),(.094*w**.5,J['_hc'][1]+.090,J['_hc'][2]+.072),vox); S2.build(F,B,J); return F,J
+        J=S2.joints(B); w=B['bodyW']; F=Field((-3*vox,-.004,J['tail10'][2]-.016),(.094*w**.5,J['_hc'][1]+.100,J['_hc'][2]+.082),vox); S2.build(F,B,J); return F,J
     J=joints(B); zmax=J['_hc'][2]+.062; zmin=J['tail10'][2]-.012; ymax=J['_hc'][1]+.075
     F=Field((-3*vox,-.004,zmin),(.075*B['bodyW'],ymax,zmax),vox)
     torso(F,B,J); limbs(F,B,J); tail(F,B,J); head(F,B,J)
