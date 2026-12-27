@@ -56,9 +56,10 @@ def paw(F,c,t,s):
     F.ell(c+V(0,-.0090,-.002),(.0088*t*s,.0028,.0072),.0018)
     for dx,dz in TOES: F.ell(c+V(dx*.95*t*s,-.0098,dz+.004),(.0036,.0020,.0048),.0012)
 
+SMILE=[.21,.20]     # how deep the line hangs under the pad, how far its corner turns up; set per breed
 def lip(ax,z,zt,md):
     """height of the lip line, head units: down from the philtrum, round under the whisker pad, up towards the corner"""
-    return -.84-md-.21*np.sin(np.clip(ax/.60,0,1)*np.pi*.5)+.20*np.clip((ax-.60)/.60,0,1)**1.4
+    return -.84-md-SMILE[0]*np.sin(np.clip(ax/.60,0,1)*np.pi*.5)+SMILE[1]*np.clip((ax-.60)/.60,0,1)**1.4
 
 def neck(F,B,J):
     o,c,zt,md=frame(B,J);nk=B['neck'];P=lambda x,y,z:o+V(x,y,z)*c
@@ -175,6 +176,6 @@ def groom(co,nr,q,J,B,hm,mask,Wt,bi,ed):
     return L/1000,d,lay
 COATS={ # millimetres
  'short': dict(body=12,belly=16,chest=16,leg=7.5,breech=15,paw=2.6,nose=2.0,face=5.2,crown=6.5,cheek=13.5,ear=2.2,tail=10.5,lay=.84),
- 'sleek': dict(body=8.5,belly=10,chest=10.5,leg=5.2,breech=9,paw=2.3,nose=1.8,face=3.8,crown=4.6,cheek=7.0,ear=1.8,tail=7.0,lay=.89),
- 'plush': dict(body=14,belly=16,chest=17,leg=9.5,breech=15,paw=3.4,nose=2.3,face=6.2,crown=7.5,cheek=15,ear=2.6,tail=15,lay=.62),
- 'long':  dict(body=34,belly=50,chest=56,ruff=46,leg=14,breech=52,paw=6.5,nose=2.4,face=7.0,crown=11,cheek=32,ear=4.2,tail=58,lay=.78)}
+ 'sleek': dict(body=8.5,belly=10,chest=10.5,leg=5.0,breech=8,paw=2.2,nose=1.8,face=3.6,crown=4.6,cheek=6.0,ear=1.3,tail=7.0,lay=.89),
+ 'plush': dict(body=14,belly=16,chest=17,leg=7.0,breech=12,paw=2.6,nose=2.3,face=6.2,crown=7.5,cheek=16,ear=2.0,tail=12,lay=.62),
+ 'long':  dict(body=34,belly=50,chest=56,ruff=46,leg=14,breech=52,paw=6.5,nose=2.4,face=7.0,crown=11,cheek=32,ear=3.4,tail=58,lay=.78)}

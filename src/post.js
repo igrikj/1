@@ -24,7 +24,7 @@ export class Post {
        float m=dot(r,uSun); vec2 g=vec2(.70,.25); vec2 ph=(1.-g*g)/(12.566*pow(1.+g*g-2.*g*m,vec2(1.5)));
        // far crowns outside the scene split the light too: spokes that all run back to the sun and shift as the camera travels
        vec3 A=normalize(cross(uSun,vec3(0.,1.,0.))),B=cross(A,uSun); vec2 pq=normalize(vec2(dot(r,A),dot(r,B))+1e-5); vec2 cs=vec2(dot(uCam,A),dot(uCam,B))*.22; float sp=vn3(vec3(pq*2.6+cs,uTime*.03))*.55+vn3(vec3(pq*7.5+cs*2.,4.+uTime*.05))*.45; sp=smoothstep(.34,.68,sp);
-       gl_FragColor=vec4(uSunCol*acc*(ph.x*.20+ph.y*.70)*mix(1.,sp*1.9+.08,.80*smoothstep(1.,.985,m)*smoothstep(-.75,.1,m))*uAmt*.0118,1.); }`, { ...base(), ...bindG({}), ...U({ uCam: new THREE.Vector3(), uFrame: 0, uAmt: 1 }) }, { defines: { STEPS: this.q.volSteps } });
+       vec3 bc=mix(uSunCol,vec3(dot(uSunCol,vec3(.3,.5,.2)))*vec3(1.,1.,1.02),uSnow*.75); gl_FragColor=vec4(bc*acc*(ph.x*.20+ph.y*.70)*mix(1.,sp*1.9+.08,.80*smoothstep(1.,.985,m)*smoothstep(-.75,.1,m))*uAmt*.0118,1.); }`, { ...base(), ...bindG({}), ...U({ uCam: new THREE.Vector3(), uFrame: 0, uAmt: 1 }) }, { defines: { STEPS: this.q.volSteps } });
     this.blur = mat(`uniform sampler2D t; uniform vec2 px; void main(){ vec3 c=vec3(0.); float w=0.; for(int x=-2;x<=2;x++)for(int y=-2;y<=2;y++){ float k=1./(1.+float(x*x+y*y)*.35); c+=texture2D(t,v+vec2(x,y)*px).rgb*k; w+=k; } gl_FragColor=vec4(c/w,1.); }`, U({ t: null, px: V2() }));
     this.ao = mat(DEPTH + /* glsl */`uniform vec2 px; uniform float uProj; uniform float uFrame;
       void main(){ float d=textureLod(tD,v,0.).r; if(d>=1.){ gl_FragColor=vec4(1.); return; } float z=lin(d); vec3 p=wpos(v,d); vec3 n=normalize(cross(dFdx(p),dFdy(p))); float a=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.283; float R0=.16,o=0.; float a0=a; 
@@ -45,9 +45,9 @@ export class Post {
       float h(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
       vec3 S(vec2 u){ vec3 c=texture2D(tC,u).rgb; float m=0.; vec3 bl=c; if(uDof>0.){ vec2 h=px; float k=0.; for(int i=0;i<5;i++){ vec2 o=i==4?vec2(0.):vec2(i&1,i>>1)*1.5-.75; float z=lin(textureLod(tD,u+o*px,0.).r); k+=smoothstep(.015,.16,clamp((z-uF.x)/z*uF.y,-1.,1.)-.06)*.2; } vec4 a=vec4(0.); float n=0.; for(int i=0;i<4;i++){ vec2 o=u+h*(vec2(i&1,i>>1)*2.-1.); vec4 s=texture2D(tS,o); float w=smoothstep(0.,.10,max(texture2D(tP,o).a,s.a))+.002; a+=vec4(s.rgb*w,w); n+=s.a*.25; } bl=a.rgb/a.w; bl/=max(1.-max(bl.r,max(bl.g,bl.b))*.12,.05); m=max(k,smoothstep(.04,.45,n)); }
        if(m<.6){ vec3 n=(texture2D(tC,u+vec2(px.x,0.)).rgb+texture2D(tC,u-vec2(px.x,0.)).rgb+texture2D(tC,u+vec2(0.,px.y)).rgb+texture2D(tC,u-vec2(0.,px.y)).rgb)*.25; c=max(c+clamp((c-n)*.38,-.25*c-.02,.25*c+.02),0.); } return mix(c,bl,m); }
-      void main(){ vec2 e=v-.5; float r2=dot(e,e); vec3 c=S(v),bl=texture2D(tB,v).rgb; c+=bl*vec3(.052,.036,.028); // the red layer of the film glows widest
-       c*=uExp*1.67*(1.-uVig*smoothstep(.06,.60,r2)); float l=dot(c,vec3(.2126,.7152,.0722)); c=max(mix(vec3(l),c,uSat),0.); c=pow(aces(c),vec3(1./2.2)); l=dot(c,vec3(.2126,.7152,.0722));
-       c=mix(c,c*c*(3.-2.*c),.16)*mix(vec3(1.),uGain,smoothstep(.25,.85,l))+uLift*(1.-l)*(1.-l); c=mix(c,vec3(1.),uFlash); c+=(h(gl_FragCoord.xy+fract(uTimeF)*431.)-.5)*.026*(1.-l*.6); gl_FragColor=vec4(clamp(c,0.,1.),1.); }`,
+      void main(){ vec2 e=v-.5; float r2=dot(e,e); vec3 c=S(v),bl=texture2D(tB,v).rgb; c+=bl*vec3(.036,.024,.018); // the red layer of the film glows widest
+       c*=uExp*1.67*(1.-uVig*smoothstep(.06,.60,r2)); float l=dot(c,vec3(.2126,.7152,.0722)); c=max(mix(vec3(l),c,uSat),0.); c=pow(aces(c),vec3(1./2.2)); c=max(c-.026,0.)*1.0267; l=dot(c,vec3(.2126,.7152,.0722));
+       c=mix(c,c*c*(3.-2.*c),.26)*mix(vec3(1.),uGain,smoothstep(.25,.85,l))+uLift*(1.-l)*(1.-l); c=mix(c,vec3(1.),uFlash); c+=(h(gl_FragCoord.xy+fract(uTimeF)*431.)-.5)*.026*(1.-l*.6); gl_FragColor=vec4(clamp(c,0.,1.),1.); }`,
       { ...base(), ...U({ tC: null, tS: null, tP: null, tB: null, uF: new THREE.Vector3(1.4, 1, 0), uDof: 1, uExp: 1, uTimeF: 0, uVig: .55, uSat: 1.12, uFlash: 0, uLift: new THREE.Vector3(), uGain: new THREE.Vector3(1, 1, 1), px: V2() }) });
   }
   set(id, w, h) {

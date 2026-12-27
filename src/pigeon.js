@@ -6,7 +6,7 @@ import { look } from './catanim.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), X = V(1, 0, 0), Y = V(0, 1, 0), Z = V(0, 0, 1), q3 = new THREE.Quaternion();
 const rx = (q, a) => q.multiply(q3.setFromAxisAngle(X, a)), ry = (q, a) => q.multiply(q3.setFromAxisAngle(Y, a)), rz = (q, a) => q.multiply(q3.setFromAxisAngle(Z, a));
 const PLUME = /* glsl */`
-vec3 featherLight(vec3 alb,vec3 N,vec3 wp,float gloss,float back){ vec3 v=normalize(cameraPosition-wp); float sh=sunShadow(wp+N*.004,.001); float nl=dot(N,uSun); vec3 h=normalize(uSun+v); vec3 amb=mix(uGnd,uSky,smoothstep(-1.4,.8,N.y)); return uSunCol*sh*(alb*(max(nl,0.)*.85+.15)*.3183+alb*back*max(-nl,0.)*.16+vec3(.10)*gloss*pow(max(dot(N,h),0.),26.))+amb*alb*.95+amb*pow(1.-max(dot(N,v),0.),4.)*.06; }`;
+vec3 featherLight(vec3 alb,vec3 N,vec3 wp,float gloss,float back){ vec3 v=normalize(cameraPosition-wp); float sh=sunShadow(wp+N*.004,.001); float nl=dot(N,uSun); vec3 h=normalize(uSun+v); vec3 amb=mix(uGnd,uSky,smoothstep(-1.4,.8,N.y)); return uSunCol*sh*(alb*(max(nl,0.)*.85+.15)*.3183+alb*back*max(-nl,0.)*.16+vec3(.10)*gloss*pow(max(dot(N,h),0.),26.))+amb*alb*.95+amb*pow(1.-max(dot(N,v),0.),4.)*.06+(uSunCol*.055+uSky*.55)*pow(1.-max(dot(N,v),0.),2.4)*smoothstep(1.2,3.6,length(cameraPosition-wp)); }`;
 const FEATHERS = []; // [type, index u, arm segment, folded pose, length, width]
 for (let i = 0; i < 10; i++) FEATHERS.push({ k: 0, u: i / 9, len: lerp(.118, .150, Math.sin(Math.min(1, i / 7) * 1.4)) - (i === 9 ? .012 : 0), w: lerp(.0165, .0115, i / 9), lay: 0 });
 for (let i = 0; i < 11; i++) FEATHERS.push({ k: 1, u: i / 10, len: lerp(.092, .108, i / 10), w: .0165, lay: .6 });

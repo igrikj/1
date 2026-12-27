@@ -8,9 +8,9 @@ sys.path.insert(0,__file__.rsplit('/',1)[0]); import sculpt as S2   # shape, wei
 
 BREEDS = {
  'ginger':  dict(coat='short',drop=.85,scale=1.0,bodyW=.80,bodyLen=1.0,belly=1.0,leg=1.0,legT=.93,headS=1.77,headW=1.0,cheek=1.0,muzzle=.58,muzW=1.0,ear=1.0,earOut=.10,earW=1.0,tail=1.0,tailT=1.0,neck=1.0,neckL=1.0,eye=.87,top=.74,brow=.0),
- 'siamese': dict(coat='sleek',drop=.90,scale=.98,bodyW=.71,bodyLen=1.05,belly=.90,leg=1.09,legT=.83,headS=1.62,headW=.92,cheek=.84,muzzle=.78,muzW=.88,ear=1.30,earOut=.50,earW=1.20,tail=1.14,tailT=.78,neck=.84,neckL=1.5,eye=.86,top=.74,brow=.04),
- 'coon':    dict(coat='long',drop=.98,scale=1.13,bodyW=.86,bodyLen=1.10,belly=1.0,leg=1.05,legT=1.08,headS=1.70,headW=.97,cheek=.95,muzzle=.82,muzW=1.20,ear=1.30,earOut=.02,earW=1.10,tail=1.18,tailT=.95,neck=1.05,neckL=1.2,eye=.82,top=.74,brow=.10),
- 'british': dict(coat='plush',drop=.74,scale=1.04,bodyW=1.08,bodyLen=.94,belly=1.45,leg=.90,legT=1.20,headS=1.86,headW=1.07,cheek=1.27,muzzle=.46,muzW=1.16,ear=.92,earOut=.44,earW=1.06,tail=.84,tailT=1.45,neck=1.26,neckL=.6,eye=.90,top=.74,brow=-.06),
+ 'siamese': dict(coat='sleek',drop=.90,scale=.98,smile=(.13,.06),bodyW=.66,bodyLen=1.05,belly=.86,leg=1.15,legT=.80,headS=1.60,headW=.88,cheek=.72,muzzle=.86,muzW=.78,ear=1.30,earOut=.50,earW=1.20,tail=1.14,tailT=.78,neck=.84,neckL=1.5,eye=.86,top=.74,brow=.04),
+ 'coon':    dict(coat='long',drop=.98,scale=1.13,bodyW=.86,bodyLen=1.10,belly=1.0,leg=1.05,legT=1.08,smile=(.17,.15),headS=1.70,headW=.97,cheek=.95,muzzle=.86,muzW=1.28,ear=1.30,earOut=.02,earW=1.10,tail=1.18,tailT=.95,neck=1.05,neckL=1.2,eye=.82,top=.74,brow=.10),
+ 'british': dict(coat='plush',drop=.74,scale=1.04,smile=(.10,-.09),bodyW=1.04,bodyLen=.94,belly=1.36,leg=.92,legT=1.02,headS=1.84,headW=1.07,cheek=1.32,muzzle=.40,muzW=1.18,ear=.92,earOut=.44,earW=1.06,tail=.90,tailT=1.12,neck=1.26,neckL=.6,eye=.90,top=.74,brow=-.06),
 }
 
 def V(*a): return np.array(a, np.float64)
@@ -78,7 +78,7 @@ for s in 'LR':
 def main():
     import bpy, os
     breed,out=sys.argv[1],sys.argv[2]; vox=(float(sys.argv[3]) if len(sys.argv)>3 else 1.0)/1000
-    B=BREEDS[breed]; F,J=build_field(B,vox); lip=S2.lip
+    B=BREEDS[breed]; S2.SMILE[:]=B.get('smile',(.21,.20)); F,J=build_field(B,vox); lip=S2.lip
     d=F.d
     # mirror x: weld on the plane by building the full field instead
     k=int(round((0-F.lo[0])/vox)); half=d[k:]; full=np.concatenate([half[:0:-1],half],0)
