@@ -254,15 +254,16 @@ def main():
     fa=np.empty(len(me.polygons)*3,int); me.polygons.foreach_get('vertices',fa); fa=fa.reshape(-1,3)
     def facing():
         fn=np.cross(co[fa[:,1]]-co[fa[:,0]],co[fa[:,2]]-co[fa[:,0]]); m=co[fa].mean(1); g=np.stack([smp(x,m) for x in G],1); return (fn*g).sum(1)/(np.linalg.norm(fn,axis=1)*np.linalg.norm(g,axis=1)+1e-15)
-    De=np.c_[np.abs(co[:,0]),co[:,1:]]-base; te=(De@a)/L; thin=slit|((te>.03)&(np.linalg.norm(De-np.outer(De@a,a),axis=1)<2.4*c)); deg_=np.bincount(ed.ravel(),minlength=N)[:,None]; t0=facing(); hist=[]
+    De=np.c_[np.abs(co[:,0]),co[:,1:]]-base; te=(De@a)/L; thin=slit|((te>.03)&(np.linalg.norm(De-np.outer(De@a,a),axis=1)<2.4*c)); deg_=np.bincount(ed.ravel(),minlength=N)[:,None]; t0=facing(); hist=[]; best=(1e9,co)
     for it in range(60):
-        bad=facing()<.45; hist.append(int((bad&~thin[fa].any(1)).sum())); act=np.zeros(N); act[fa[bad].ravel()]=1
+        bad=facing()<.45; hist.append(int((bad&~thin[fa].any(1)).sum())); best=(hist[-1],co.copy()) if hist[-1]<best[0] else best; act=np.zeros(N); act[fa[bad].ravel()]=1
         S=np.zeros((N,3)); np.add.at(S,ed[:,0],co[ed[:,1]]); np.add.at(S,ed[:,1],co[ed[:,0]]); lap=S/deg_-co; A_=np.zeros(N); np.maximum.at(A_,ed[:,0],act[ed[:,1]]); np.maximum.at(A_,ed[:,1],act[ed[:,0]]); k=np.maximum(act*.7,A_*.35)
         if it<4: k=np.maximum(k,.25)
         g=np.stack([smp(x,co) for x in G],1); gl=np.linalg.norm(g,axis=1,keepdims=True)+1e-9; un=g/gl; lap-=un*(lap*un).sum(1,keepdims=True); co+=lap*(k*~thin)[:,None]
         for _ in range(2):
             g=np.stack([smp(x,co) for x in G],1); l=np.linalg.norm(g,axis=1,keepdims=True)+1e-9; co-=np.clip(smp(full,co)[:,None]/l,-.0008,.0008)*g/l*np.clip(l,0,1)*(~thin)[:,None]
         if it>4 and hist[-1]==0: break
+    co=best[1]
     print(breed,'turned triangles',int((t0<.2).sum()),'->',int((facing()<.2).sum()),'in thin parts',int(((facing()<.2)&thin[fa].any(1)).sum()),'history',hist[::6])
     me.vertices.foreach_set('co',co.ravel()); me.update()
     # armature + automatic (bone heat) weights
