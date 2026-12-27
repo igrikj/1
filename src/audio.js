@@ -10,6 +10,7 @@ export function start() {
   [windG, windF] = loop(BB, 'bandpass', 320, .6); [leafG, leafF] = loop(NB, 'bandpass', 4200, .5, .8);
   const ps = C.createBufferSource(); ps.buffer = BB; ps.loop = true; const pf = C.createBiquadFilter(); pf.type = 'lowpass'; pf.frequency.value = 260; const am = C.createGain(); am.gain.value = .5; const lfo = C.createOscillator(); lfo.type = 'sawtooth'; lfo.frequency.value = 25; const la = C.createGain(); la.gain.value = .5; lfo.connect(la); la.connect(am.gain); purrG = C.createGain(); purrG.gain.value = 0; ps.connect(pf); pf.connect(am); am.connect(purrG); purrG.connect(out); ps.start(); lfo.start();
 }
+export function sleep(on) { if (!C) return; on ? C.suspend?.() : C.resume?.(); }
 export function volume(v) { vol = v; if (C) start.m.gain.setTargetAtTime(v, C.currentTime, .05); }
 export function listener(p, f) { lp.x = p.x; lp.y = p.y; lp.z = p.z; lp.fx = f.x; lp.fz = f.z; }
 export function ambience(power, bare, purr) { if (!C) return; const t = C.currentTime; windG.gain.setTargetAtTime(.05 + clamp(power, 0, 1.6) * .34, t, .25); windF.frequency.setTargetAtTime(220 + power * 420, t, .3); leafG.gain.setTargetAtTime((bare ? .15 : 1) * clamp(power - .12, 0, 1.4) * .075, t, .2); leafF.frequency.setTargetAtTime(3200 + power * 1700, t, .2); purrG.gain.setTargetAtTime(purr * .5, t, .3); }

@@ -58,7 +58,7 @@ const radio = (box, value, pick) => { for (const b of box.querySelectorAll('butt
 const DEV = { kbm: 'WASD и мышь', kb2: 'Стрелки и Enter', pad0: 'Геймпад 1', pad1: 'Геймпад 2', pad2: 'Геймпад 3', pad3: 'Геймпад 4' };
 const devOK = d => d.startsWith('pad') ? +d.slice(3) < padCount() : !touch.on || matchMedia('(any-pointer: fine)').matches;
 function paint() {
-  tidy(); const c = CATS[S.cat]; $('cat-name').textContent = c.name; $('cat-trait').textContent = `${c.trait} · ${c.breed.toLowerCase()}`; $('cat-bio').textContent = c.bio;
+  tidy(); const phone = touch.on && !matchMedia('(any-pointer: fine)').matches && !padCount(); if (phone && S.mode === 'split') S.mode = 'solo'; $('mode').querySelector('[data-v=split]').hidden = phone; const c = CATS[S.cat]; $('cat-name').textContent = c.name; $('cat-trait').textContent = `${c.trait} · ${c.breed.toLowerCase()}`; $('cat-bio').textContent = c.bio;
   $('cat-stats').replaceChildren(...Object.entries(c.stars).map(([k, n]) => { const d = document.createElement('div'), t = document.createElement('dt'), v = document.createElement('dd'); t.textContent = k[0].toUpperCase() + k.slice(1); v.setAttribute('aria-label', `${n} из 5`); for (let i = 0; i < 5; i++) { const o = document.createElement('i'); if (i < n) o.className = 'on'; v.append(o); } d.append(t, v); return d; }));
   radio($('mode'), S.mode, v => { S.mode = v; paint(); }); radio($('bots'), S.bots, v => { S.bots = +v; paint(); }); radio($('hard'), S.hard, v => { S.hard = v; paint(); }); for (const m of ['solo', 'split', 'net']) $('p-' + m).hidden = S.mode !== m;
   $('play').textContent = busy ? 'Минутку…' : S.mode === 'net' ? 'Создать комнату' : 'На дерево'; $('play').disabled = busy; $('name').placeholder = c.name; if (document.activeElement !== $('name')) $('name').value = S.name; if (document.activeElement !== $('code')) $('code').value = S.code; seats(); save();
@@ -83,7 +83,7 @@ const note = (t, bad) => { $('net-note').textContent = t; $('net-note').classLis
 { let x0 = null, lx = 0; const m = $('menu'); m.addEventListener('pointerdown', e => { if (e.target.closest('button,input,select,#how')) return; x0 = lx = e.clientX; }); addEventListener('pointermove', e => { if (x0 === null || state !== 'menu') return; const v = game.views[0]; if (v) v.drag = clamp((v.drag || 0) - (e.clientX - lx) * .006, -2.4, 2.4); lx = e.clientX; }); addEventListener('pointerup', () => { x0 = null; }); }
 
 async function toMenu() {
-  state = 'menu'; sync?.close(); sync = null; run = null; unlock(); for (const d of document.querySelectorAll('dialog[open]')) d.close(); hideAll(); if (location.hash.startsWith('#room-')) history.replaceState(null, '', location.pathname + location.search);
+  state = 'menu'; awake(false); sync?.close(); sync = null; run = null; unlock(); for (const d of document.querySelectorAll('dialog[open]')) d.close(); hideAll(); if (location.hash.startsWith('#room-')) history.replaceState(null, '', location.pathname + location.search);
   document.body.classList.add('dark'); await wait(stats.done && !document.body.classList.contains('loading') ? 420 : 0); game.menu = true; game.host = true; game.frozen = false; game.scaleT = game.slow = 1; game.zoomT = 0; game.clearCast(); await game.build(1, menuSeed);
   await A.cat(S.cat); sitter = await game.addPlayer({ key: S.cat, kind: 'menu', name: CATS[S.cat].name, id: 'menu' }); game.pose(sitter); game.addView(sitter, 'none'); layout(); $('menu').hidden = false; paint(); await wait(60); document.body.classList.remove('dark');
 }
@@ -91,8 +91,10 @@ const hideAll = () => { $('menu').hidden = $('pads').hidden = $('corner').hidden
 
 // ---------------------------------------------------------------- a match
 const seedNow = () => 1 + Math.floor(Math.random() * 2e9);
+let lock = null; const awake = async on => { try { if (on && !lock) { lock = await navigator.wakeLock?.request('screen') || null; lock?.addEventListener('release', () => { lock = null; }); } else if (!on && lock) { const l = lock; lock = null; await l.release(); } } catch { lock = null; } };
+const wide = async () => { if (!touch.on || document.fullscreenElement) return; try { await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }); await screen.orientation?.lock?.('landscape'); } catch { } }; // a phone gets the whole screen, if the page around us allows it
 async function start(o) {
-  if (busy) return; busy = true; audio.start(); audio.volume(S.volume / 100); note(o.mode === 'net' ? 'Подключаемся…' : $('net-note').textContent); paint(); let link = null;
+  if (busy) return; busy = true; wide(); awake(true); audio.start(); audio.volume(S.volume / 100); note(o.mode === 'net' ? 'Подключаемся…' : $('net-note').textContent); paint(); let link = null;
   try {
     if (o.mode === 'split' && S.seats.some(s => !devOK(s.dev))) { S.mode = 'split'; return; }
     if (o.mode === 'net') { link = await connect(o.code); if (link === 'full') return note('В этой комнате уже четыре кошки.', true); if (!link) return note('Не получилось подключиться. Если страница открыта не из Claude, запусти сервер из папки server.', true); note(link.local ? 'Сеть недоступна: увидят друг друга только вкладки этого браузера.' : 'Создай комнату и отправь друзьям код — они открывают эту же страницу и входят, до четырёх кошек на дереве.', link.local); }
@@ -123,7 +125,7 @@ const meters = h => h.toFixed(1).replace('.', ',') + ' м';
 function onEvent(k, d) {
   if (state !== 'play') return; const mine = p => game.views.some(v => v.p === p), solo = game.views.length === 1;
   if (k === 'catch') toast(mine(d) && solo ? 'Есть! Голубь в лапах' : `Голубь пойман: ${d.name}`);
-  if (k === 'miss' && mine(d.p)) toast({ seen: 'Голубь тебя заметил', far: 'Далековато — подползи ближе', close: 'Почти! Ещё чуть-чуть' }[d.why]);
+  if (k === 'miss') { d.p.rig.sulk = 2.5; if (mine(d.p)) audio.play('miss'); } if (k === 'miss' && mine(d.p)) toast({ seen: 'Голубь тебя заметил', far: 'Далековато — подползи ближе', close: 'Почти! Ещё чуть-чуть' }[d.why]);
   if (k === 'snap' && mine(d)) toast('Ветка сломалась'); if (k === 'fell' && mine(d.p) && d.h > 1.6) toast(`${meters(d.h)} вниз — и на четыре лапы`);
   if (k === 'swat' && (mine(d.x) || mine(d.y))) toast(`${d.x.name}: лапой по соседу`);
   if (k === 'next') { if (game.players.some(p => p.feathers >= game.goal)) { game.phase = 'over'; results(); } else level(game.level + 1, seedNow()); }
@@ -140,7 +142,7 @@ $('r-leave').onclick = $('leave').onclick = () => toMenu();
 const paused = () => $('pause').open || $('settings').open || $('help').open;
 function pause() { if (state !== 'play' || paused() || $('result').open || document.body.classList.contains('dark')) return; unlock(); $('pause').showModal(); }
 $('menu-btn').onclick = pause; $('resume').onclick = () => $('pause').close(); bindCanvas.unlock = () => { if (state === 'play') pause(); };
-document.addEventListener('visibilitychange', () => { if (document.hidden && !sync) pause(); }); addEventListener('gamepadconnected', () => state === 'menu' && paint()); addEventListener('gamepaddisconnected', () => state === 'menu' && paint());
+document.addEventListener('visibilitychange', () => { audio.sleep(document.hidden); if (!document.hidden && state === 'play') awake(true); if (document.hidden && !sync) pause(); }); document.addEventListener('click', e => { const b = e.target.closest?.('button'); if (b && !b.disabled && !b.closest('#pads')) audio.play(b.matches('[aria-pressed],[role=radio],.cat') ? 'pick' : 'tick'); }); addEventListener('gamepadconnected', () => state === 'menu' && paint()); addEventListener('gamepaddisconnected', () => state === 'menu' && paint());
 $('open-set').onclick = $('p-set').onclick = () => { $('quality').value = S.quality; $('volume').value = S.volume; $('sens').value = S.sens; setNote(); $('settings').showModal(); };
 const NAMES = { low: 'быстрая', mid: 'средняя', high: 'высокая', ultra: 'предельная' }; const setNote = () => { $('set-note').textContent = S.quality === 'auto' ? `Сейчас ${NAMES[tier]}. Если станет дёргаться, картинка сама упростится.` : state === 'play' ? 'Дерево и шерсть обновятся на следующем уровне.' : ''; };
 $('quality').onchange = async e => { S.quality = e.target.value; save(); pace.lite = 0; game.res = 1; game.setQuality(quality()); setNote(); resize(); if (state === 'menu') { $('settings').close(); await toMenu(); } };

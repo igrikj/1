@@ -27,6 +27,7 @@ export function noise3(x, y, z) {
 // ---------------------------------------------------------------- wind
 export class Wind {
   constructor() { this.base = .35; this.gustiness = .6; this.dir = new THREE.Vector3(1, 0, .2).normalize(); this.vec = new THREE.Vector3(); this.t0 = 0; this.power = 0; this.gust = 0; this.seed = 0; }
+  peek(t) { return Math.pow(clamp(.5 + .75 * noise1(t * .27 + (this.seed % 997) * 1.7)), 2.2); } // the gust that is on its way
   // deterministic in (seed, time): every player in a room feels the same gusts
   sample(t) {
     const s = this.seed % 997;
