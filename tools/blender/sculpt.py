@@ -56,6 +56,7 @@ def paw(F,c,t,s):
     F.ell(c+V(0,-.0090,-.002),(.0088*t*s,.0028,.0072),.0018)
     for dx,dz in TOES: F.ell(c+V(dx*.95*t*s,-.0098,dz+.004),(.0036,.0020,.0048),.0012)
 
+EARP=[.76]       # how pointed the ear is: less is rounder
 SMILE=[.21,.20]     # how deep the line hangs under the pad, how far its corner turns up; set per breed
 def lip(ax,z,zt,md):
     """height of the lip line, head units: down from the philtrum, round under the whisker pad, up towards the corner"""
@@ -78,20 +79,21 @@ def head(F,B,J):
     F.ell(P(1.66*W,-.84,.02),R(1.42*ck,1.46*ck,1.70),.018,rot('y',-10))                 # jowls
     F.cone(P(1.55*W,-.25,1.10),P(1.75*W,-.65,.30),.90*c,1.0*c,.012)                       # cheekbone
     if B.get('flat'): return flat(F,B,J,P,R)
+    bw=B.get('bridge',1.); ch=B.get('chin',1.)
     # muzzle
-    F.cone(P(0,1.05,1.50),P(0,.02-md,zt-.46),.74*c,.50*c,.011)                           # bridge
+    F.cone(P(0,1.05,1.50),P(0,.02-md,zt-.46),.74*c*bw,.50*c*bw**.5,.011)                 # bridge
     F.cone(P(0,-.55,1.55),P(0,-.62-md,zt-1.02),1.42*c,.80*c*mw,.016)
     F.ell(P(.55*mw,-.56-md,zt-.66),R(.62*mw,.52,.72),.0075,rot('y',-14))                  # whisker pads
-    F.cone(P(0,-1.55,.4),P(0,-1.10-md,zt-1.60),1.05*c,.40*c*mw,.014)
+    F.cone(P(0,-1.55,.4),P(0,-1.10-md,zt-1.60),1.05*c,.40*c*mw*ch,.014)
     F.cone(P(1.25*W,-1.55,.4),P(.40,-1.06-md,zt-1.50),.74*c,.42*c,.014)                   # jaw
-    F.ell(P(0,-1.02-md,zt-1.10),R(.35*mw,.28,.42),.0070)                                 # chin
+    F.ell(P(0,-1.02-md,zt-1.10),R(.35*mw*ch,.28*ch,.42),.0070)                          # chin
     F.ell(P(0,.02-md,zt-.10),R(.40*mw**.5,.25,.32),.0036)                                 # nose leather
     F.ell(P(.24,-.06-md,zt-.05),R(.15,.14,.18),.0018)
     # eyes: a full globe with soft lids round it
     e=eye(B,J); F.ell(e['c']+e['f']*e['r']*1.12,V(1.30,1.14,.95)*e['r'],.0190,sub=True)              # orbit
     F.ell(e['c'],V(1,1,1)*e['r']*1.105,.0095)
     F.cone(e['c']+V(-.55*e['r'],1.06*e['r'],.18*e['r']),e['c']+V(.75*e['r'],1.02*e['r'],-.22*e['r']),.34*c,.30*c,.012)      # brow
-    F.cone(P(0,1.0,1.85),P(0,-.25-md*.3,zt-.95),.66*c*min(1,W)**2.4,.56*c*min(1,W)**2.4,.012)                          # the bridge stays broad between the eyes
+    F.cone(P(0,1.0,1.85),P(0,-.25-md*.3,zt-.95),.66*c*bw*min(1,W)**2.4,.56*c*bw*min(1,W)**2.4,.012)                          # the bridge stays broad between the eyes
     ear(F,B,J); mouth(F,B,J)
 
 def flat(F,B,J,P,R):
@@ -102,11 +104,11 @@ def flat(F,B,J,P,R):
     F.ell(e['c']+e['f']*e['r']*1.15,V(1.16,1.02,.80)*e['r'],.0130,sub=True); F.ell(e['c'],V(1,1,1)*e['r']*1.105,.0080)      # shallow sockets, big round globes
     F.cone(e['c']+V(-.60*e['r'],1.02*e['r'],.10*e['r']),e['c']+V(.75*e['r'],.98*e['r'],-.25*e['r']),.36*c,.32*c,.010)
     F.cone(P(0,.9,1.75),P(0,.05-md,zt-.72),.62*c,.42*c,.010)                             # short bridge
-    F.ell(P(.60*mw,-.60-md,zt-.68),R(.70*mw,.55,.80),.0060,rot('y',-16))                 # pads, wide and puffy, hanging at the corners
-    F.ell(P(.88*mw,-1.02-md,zt-1.02),R(.50*mw,.56,.72),.0070,rot('y',-22))
-    F.ell(P(0,-1.30-md,zt-.92),R(.46*mw,.44,.70),.0060)                                 # a strong chin
-    F.cone(P(1.15*W,-1.9,.6),P(.30,-1.45-md,zt-1.40),.80*c,.55*c,.014)
-    F.ell(P(0,.40-md,zt+.12),R(.62,.20,.42),.0075,sub=True)                              # the stop
+    F.ell(P(.60*mw,-.60-md,zt-.68),R(.68*mw,.56,.80),.0042,rot('y',-16))                 # pads, wide and puffy, hanging at the corners
+    F.ell(P(.88*mw,-1.02-md,zt-1.02),R(.50*mw,.52,.72),.0046,rot('y',-22))
+    F.ell(P(0,-1.24-md,zt-.90),R(.42*mw,.40,.68),.0050)                                 # a strong chin
+    F.cone(P(1.15*W,-1.9,.6),P(.30,-1.22-md,zt-1.45),.80*c,.50*c,.012)
+    F.ell(P(0,.40-md,zt+.12),R(.66,.20,.50),.0055,sub=True)                              # the stop
     F.ell(P(0,.02-md,zt-.12),R(.44,.24,.34),.0036); F.ell(P(.24,-.05-md,zt-.05),R(.15,.13,.18),.0018)
     ear(F,B,J); mouth(F,B,J)
 
@@ -114,7 +116,7 @@ def mouth(F,B,J):
     o,c,zt,md=frame(B,J);mw=B['muzW'];P=lambda x,y,z:o+V(x,y,z)*c;R=lambda x,y,z:V(x,y,z)*c
     # mouth: a fine line with a turned up corner
     sl,X,Y,Z=F.box(P(0,-.95-md,zt-1.0),P(1.5,-.95-md,zt),.012); x=X/c; z=(Z-o[2])/c; y=(Y-o[1])/c
-    d=np.maximum(np.maximum(np.abs(y-lip(x,z,zt,md))*c-.00038,(x-1.06*mw)*c),(zt-1.9-z)*c); F.sub(sl,d,.0010)
+    d=np.maximum(np.maximum(np.abs(y-lip(x,z,zt,md))*c-.00038,(x-1.06*mw*B.get('half',1.))*c),(zt-1.9-z)*c); F.sub(sl,d,.0010)
     sl,X,Y,Z=F.box(P(0,-.6-md,zt),P(0,-.6-md,zt),.012); y=(Y-o[1])/c; z=(Z-o[2])/c
     d=np.maximum(np.maximum(np.sqrt(X**2+((z-zt+.20)*c)**2)-.0016,(y+.16+md)*c),(-.86-md-y)*c); F.sub(sl,d,.0028)
     F.ell(P(.21,-.05-md,zt+.13),R(.10,.07,.16),.0006,sub=True)
@@ -131,7 +133,7 @@ def ear_frame(B,J):
     a=tip-base;L=np.linalg.norm(a);a/=L;f=V(.42+.3*ou,0,1.);f-=a*(f@a);f/=np.linalg.norm(f);sd=np.cross(a,f)
     return base,a,f,sd,L,c
 def ear_wd(B,c): return 1.50*c*B['ear']**.6*B['earW']
-def ear_w(t,wd): return .0012+wd*np.clip(1.010-t,.0004,None)**.76*(1+.52*np.clip(t,0,1)-.06*np.clip(t,0,1)**2)*(1-5.5*np.clip(-t,0,1)**1.5)          # soft sides, rounded tip, the root narrows into the skull
+def ear_w(t,wd): return .0012+wd*np.clip(1.010-t,.0004,None)**EARP[0]*(1+.52*np.clip(t,0,1)-.06*np.clip(t,0,1)**2)*(1-5.5*np.clip(-t,0,1)**1.5)          # soft sides, rounded tip, the root narrows into the skull
 def ear_cup(x,z,t,w,wd,L):
     """distances to the outer and the inner wall of the ear"""
     bow=-.10*wd*(1-np.clip(t,0,1)); tk=np.maximum(w*.66,.0019); o=(np.sqrt((x/w)**2+((z-bow)/tk)**2)-1)*np.minimum(w*.60,tk); wi=np.maximum(w-np.maximum(.08*w,.0014),1e-4); i=(np.sqrt((x/wi)**2+((z-bow-w*.26-np.maximum(.0016-.15*w,0))/(wi*.82))**2)-1)*wi*.68; return o,i
@@ -201,5 +203,5 @@ COATS={ # millimetres
  'plush': dict(body=14,belly=16,chest=17,leg=7.0,breech=12,paw=2.6,nose=2.3,face=6.2,crown=7.5,cheek=16,ear=2.0,tail=12,lay=.62),
  'teddy': dict(body=17,belly=19,chest=21,leg=8.5,breech=15,paw=3.0,nose=2.0,face=6.6,crown=8.5,cheek=18,ear=2.4,tail=19,lay=.58),
  'velvet':dict(body=13,belly=15,chest=16,leg=7.0,breech=12,paw=2.6,nose=2.2,face=5.8,crown=7.0,cheek=14.5,ear=2.0,tail=12,lay=.66),
- 'semi':  dict(body=27,belly=38,chest=44,ruff=38,leg=11,breech=42,paw=5.0,nose=2.3,face=6.4,crown=9.0,cheek=26,ear=3.0,tail=48,lay=.76,tl=.42),
+ 'semi':  dict(body=27,belly=38,chest=44,ruff=38,leg=11,breech=42,paw=5.0,nose=2.3,face=6.4,crown=9.0,cheek=26,ear=3.0,tail=40,lay=.76,tl=.42),
  'long':  dict(body=34,belly=50,chest=56,ruff=46,leg=14,breech=52,paw=6.5,nose=2.4,face=7.0,crown=11,cheek=32,ear=3.4,tail=58,lay=.78)}

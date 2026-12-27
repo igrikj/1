@@ -41,7 +41,7 @@ npm start
 - `src/player.js` — движение и равновесие, `src/pigeon.js` — голубь, `src/bots.js` — соперники.
 - `src/cat.js` — шерсть, раскраска и глаза. `src/catanim.js` — анимация: лапы сами находят кору, готовых клипов нет.
 - `src/net.js`, `src/sync.js` — сеть. `server/` раздаёт файлы и пересылает сообщения в комнатах до четырёх игроков.
-- `tools/blender/cat.py` лепит сетку, скелет и веса кошки: `python cat.py ginger <папка> 0.7`. Нужны пакеты `bpy`, `numpy`, `scipy`, `scikit-image`.
+- `tools/blender/cat.py` лепит сетку, скелет и веса кошки: `python cat.py ginger <папка> 0.7` (для `exotic`, `bobtail` и `silver` берите шаг 1.0). В конце он вызывает `lips.py`: тот разрезает сетку по линии рта и отдаёт нижнюю губу челюсти. Нужны пакеты `bpy`, `numpy`, `scipy`, `scikit-image`.
 - `dev.html` — страница для отладочных снимков, в игре не участвует.
 
 ## Чужие материалы
