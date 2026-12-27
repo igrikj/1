@@ -10,7 +10,7 @@ import { Cat, CATS } from './cat.js';
 import { Rig, Surface } from './catanim.js';
 import { Pigeon, Plumes } from './pigeon.js';
 import { Leaves, Dust, Hint } from './fx.js';
-import { Player } from './player.js';
+import { Player, flight } from './player.js';
 import { think } from './bots.js';
 import * as audio from './audio.js';
 import { read } from './input.js';
@@ -35,7 +35,7 @@ export class View {
     const p = this.p, m = this.shot, T0 = this.g.real, h = p.rig.P[p.rig.id.head], c = p.rig.P[p.rig.id.spine3], cam = this.cam, a = this.rect.w / this.rect.h; t1.copy(h).lerp(c, m.body ?? .42); if (this.first) this.piv.copy(t1); else this.piv.lerp(t1, 1 - Math.exp(-2.2 * dt)); this.first = false;
     this.drag = damp(this.drag || 0, 0, .35, dt); const face = Math.atan2(p.F.t.x, p.F.t.z) + m.yaw * Math.sign(this.g.poseSide || 1) + Math.sin(T0 * .13) * .10 + this.drag, el = m.el + Math.sin(T0 * .17 + 1) * .035, D = m.dist * (a < 1 ? 1.12 : 1); cam.position.set(this.piv.x + Math.sin(face) * Math.cos(el) * D, this.piv.y + Math.sin(el) * D, this.piv.z + Math.cos(face) * Math.cos(el) * D); cam.up.set(0, 1, 0); cam.lookAt(this.piv); this.fov = cam.fov = a < 1 ? 42 : 33; cam.aspect = a; const W = this.rect.w, H = this.rect.h; cam.setViewOffset(W, H, -W * (m.sx || 0), -H * (m.sy || 0), W, H); cam.updateProjectionMatrix(); this.focus = cam.position.distanceTo(h); this.aperture = .55; this.hint.set(p.F.p, null, dt, WARM);
   }
-  look(dx, dy, w) { if (dx || dy) { this.yaw -= dx; this.el = clamp(this.el + dy, -.95, 1.25); this.idle = 0; } if (w) this.dist = clamp(this.dist * (1 + w * .08), .62, 2.2); }
+  look(dx, dy, w) { if (dx || dy) { if (Math.abs(dx) > .004) this.hand = true; this.yaw -= dx; this.el = clamp(this.el + dy, -.95, 1.25); this.idle = 0; } if (w) this.dist = clamp(this.dist * (1 + w * .08), .62, 2.2); }
   clear(yaw, el, D) { // free length of the boom in this direction
     const T = this.g.tree, ce = Math.cos(el), dx = -Math.sin(yaw) * ce, dy = Math.sin(el), dz = -Math.cos(yaw) * ce, q = t3; let L = D;
     for (let t = .16; t < D + .06; t += .055) { q.set(this.piv.x + dx * t, this.piv.y + dy * t, this.piv.z + dz * t); const s = this.big.length ? T.sdf(q, this.big) : 9; if (s < (t < .34 ? .0 : .075) || q.y < this.g.gy(q.x, q.z) + .06) { L = t - .06; break; } } return Math.max(L, .1);
@@ -69,10 +69,10 @@ export class View {
     this.kick = damp(this.kick, 0, 7, dt); const w = g.wind.power, T0 = g.time; cam.position.y += -this.kick * .05 + noise1(T0 * 1.9) * .0035 * w; cam.position.x += noise1(T0 * 1.6 + 7) * .0045 * w; this.roll = damp(this.roll, (m === 'limb' ? p.x * .10 : m === 'hang' ? .06 : 0) + noise1(T0 * 1.1 + 3) * .010 * w, 5, dt);
     t2.copy(this.piv); t2.y += .035; cam.up.set(0, 1, 0); cam.lookAt(t2); cam.rotateZ(this.roll);
     if (this.intro > 0) { this.intro = Math.max(0, this.intro - dt / 2.8); const k = smooth(0, 1, this.intro), H = T.height * .62, a0 = yaw + .9 * k; t4.set(-Math.sin(a0) * 5.2, H, -Math.cos(a0) * 5.2); cam.position.lerp(t4, k); t4.copy(t2).lerp(t3.set(0, H * .92, 0), k * .8); cam.up.set(0, 1, 0); cam.lookAt(t4); } const a = this.rect.w / this.rect.h, base = 50 + clamp(Math.abs(p.v) - 1.2, 0, 2) * 3 + (m === 'air' ? 5 : 0) + g.zoom * -9, f = a >= 1.15 ? base : Math.min(74, 2 * Math.atan(Math.tan(base * Math.PI / 360) * 1.15 / Math.max(a, .5)) * 180 / Math.PI); cam.fov = this.fov = this.fov ? damp(this.fov, f, 5, dt) : f; cam.aspect = a; cam.updateProjectionMatrix();
-    const tg = p.kind === 'local' && !g.menu && p.target && m !== 'air' ? p.target : null; this.hint.set(p.F.p, tg ? p.spot(tg, t4) : null, dt, tg?.prey ? PREY : WARM);
+    const tg = p.kind === 'local' && !g.menu && p.target && m !== 'air' ? p.target : null; p.odds = tg?.prey ? damp(p.odds || 0, g.odds(p), 9, dt) : 0; this.hint.set(p.F.p, tg ? p.spot(tg, t4) : null, dt, tg?.prey ? CHANCE.copy(COLD).lerp(AMBER, smooth(.15, .45, p.odds)).lerp(PREY, smooth(.5, .8, p.odds)) : WARM);
   }
 }
-const PREY = new THREE.Color(1, .42, .18), WARM = new THREE.Color(1, .92, .72);
+const LUCK = .16, CHANCE = new THREE.Color(), COLD = new THREE.Color(.45, .47, .50), AMBER = new THREE.Color(1, .78, .30), PREY = new THREE.Color(1, .36, .14), WARM = new THREE.Color(1, .92, .72);
 
 export class Game {
   constructor(renderer, q) {
@@ -86,7 +86,7 @@ export class Game {
   async recoat() { for (const p of this.players) { const k = p.key; p.key = ''; await this.recast(p, k); } }
 
   // ------------------------------------------------------------ cast
-  async addPlayer(o) { await A.cat(o.key); const p = new Player(this, o); p.cat = new Cat(o.key, this.scene, { shells: this.q.shells, hair: this.q.hair }); p.rig = new Rig(p.cat); p.L = p.rig.L; p.surf = new Surface(this.tree, (x, z) => this.gy(x, z)); p.st.say = () => this.fx('mrr', p.F.p, .7, p); this.players.push(p); if (this.tree) this.seat(p); return p; }
+  async addPlayer(o) { await A.cat(o.key); const p = new Player(this, o); p.cat = new Cat(o.key, this.scene, { shells: this.q.shells, hair: this.q.hair }); p.rig = new Rig(p.cat); p.L = p.rig.L; p.surf = new Surface(this.tree, (x, z) => this.gy(x, z)); p.st.say = k => this.fx(k || 'mrr', p.F.p, k === 'chirp' || k === 'chatter' ? .8 : .7, p); this.players.push(p); if (this.tree) this.seat(p); return p; }
   removePlayer(p) { const i = this.players.indexOf(p); if (i < 0) return; this.players.splice(i, 1); p.cat.dispose(); this.views = this.views.filter(v => v.p !== p || (v.hint.dispose(), false)); }
   async recast(p, key) { if (p.key === key) return; await A.cat(key); p.cat.dispose(); p.key = key; p.def = CATS[key]; p.cat = new Cat(key, this.scene, { shells: this.q.shells, hair: this.q.hair }); p.rig = new Rig(p.cat); p.L = p.rig.L; p.rig.first = true; }
   addView(p, dev) { const v = new View(this, p, dev); this.views.push(v); return v; }
@@ -129,13 +129,17 @@ export class Game {
     const v0 = P.fly && P.v ? P.v.clone().multiplyScalar(.33) : V((mid.x - p0.x) * .3, .9, (mid.z - p0.z) * .3); const len = p0.distanceTo(mid) + mid.distanceTo(p1); P.fly = { a: p0, b: p0.clone().add(v0), m: mid, d: p1.clone().add(V((mid.x - p1.x) * .28, .16, (mid.z - p1.z) * .28)), e: p1, t: 0, T: Math.max(.8, len / 4.6), to: dest }; P.mode = 'fly'; P.landed = false; P.perchT = 0; this.fx('clap', P.p, 1); this.leaves.burst(P.p, 5, .2); this.plumes.burst(P.p, 1, V(0, .4, 0));
   }
   goPerch(b, s) { const P = this.pigeon; P.n++; P.alert = Math.min(P.alert, .35) * .5; this.flyTo({ b, s }); }
-  relocate() { const P = this.pigeon, T = this.tree, c = T.perch(this.R, this.players.map(p => p.F.p), P.b ? P.p : null); if (!c) return; P.tired = clamp(P.tired + (this.easy ? .22 : .15)); this.goPerch(c.b, c.s); this.emit('fled'); }
+  relocate() { const P = this.pigeon, T = this.tree, c = T.perch(this.R, this.players.map(p => p.F.p), P.b ? P.p : null); if (!c) return; P.tired = clamp(P.tired + (this.easy ? .13 : .08)); this.goPerch(c.b, c.s); this.emit('fled'); }
   scare(why) { const P = this.pigeon; if (P.mode !== 'perch') return; if (this.host) this.relocate(); else { this.askScare = P.n; this.flyTo({ p: P.p.clone().add(V((Math.random() - .5) * 2, 1.3, (Math.random() - .5) * 2)) }); P.wait = true; } }
+  /** the bird's shortest reaction to a leap from here, before luck adds up to LUCK seconds */
+  react(p) { const P = this.pigeon; t1.subVectors(P.p, p.F.p).normalize(); return lerp(.155, .36, P.tired) + clamp(t1.dot(P.fwd)) * .05 - P.alert * .13 + p.crouch * .05 + (this.easy ? .05 : 0) - (p.kind === 'bot' ? .04 : 0); }
+  /** how likely this pounce is to succeed; the marker shows it */
+  odds(p) { const P = this.pigeon, dx = P.p.x - p.F.p.x, dz = P.p.z - p.F.p.z; return clamp((this.react(p) + LUCK + .035 - flight(true, Math.hypot(dx, dz), P.p.y - p.F.p.y)) / LUCK); }
   pounce(p, T) { // a cat has left the branch towards the bird: who is faster?
-    const P = this.pigeon; if (!P.landed || p.kind === 'remote') return; t1.subVectors(P.p, p.F.p).normalize(); const behind = clamp(t1.dot(P.fwd)), react = lerp(.18, .50, P.tired) + Math.random() * .11 - P.alert * .13 + p.crouch * .05 + behind * .05 + (this.easy ? .05 : 0) - (p.kind === 'bot' ? .05 : 0); this.pnc = { n: P.n, t: react, who: p, win: react > T - .035 }; P.alert = Math.max(P.alert, .8);
+    const P = this.pigeon; if (!P.landed || p.kind === 'remote') return; const t = this.react(p) + Math.random() * LUCK; this.pnc = { n: P.n, t, who: p, win: t > T - .035, why: P.alert > .45 ? 'seen' : P.p.distanceTo(p.F.p) > 1.15 ? 'far' : 'close' }; P.alert = Math.max(P.alert, .8);
   }
-  pounced(p) { const P = this.pigeon; if (!P.landed || P.p.distanceTo(p.F.p) > .5) return; if (this.pnc?.who === p && !this.pnc.win) { this.scare(); return; } if (this.host) this.award(p); else { this.askCatch = P.n; this.holdBird(p); } }
-  award(p) { if (this.phase !== 'play') return; p.feathers++; this.holdBird(p); this.phase = 'caught'; this.phaseT = 0; this.winner = p.id; this.emit('catch', p); }
+  pounced(p) { const P = this.pigeon; if (!P.landed || P.p.distanceTo(p.F.p) > .5) return; if (this.pnc?.who === p && !this.pnc.win) { this.emit('miss', { p, why: this.pnc.why }); this.pnc = null; this.scare(); return; } if (this.host) this.award(p); else { this.askCatch = P.n; this.holdBird(p); } }
+  award(p) { if (this.phase !== 'play') return; p.feathers++; this.holdBird(p); this.phase = 'caught'; this.phaseT = 0; this.skip = false; this.winner = p.id; this.emit('catch', p); }
   holdBird(p) { const P = this.pigeon; P.mode = 'caught'; P.landed = false; P.by = p; P.t = 0; this.pnc = null; this.fx('catch', P.p, 1); this.plumes.burst(P.p, 14, V(0, 1.1, 0)); this.leaves.burst(P.p, 10, .3); this.scaleT = .28; this.zoomT = 1; }
   birdStep(dt) {
     const P = this.pigeon, T = this.tree; P.perchT = (P.perchT || 0) + dt; const st = P;
@@ -146,14 +150,23 @@ export class Game {
       if (u >= 1) { if (F.to.b) { P.mode = 'perch'; P.b = F.to.b; P.s = F.to.s; P.landed = true; P.flap = 0; P.fold = 1; P.flare = 0; P.freq = 0; P.tuck = 0; P.fly = null; P.perchT = 0; T.impulse(P.b, P.s, .9); const tn = T.tan(P.b, P.s, t1); P.face = V(-tn.z, 0, tn.x).normalize(); if (P.face.dot(P.fwd) < 0) P.face.negate(); this.fx('rustle', P.p, .25); this.fx('coo', P.p, 1); } else if (!P.wait) { P.mode = 'gone'; this.bird.visible(false); } else { F.e.y += dt * .3; } }
     } else if (P.mode === 'perch') {
       if (P.b.broken || P.s > P.b.len) { if (this.host) this.relocate(); else this.scare(); return; } T.surf(P.b, P.s, UP, P.p, t1, t2); P.fwd.lerp(P.face, 1 - Math.exp(-6 * dt)).normalize(); P.up.copy(UP); if (!this.menu) this.brain(dt);
-      if (this.pnc && P.mode === 'perch') { this.pnc.t -= dt; if (this.pnc.t <= 0) { const x = this.pnc; if (!x.win) { this.pnc = null; this.scare(); } } }
+      if (this.pnc && P.mode === 'perch') { this.pnc.t -= dt; if (this.pnc.t <= 0) { const x = this.pnc; if (!x.win) { this.pnc = null; this.emit('miss', { p: x.who, why: x.why }); this.scare(); } } }
       if (P.alert < .3 && Math.random() < dt * .10) this.fx('coo', P.p, 1);
-    } else if (P.mode === 'caught') { P.t += dt; const b = P.by; if (b) { P.p.copy(b.F.p).addScaledVector(b.fwd(t1), .13).addScaledVector(UP, .02); P.fwd.copy(b.fwd(t1)).multiplyScalar(1); t2.set(-P.fwd.z, 0, P.fwd.x); P.fwd.lerp(t2, .8).normalize(); } P.flap = 1; P.fold = .25; P.freq = 11; P.flare = .7; P.up.copy(UP); P.flapT = (P.flapT || 0) + dt * 11; if (P.flapT > 1) { P.flapT -= 1; this.fx('flap', P.p, .8); if (Math.random() < .4) this.plumes.burst(P.p, 1, V(0, .5, 0)); } if (P.t > .62) { P.by = null; P.v = V(0, 2, 0); P.wait = false; const a = Math.random() * TAU; this.flyTo({ p: P.p.clone().add(V(Math.cos(a) * 9, 5, Math.sin(a) * 9)) }); this.scaleT = 1; this.zoomT = 0; } }
+    } else if (P.mode === 'caught') { // held softly in the mouth, shown to everybody, let go
+      P.t += dt; const b = P.by; if (P.t > .32) this.scaleT = 1; if (b) { b.proud = 1; const m = b.rig?.nosePos; b.fwd(t1); if (m && b.rig.headP) { P.p.copy(m).addScaledVector(t1, .012); P.p.y -= .135; } else P.p.copy(b.F.p).addScaledVector(t1, .13); t2.set(-t1.z, 0, t1.x); P.fwd.lerp(t2, 1 - Math.exp(-14 * dt)).normalize(); }
+      const fight = 1 - smooth(.5, 1.3, P.t); P.flap = .85 * fight; P.fold = lerp(.86, .25, fight); P.freq = 11 * fight; P.flare = .6 * fight; P.tuck = .4; P.up.copy(UP); P.flapT = (P.flapT || 0) + dt * 11 * fight; if (P.flapT > 1) { P.flapT -= 1; this.fx('flap', P.p, .8 * fight); if (Math.random() < .5) this.plumes.burst(P.p, 1, V(0, .5, 0)); }
+      if (P.t > 3.1) { if (b) b.proud = 0; P.by = null; P.v = V(0, 2, 0); P.wait = false; const a = Math.random() * TAU; this.flyTo({ p: P.p.clone().add(V(Math.cos(a) * 9, 5, Math.sin(a) * 9)) }); this.scaleT = 1; this.zoomT = 0; }
+    }
     P.eye.copy(P.p); P.eye.y += .20; this.birdT = dt;
   }
-  brain(dt) { // hears paws, sees movement; gusts hide both
-    const P = this.pigeon; let up = 0, near = 9; for (const p of this.players) { const d = p.F.p.distanceTo(P.p); near = Math.min(near, d); const n = smooth(3.3, .5, d), hush = 1 - .45 * clamp(this.wind.gust * 1.3); up = Math.max(up, n * (.035 + .50 * p.noise) * hush); if (p.hit > .85 && !p._heard && d < 3 && p.mode === 'limb') { p._heard = true; let r = p.b, q = P.b; while (r.level > 1) r = r.parent; while (q.level > 1) q = q.parent; P.alert += (r === q ? .22 : .08) * lerp(1.2, .6, p.crouch); } if ((p.hit || 0) < .3) p._heard = false; }
-    const k = this.easy ? .62 : 1; P.alert = clamp(P.alert + (up * k - .085) * dt); if (this.host) { if (!this.pnc && (P.alert >= 1 || near < .34)) this.relocate(); else if (P.perchT > 38 && near > 2.6) { P.perchT = 0; P.tired = Math.max(0, P.tired - .1); this.relocate(); } }
+  brain(dt) { // hears paws, sees movement; gusts hide both. Every cat has a distance at which the bird has had enough
+    const P = this.pigeon; let want = 0, near = 9, loud = 0; const hush = 1 - .28 * clamp(this.wind.gust * 1.3), calm = (this.easy ? .85 : 1) * lerp(1, .78, P.tired);
+    for (const p of this.players) {
+      const d = p.F.p.distanceTo(P.p); near = Math.min(near, d); const v = clamp(p.noise, 0, 1.35), R = (.56 + .80 * v) * hush * calm, w = smooth(R * 2.1, R, d); if (w > want) { want = w; loud = v; }
+      if (p.hit > .85 && !p._heard && d < 3 && p.mode === 'limb') { p._heard = true; let r = p.b, q = P.b; while (r.level > 1) r = r.parent; while (q.level > 1) q = q.parent; P.alert += (r === q ? .24 : .08) * lerp(1.2, .6, p.crouch); } if ((p.hit || 0) < .3) p._heard = false;
+    }
+    P.alert = clamp(P.alert + (want > P.alert ? (want - P.alert) * (3.2 + 7 * loud) * dt : -.16 * dt)); P.twitch = Math.max(0, (P.twitch || 0) - dt * 5); if (P.alert > .72 && !P.twitch && Math.random() < dt * 2.2) { P.twitch = 1; this.fx('flap', P.p, .35); } P.fold = 1 - .34 * Math.sin(P.twitch * Math.PI) - .10 * P.tired;
+    if (this.host) { if (!this.pnc && (P.alert > .92 || near < .32)) this.relocate(); else if (P.perchT > 38 && near > 2.6) { P.perchT = 0; P.tired = Math.max(0, P.tired - .1); this.relocate(); } }
   }
 
   // ------------------------------------------------------------ branches, sounds, dust
@@ -164,7 +177,7 @@ export class Game {
     if (k === 'land' || k === 'jump') { const g = p.y - this.gy(p.x, p.z) < .1; audio.play(k, p, a); if (g && a > .2) this.dust.puff(p, Math.round(3 + 7 * a), a); if (k === 'land') for (const v of this.views) if (v.p === who) v.kick = Math.max(v.kick, a); return; }
     if (k === 'claw' || k === 'scratch') this.dust.crumbs(p, k === 'scratch' ? 12 : 5); if (k === 'rustle') this.leaves.burst(p, Math.round(1 + 4 * a), .25); if (k === 'fall') { audio.play('yowl', p, .7, CATS[who.key].voice); this.emit('slip', who); return; } audio.play(k === 'creak' && a > .9 ? 'creak' : k, p, a, who ? CATS[who.key].voice : 1);
   }
-  fell(p, h) { p.falls = (p.falls || 0) + 1; this.emit('fell', { p, h }); }
+  fell(p, h) { if (h > 1.6) p.falls = (p.falls || 0) + 1; this.emit('fell', { p, h }); }
   footfalls(p) { for (const s of p.rig.steps) { const a = clamp(.18 + s.v * .35) * (1 - .7 * p.crouch) * (s.front ? 1 : .7); if (s.tree) { if (p.mode === 'climb') { audio.play('claw', s.p, a * .8); if (Math.random() < .5) this.dust.crumbs(s.p, 2, s.n); } else { audio.play('step', s.p, a); if (this.slip && Math.random() < .5) this.dust.puff(s.p, 1, .3); } } else { audio.play(this.place.snow ? 'snowstep' : 'leafstep', s.p, a); if (this.place.snow) this.dust.puff(s.p, 1, .4); else if (s.v > 1.6 && Math.random() < .3) this.leaves.burst(s.p, 1, .05); } } }
   jostle(dt) { // two cats, one branch
     const Q = this.players; for (let i = 0; i < Q.length; i++) for (let j = i + 1; j < Q.length; j++) { const a = Q[i], b = Q[j]; if (a.mode === 'limb' && b.mode === 'limb' && a.b === b.b) { const d = a.s - a.dir * a.L * .5 - b.s + b.dir * b.L * .5, m = .55; if (Math.abs(d) < m) { const k = (m - Math.abs(d)) * Math.sign(d || 1) * (1 - Math.exp(-22 * dt)) * .5; if (a.kind !== 'remote') { a.s += k; a.xv += (Math.random() - .5) * dt * 5; } if (b.kind !== 'remote') { b.s -= k; b.xv += (Math.random() - .5) * dt * 5; } } } if (a.mode === 'limb' && b.mode === 'limb' && a.b !== b.b) { let q = 9, A = null, B = null; for (const n of ['chest', 'hips', 'head']) for (const m of ['head', 'chest', 'hips']) { const e = a.rig.P[a.rig.id[n]], f = b.rig.P[b.rig.id[m]], d = e.distanceTo(f); if (d < q) { q = d; A = e; B = f; } } if (q < .17) for (const [x, sg] of [[a, 1], [b, -1]]) if (x.kind !== 'remote') { const k = (t1.subVectors(A, B).dot(x.F.t) * x.dir >= 0 ? 1 : -1) * sg; x.s = clamp(x.s + k * (.17 - q) * 7 * dt, this.tree.exit(x.b), x.b.len - .05); } } for (const [x, y] of [[a, b], [b, a]]) if (x.mode === 'climb' && x.kind !== 'remote' && y.rig && (y.mode === 'climb' || y.mode === 'limb')) { let q = 9; const T = this.tree; for (const n of ['chest', 'hips']) for (const m of ['head', 'chest', 'hips']) { const A = x.rig.P[x.rig.id[n]], B = y.rig.P[y.rig.id[m]]; q = Math.min(q, A.distanceTo(B)); } if (q < .23) { T.axis(x.b, x.s, t1); const c = y.rig.P[y.rig.id.spine3], da = angDiff(Math.atan2(c.z - t1.z, c.x - t1.x), x.th); x.th += Math.sign(da || (x.id < y.id ? 1 : -1)) * (.23 - q) * 16 * dt / Math.max(.1, T.radiusAt(x.b, x.s)); } } for (const [x, y] of [[a, b], [b, a]]) if (x.clawT === x.t && x.t > .1 && y.kind !== 'remote' && x.F.p.distanceTo(y.F.p) < .62 && y.mode === 'limb') { y.xv += (Math.random() < .5 ? -1 : 1) * 1.7; y.v *= .3; this.fx('mrr', x.F.p, 1, x); this.emit('swat', { x, y }); } }
@@ -175,7 +188,7 @@ export class Game {
     this.time += h; this.levelT += h; this.windV.copy(this.wind.sample(this.time)); G.uWind.value.copy(this.windV); for (const p of this.players) { if (p.kind === 'bot') think(p, h, this); if (p.kind === 'remote') p.follow(h); else p.update(h); } this.jostle(h); const L = this.tree.loads; L.length = 0; for (const p of this.players) if (p.load.b) L.push(p.load); if (this.pigeon.mode === 'perch') L.push(this.bl ||= { b: null, s: 0, w: 3.4 }), this.bl.b = this.pigeon.b, this.bl.s = this.pigeon.s; this.tree.step(h, this.windV, this.time); this.birdStep(h);
   }
   tick(real) {
-    if (!this.tree || this.phase === 'load') return; const dt = Math.min(real, .06); this.real += dt; this.slow = damp(this.slow, this.scaleT, this.scaleT < this.slow ? 14 : 3, dt); this.zoom = damp(this.zoom, this.zoomT || 0, 4, dt); if (this.phase === 'caught') { this.phaseT += dt; if (this.host && this.phaseT > 5.2) { this.phase = 'next'; this.emit('next'); } }
+    if (!this.tree || this.phase === 'load') return; const dt = Math.min(real, .06); this.real += dt; this.slow = damp(this.slow, this.scaleT, this.scaleT < this.slow ? 14 : 3, dt); this.zoom = damp(this.zoom, this.zoomT || 0, 4, dt); if (this.phase === 'caught') { this.phaseT += dt; if (this.phaseT > 1.6 && this.views.some(v => v.p.in.jump)) this.skip = true; if (this.host && this.phaseT > (this.skip ? 0 : 6.2)) { this.phase = 'next'; this.emit('next'); } }
     for (const v of this.views) { if (v.dev === 'none') continue; const o = read(v.dev, v.p.in, this.sens); v.look(o.lx, o.ly, o.w); if (this.frozen) Object.assign(v.p.in, { x: 0, y: 0, jump: false, claw: false }); }
     const d = dt * this.slow, n = Math.max(1, Math.ceil(d * 60 - .25)); for (let i = 0; i < n; i++) this.sub(d / n);
     for (const p of this.players) { p.surf.begin(p.F.p); p.rig.update(d, p.st, p.surf); this.footfalls(p); p.cat.upload(d); } const P = this.pigeon; if (P.mode !== 'gone' && P.mode !== 'away') this.bird.update(d, { pos: P.p, fwd: P.fwd, up: P.up, fold: P.fold, flap: P.flap, freq: P.freq, flare: P.flare, alert: P.alert, tuck: P.tuck, bank: P.bank });

@@ -30,7 +30,7 @@ export class Sync {
     const g = this.game, p = this.me.player, P = g.pigeon, o = { v: 1, i: ++this.i, r: this.rank, h: 0, n: this.me.name, k: this.me.key, q: g.seed, s: p && g.phase !== 'load' ? p.pack() : null, c: g.askCatch ?? -1, x: g.askScare ?? -1, b: g.snaps, m: null };
     if (this.host && g.tree && g.phase !== 'load') {
       const f = {}; for (const q of g.players) f[q.id] = q.feathers;
-      o.m = { l: g.level, s: g.seed, f, ph: g.phase, w: g.winner || '', p: [P.n, P.fly?.to.b?.id ?? P.b?.id ?? -1, Math.round((P.fly?.to.s ?? P.s) * 1000) / 1000], a: Math.round(P.alert * 100) / 100, e: g.easy ? 1 : 0, g: g.goal };
+      o.m = { l: g.level, s: g.seed, f, ph: g.phase, w: g.winner || '', p: [P.n, P.fly?.to.b?.id ?? P.b?.id ?? -1, Math.round((P.fly?.to.s ?? P.s) * 1000) / 1000], a: Math.round(P.alert * 100) / 100, y: Math.round(P.tired * 100) / 100, e: g.easy ? 1 : 0, g: g.goal };
     }
     return o;
   }
@@ -59,7 +59,7 @@ export class Sync {
     for (const p of g.players) p.feathers = num(m.f?.[p.id], 0, 99);
     const [n, id, s] = Array.isArray(m.p) ? m.p : []; const b = g.tree.branches[num(id, -1, 9999, -1) | 0];
     if (m.ph === 'play' && num(n, 0, 1e6) !== this.birdN && b && !b.broken) { this.birdN = num(n, 0, 1e6); g.pnc = null; g.askCatch = g.askScare = undefined; if (P.mode === 'caught') { P.by = null; g.scaleT = 1; g.zoomT = 0; } g.bird.visible(true); P.wait = false; g.goPerch(b, clamp(num(s, 0, 30), .02, b.len)); P.n = this.birdN; }
-    P.alert += (num(m.a, 0, 1) - P.alert) * .2;
+    P.alert += (num(m.a, 0, 1) - P.alert) * .2; P.tired = num(m.y, 0, 1);
     if (m.ph === 'caught' && g.phase === 'play') { const w = g.players.find(p => p.id === m.w); g.phase = 'caught'; g.phaseT = 0; g.winner = m.w; if (w) { if (P.mode !== 'caught') g.holdBird(w); g.emit('catch', w); } }
     if (m.ph === 'over' && g.phase !== 'over') { g.phase = 'over'; this.on.over(); }
   }

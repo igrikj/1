@@ -197,7 +197,7 @@ export class Tree {
   }
   /** Highest stress between the load and the trunk: [ratio 0..1+, node]. 1 = snaps. */
   strain(b, s) {
-    let k = this.nodeAt(b, s), best = 0, at = -1; while (k >= 0 && this.brOf[k]) { const e = this.stress[k] / (this.branches[this.brOf[k]].dead ? .85e7 : 2.1e7); if (e > best) { best = e; at = k; } k = this.par[k]; } this.strainNode = at; return best;
+    let k = this.nodeAt(b, s), best = 0, at = -1; while (k >= 0 && this.brOf[k]) { const e = this.stress[k] / (this.branches[this.brOf[k]].dead ? .60e7 : 1.15e7); if (e > best) { best = e; at = k; } k = this.par[k]; } this.strainNode = at; return best;
   }
   snap(k) {
     if (this.piece[k] || this.brOf[k] === 0) return null;

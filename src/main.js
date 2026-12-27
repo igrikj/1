@@ -14,11 +14,11 @@ const $ = id => document.getElementById(id), wait = ms => new Promise(f => setTi
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // ---------------------------------------------------------------- what the player chose, kept between visits
-const S = { cat: 'ginger', mode: 'solo', bots: 1, hard: 'easy', name: '', code: '', quality: 'auto', volume: 80, sens: 100, seats: [{ key: 'ginger', dev: 'kbm' }, { key: 'siamese', dev: 'kb2' }], seen: {} };
+const S = { cat: 'ginger', mode: 'solo', bots: 1, hard: 'easy', name: '', code: '', quality: 'auto', volume: 80, sens: 100, best: 0, seats: [{ key: 'ginger', dev: 'kbm' }, { key: 'siamese', dev: 'kb2' }], seen: {} };
 try { Object.assign(S, JSON.parse(localStorage.getItem('cats') || '{}')); } catch { }
 const tidy = () => {
   if (!CATS[S.cat]) S.cat = 'ginger'; if (!['solo', 'split', 'net'].includes(S.mode)) S.mode = 'solo'; S.bots = clamp(S.bots | 0, 0, 3); S.name = cleanName(S.name); S.code = cleanCode(S.code);
-  if (!Array.isArray(S.seats) || S.seats.length < 2) S.seats = [{ key: 'ginger', dev: 'kbm' }, { key: 'siamese', dev: 'kb2' }]; S.seats = S.seats.slice(0, 4).map(s => ({ key: CATS[s?.key] ? s.key : 'ginger', dev: String(s?.dev || 'kbm') })); if (!S.seen || typeof S.seen !== 'object') S.seen = {};
+  if (!Array.isArray(S.seats) || S.seats.length < 2) S.seats = [{ key: 'ginger', dev: 'kbm' }, { key: 'siamese', dev: 'kb2' }]; S.seats = S.seats.slice(0, 4).map(s => ({ key: CATS[s?.key] ? s.key : 'ginger', dev: String(s?.dev || 'kbm') })); if (!S.seen || typeof S.seen !== 'object') S.seen = {}; S.best = Math.max(0, Math.min(1e6, +S.best || 0));
 };
 const save = () => { try { localStorage.setItem('cats', JSON.stringify(S)); } catch { } };
 
@@ -69,7 +69,7 @@ async function turn(d) { // next cat takes the branch
 }
 $('prev').onclick = () => turn(-1); $('next').onclick = () => turn(1);
 $('name').oninput = e => { S.name = cleanName(e.target.value); save(); }; $('code').oninput = e => { S.code = cleanCode(e.target.value); save(); }; $('code').onkeydown = e => { if (e.key === 'Enter') $('join').click(); };
-$('join').onclick = () => { if (S.code.length < 3) return note('Введи код, который прислал друг.', true); start({ mode: 'net', code: S.code }); };
+$('join').onclick = () => { if (S.code.length < 3) return note('Введи код, который прислал друг.', true); start({ mode: 'net', code: S.code, join: true }); };
 $('play').onclick = () => start({ mode: S.mode, code: S.mode === 'net' ? makeCode() : '' });
 const note = (t, bad) => { $('net-note').textContent = t; $('net-note').classList.toggle('bad', !!bad); };
 
@@ -100,11 +100,11 @@ async function start(o) {
       else for (const [i, s] of S.seats.entries()) { const twin = S.seats.filter((q, j) => j < i && q.key === s.key).length, p = await game.addPlayer({ key: s.key, name: CATS[s.key].name + (twin ? ' ' + (twin + 1) : ''), kind: 'local', id: 'p' + i, slot: i }); game.addView(p, s.dev); }
       if (o.f) for (const p of game.players) p.feathers = o.f[p.id] || 0; await level(o.level || 1, o.seed || seedNow());
     }
-    $('corner').hidden = false; pads();
+    $('corner').hidden = false; pads(); if (o.mode === 'net') { if (link.local) toast('Сеть недоступна: видны только вкладки этого браузера'); else if (o.join) setTimeout(() => { if (sync && game.players.length < 2) toast('В комнате пока никого. Проверь код или подожди друга'); }, 7000); }
   } catch (e) { console.error(e); toast('Что-то сломалось: ' + (e.message || e)); await toMenu(); } finally { busy = false; paint(); }
 }
 const tag = () => { const b = $('room-tag'); if (run?.mode === 'net') b.textContent = `Код ${run.code} · ${game.players.length} из 4`; };
-$('room-tag').onclick = async () => { const t = run?.code || ''; try { await navigator.clipboard.writeText(t); toast('Код скопирован: ' + t); } catch { toast('Код комнаты: ' + t); } };
+$('room-tag').onclick = async () => { const t = run?.code || '', link = window.claude ? t : location.href; try { await navigator.clipboard.writeText(link); toast(window.claude ? 'Код скопирован: ' + t : 'Ссылка скопирована'); } catch { toast('Код комнаты: ' + t); } };
 let building = Promise.resolve();
 function level(n, seed) { // one tree after another, behind a short blackout
   return building = building.catch(() => { }).then(async () => {
@@ -117,15 +117,17 @@ const meters = h => h.toFixed(1).replace('.', ',') + ' м';
 function onEvent(k, d) {
   if (state !== 'play') return; const mine = p => game.views.some(v => v.p === p), solo = game.views.length === 1;
   if (k === 'catch') toast(mine(d) && solo ? 'Есть! Голубь в лапах' : `Голубь пойман: ${d.name}`);
+  if (k === 'miss' && mine(d.p)) toast({ seen: 'Голубь тебя заметил', far: 'Далековато — подползи ближе', close: 'Почти! Ещё чуть-чуть' }[d.why]);
   if (k === 'snap' && mine(d)) toast('Ветка сломалась'); if (k === 'fell' && mine(d.p) && d.h > 1.6) toast(`${meters(d.h)} вниз — и на четыре лапы`);
   if (k === 'swat' && (mine(d.x) || mine(d.y))) toast(`${d.x.name}: лапой по соседу`);
   if (k === 'next') { if (game.players.some(p => p.feathers >= game.goal)) { game.phase = 'over'; results(); } else level(game.level + 1, seedNow()); }
 }
+const clock = t => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
 function results() {
-  const L = [...game.players].sort((a, b) => b.feathers - a.feathers); unlock(); $('r-title').textContent = L.length > 1 ? `Победа: ${L[0].name}` : 'Пять перьев!'; $('r-list').replaceChildren(...L.map(p => { const li = document.createElement('li'), i = document.createElement('i'), n = document.createElement('span'), s = document.createElement('small'), b = document.createElement('b'); i.style.background = TINT[p.key]; n.textContent = p.name; const f = p.falls || 0; s.textContent = p.kind === 'remote' ? '' : f ? `падений: ${f}` : 'ни одного падения'; b.textContent = p.feathers; li.append(i, n, s, b); return li; }));
+  const L = [...game.players].sort((a, b) => b.feathers - a.feathers); unlock(); $('r-title').textContent = L.length > 1 ? `Победа: ${L[0].name}` : 'Пять перьев!'; if (run) { const t = Math.round(run.t), fresh = L.length < 2 && !(S.best > 0 && S.best <= t); if (fresh) { S.best = t; save(); } $('r-time').textContent = `Время ${clock(t)}` + (L.length < 2 ? fresh ? ' — твой рекорд' : ` · рекорд ${clock(S.best)}` : ''); } $('r-list').replaceChildren(...L.map(p => { const li = document.createElement('li'), i = document.createElement('i'), n = document.createElement('span'), s = document.createElement('small'), b = document.createElement('b'); i.style.background = TINT[p.key]; n.textContent = p.name; const f = p.falls || 0; s.textContent = p.kind === 'remote' ? '' : f ? `падений: ${f}` : 'ни одного падения'; b.textContent = p.feathers; li.append(i, n, s, b); return li; }));
   const boss = !sync || sync.host; $('again').disabled = !boss; $('again').textContent = boss ? 'Ещё раз' : 'Ждём хозяина комнаты'; if (!$('result').open) $('result').showModal();
 }
-$('again').onclick = () => { for (const p of game.players) { p.feathers = 0; p.falls = 0; } run.t = 0; $('result').close(); level(1, seedNow()); };
+$('again').onclick = () => { for (const p of game.players) { p.feathers = 0; p.falls = 0; } run.t = 0; run.trees = 0; $('result').close(); level(game.level + 1, seedNow()); };
 $('r-leave').onclick = $('leave').onclick = () => toMenu();
 
 // ---------------------------------------------------------------- pause, settings, help
@@ -144,18 +146,22 @@ for (const b of document.querySelectorAll('dialog .close')) b.onclick = () => b.
 // ---------------------------------------------------------------- first-time hints, each shown until it has been done once
 const T = (pc, ph) => touch.on ? ph : pc;
 const TIPS = [
+  ['goal', () => game.levelT > .6, () => game.players.length > 1 ? 'Поймай голубя раньше других. Пять перьев — победа' : 'Поймай голубя пять раз — он каждый раз на новом дереве', (p, t) => t > 3.6],
+  ['save', p => p.mode === 'limb' && Math.abs(p.x) > .66, () => T('Срываешься! E — вцепиться когтями', 'Срываешься! Жми «Когти»'), p => p.mode === 'hang' || p.in.claw],
+  ['pull', p => p.mode === 'hang' && p.t - p.modeT > .4, () => T('Держи W — подтянуться обратно на ветку', 'Веди стик вперёд — подтянуться на ветку'), p => p.mode === 'limb'],
   ['go', p => p.mode === 'ground' && game.levelT > 2.6, () => T('W — вперёд, прямо в ствол. Дальше кошка полезет сама', 'Веди стик вперёд, прямо в ствол. Дальше кошка полезет сама'), p => p.mode === 'climb'],
   ['up', p => p.mode === 'climb' && p.t - p.modeT > .8, () => T('Держи W. A и D — вокруг ствола. На ветку кошка выберется сама', 'Держи вперёд, вбок — вокруг ствола. На ветку кошка выберется сама'), p => p.mode === 'limb'],
   ['bal', p => p.mode === 'limb' && p.thin > .3, () => T('Тонко! Клонит вправо — жми A, влево — D', 'Тонко! Веди стик против наклона'), (p, t) => t > 3.5 && p.mode === 'limb' && Math.abs(p.x) < .3],
   ['jump', p => p.mode === 'limb' && p.target && !p.target.prey && p.t - p.modeT > 2, () => T('Светлая метка — куда допрыгнет. Пробел', 'Светлая метка — куда допрыгнет. Жми «Прыжок»'), p => p.mode === 'air' && p.air?.tgt],
   ['sneak', p => p.mode === 'limb' && game.pigeon.landed && p.preyD < 2.6, () => T('Голубь близко. Shift — красться, он слышит шаги', 'Голубь близко. «Красться» — он слышит шаги'), (p, t) => p.crouch > .6 && t > 1.2],
-  ['pounce', p => p.target?.prey && p.mode !== 'air', () => T('Достанешь! Пробел', 'Достанешь! «Прыжок»'), p => p.mode === 'air'],
+  ['cam', p => p.mode === 'limb' && p.t > 14 && !game.views[0].hand, () => T('Кадр крутится мышью', 'Проведи пальцем справа — кадр повернётся'), () => game.views[0].hand],
+  ['pounce', p => p.target?.prey && p.odds > .6 && p.mode !== 'air', () => T('Достанешь! Пробел', 'Достанешь! «Прыжок»'), p => p.mode === 'air'],
 ];
 const tip = { k: null, t: 0, gap: 0 };
 function tips(dt) {
-  const e = $('tip'), v = game.views.length === 1 && state === 'play' && game.phase === 'play' ? game.views[0] : null; if (!v) { e.hidden = true; tip.k = null; return; } const p = v.p; tip.gap -= dt;
+  const e = $('tip'), v = game.views.length === 1 && state === 'play' && game.phase === 'play' ? game.views[0] : null; if (!v) { e.hidden = true; tip.k = null; return; } const p = v.p; tip.gap -= dt; { const slow = tip.k?.[0] === 'save' && p.mode === 'limb'; if (slow !== !!tip.slow) { tip.slow = slow; $('b-claw').classList.toggle('pulse', slow); if (!sync && game.phase === 'play') game.scaleT = slow ? .32 : 1; } }
   e.classList.toggle('up', p.mode === 'limb' || p.mode === 'hang'); if (tip.k) { tip.t += dt; const [k, on, , done] = tip.k; if (done(p, tip.t)) { S.seen[k] = 1; save(); } if (S.seen[k] ? tip.t > .6 : !on(p) && tip.t > 1.5) { tip.k = null; e.hidden = true; tip.gap = .8; } return; }
-  if (tip.gap > 0) return; tip.k = TIPS.find(([k, on]) => !S.seen[k] && on(p)) || null; if (tip.k) { tip.t = 0; e.textContent = tip.k[2](); e.hidden = false; }
+  if (tip.gap > 0 && !(Math.abs(p.x) > .66 && !S.seen.save)) return; tip.k = TIPS.find(([k, on]) => !S.seen[k] && on(p)) || null; if (tip.k) { tip.t = 0; e.textContent = tip.k[2](); e.hidden = false; }
 }
 
 // ---------------------------------------------------------------- touch

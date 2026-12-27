@@ -88,6 +88,9 @@ input[type=range] { width: 190px; accent-color: var(--fur); height: 44px; }
 #buttons button { position: absolute; border-radius: 50%; background: rgba(27, 17, 11, .50); border: 2px solid rgba(255, 246, 230, .42); font-weight: 700; font-size: 14px; touch-action: none; }
 #buttons button.held { background: var(--milk); color: var(--bark); }
 #b-jump { width: 92px; height: 92px; right: 0; bottom: 14px; font-size: 16px !important; }
+#b-claw.pulse { background: #ff7a33; color: #1b110b; animation: pulse .5s ease-in-out infinite alternate; }
+@keyframes pulse { to { transform: scale(1.16); } }
+#r-time { margin: -6px 0 12px; opacity: .8; }
 #b-claw { width: 74px; height: 74px; right: 98px; bottom: 0; }
 #b-crouch { width: 74px; height: 74px; right: 84px; bottom: 84px; font-size: 13px !important; }
 #b-meow { width: 56px; height: 56px; right: 8px; bottom: 120px; font-size: 13px !important; }
