@@ -6,10 +6,10 @@ from scipy.ndimage import map_coordinates
 from skimage import measure
 
 BREEDS = {
- 'ginger':  dict(drop=.66,scale=1.0,  bodyW=1.0, bodyLen=1.0, belly=1.0, leg=1.0,  legT=1.0, headS=1.0,  headW=1.0,  cheek=1.0,  muzzle=1.0,  muzW=1.0, ear=1.0, earOut=0.0, earW=1.0, tail=1.0, tailT=1.0, neck=1.0, eye=1.0, brow=0.0),
- 'siamese': dict(drop=.70,scale=.98,  bodyW=.86, bodyLen=1.04,belly=.86, leg=1.07, legT=.86, headS=.95,  headW=.90,  cheek=.80,  muzzle=1.14, muzW=.88,ear=1.30,earOut=.45, earW=1.18,tail=1.14,tailT=.80,neck=.84,eye=.97,brow=.10),
- 'coon':    dict(drop=.70,scale=1.13, bodyW=1.02,bodyLen=1.09,belly=1.0, leg=1.03, legT=1.12,headS=1.02, headW=1.0,  cheek=1.02, muzzle=1.13, muzW=1.18,ear=1.22,earOut=-.15,earW=1.05,tail=1.20,tailT=1.1, neck=1.05,eye=.95,brow=.12),
- 'british': dict(drop=.52,ridge=.35,eyeY=.05,scale=1.04, bodyW=1.16,bodyLen=.96, belly=1.13,leg=.92,  legT=1.24,headS=1.09, headW=1.10, cheek=1.28, muzzle=.86,  muzW=1.08,ear=.80, earOut=.35, earW=1.05,tail=.86, tailT=1.3, neck=1.22,eye=1.06,brow=-.05),
+ 'ginger':  dict(drop=.60,scale=1.0,  bodyW=.98,bodyLen=.98, belly=1.0, leg=1.0,  legT=1.0, headS=1.20, headW=1.0,  cheek=1.06, muzzle=.88,  muzW=.86, ear=1.06,earOut=.10, earW=1.0, tail=1.0, tailT=1.0, neck=.92, eye=1.0, brow=.0),
+ 'siamese': dict(drop=.72,scale=.98,  bodyW=.84,bodyLen=1.02,belly=.86, leg=1.07, legT=.84, headS=1.12, headW=.93,  cheek=.84,  muzzle=1.08, muzW=.78,ear=1.34,earOut=.55, earW=1.20,tail=1.14,tailT=.80,neck=.76,eye=1.0,brow=.06),
+ 'coon':    dict(drop=.74,scale=1.13, bodyW=1.0,bodyLen=1.07,belly=1.0, leg=1.03, legT=1.10,headS=1.20, headW=.99,  cheek=1.0,  muzzle=1.05, muzW=1.02,ear=1.26,earOut=.0,earW=1.04,tail=1.20,tailT=1.1, neck=.98,eye=.95,brow=.10),
+ 'british': dict(drop=.34,ridge=.35,eyeY=-.02,scale=1.04, bodyW=1.14,bodyLen=.92, belly=1.10,leg=.87,  legT=1.24,headS=1.36, headW=1.10, cheek=1.42, muzzle=.62,  muzW=1.0,ear=.80, earOut=.62, earW=1.06,tail=.84, tailT=1.3, neck=1.10,eye=1.02,brow=-.05),
 }
 
 def V(*a): return np.array(a, np.float64)
@@ -59,8 +59,8 @@ def joints(B):
     J['hips']=b(0,.212,-.150)
     J['spine1']=b(0,.219,-.095); J['spine2']=b(0,.221,-.040); J['spine3']=b(0,.219,.015); J['chest']=b(0,.214,.065)
     J['neck1']=b(0,.222,.122); J['neck2']=b(0,.250,.150)+V(0,.006,.002)*(1/B['neck']-1)*6
-    J['head']=J['neck2']+V(0,.026,.022)
-    hc=J['head']+V(0,.014,.026)*1.0; J['_hc']=hc
+    J['head']=J['neck2']+V(0,.026,.022)*hs**.5
+    hc=J['head']+V(0,.014,.026)*hs**.9; J['_hc']=hc
     c=.01*hs
     J['jaw']=hc+V(0,-.9,.9)*c; J['jaw_e']=hc+V(0,-1.4,3.6*B['muzzle'])*c
     J['head_e']=hc+V(0,.0,4.6*B['muzzle'])*c
@@ -107,9 +107,9 @@ def limbs(F,B,J):
 
 def paw(F,c,t,s):
     g=.0064*t*s
-    F.ell(c+V(0,.0015,-.002),(.0132*t*s,.0088*t**.7,.0150),.006)
-    for dx,dz in((-.0105,.004),(-.0037,.0095),(.0037,.0095),(.0105,.004)):
-        F.ell(c+V(dx*t*s,-.0016,dz+.0055),(g*.88,g*.98,.0098),.0028)
+    F.ell(c+V(0,.0015,-.002),(.0128*t*s,.0086*t**.7,.0140),.005)
+    for dx,dz in((-.0112,.0035),(-.0040,.0098),(.0040,.0098),(.0112,.0035)):
+        F.ell(c+V(dx*t*s,-.0016,dz+.0055),(g*.84,g*1.0,.0102),.0014)
     F.ell(c+V(0,-.0090,-.002),(.0082*t*s,.0028,.0070),.0018)                          # main pad
     for dx,dz in((-.0105,.004),(-.0037,.0095),(.0037,.0095),(.0105,.004)): F.ell(c+V(dx*t*s,-.0084,dz+.0070),(.0031,.0022,.0045),.0012)
 
@@ -117,13 +117,14 @@ def head_frame(B,J): return J['_hc'], .01*B['headS']
 
 def lip(ax,z,zt,md):
     """height of the lip line, head units: a short drop from the philtrum, then almost level towards the corner"""
-    return -1.06-md-.24*np.clip(ax/.50,0,1)**1.4+.13*np.clip((ax-.50)/1.0,0,1)-.04*(zt-z)
+    return -.90-md-.20*np.clip(ax/.50,0,1)**1.4+.07*np.clip((ax-.50)/1.0,0,1)-.04*(zt-z)
 
 def head(F,B,J):
     o,c=head_frame(B,J);W=B['headW'];M=B['muzzle'];mw=B['muzW'];ck=B['cheek'];ey=B['eye'];br=B['brow']
     P=lambda x,y,z:o+V(x,y,z)*c
     R=lambda x,y,z:V(x,y,z)*c
-    F.cone(J['neck1']+V(0,-.004,-.012),J['neck2']+V(0,.002,.006),.0375*B['neck'],.030*B['neck'],.03)
+    F.cone(J['neck1']+V(0,-.004,-.012),J['neck2']+V(0,.002,.006),.0360*B['neck'],.030*B['neck'],.055)
+    F.cone(J['neck1']+V(0,-.018,.016),J['neck2']+V(0,-.008,.008),.022*B['neck'],.022*B['neck'],.045)               # throat: one long line from chin to chest
     F.cone(J['neck2']+V(0,.002,.0),J['head']+V(0,.004,.012),.0295*B['neck'],.0265*B['neck'],.02)
     F.ell(P(0,.35,-.25),R(2.86*W,2.60,3.05),.010)
     F.ell(P(0,1.05+br,1.15),R(1.95*W,1.45,1.5),.012)
@@ -132,9 +133,9 @@ def head(F,B,J):
     zt=2.35+1.85*M; md=B.get('drop',.66)                                              # nose this far below the skull axis
     F.cone(P(0,1.18,1.95),P(0,.18-md,zt-.16),.80*c,.42*c,.008)
     F.cone(P(0,-.15,1.9),P(0,-.36-md,zt-.66),1.22*c,.74*c*mw,.009)
-    F.ell(P(.55*mw,-.70-md,zt-.52),R(.74*mw,.60,.80),.0050,rot('y',-18))                  # whisker pad
-    F.cone(P(.0,-1.10,.7),P(0,-1.42-md,zt-1.50),1.35*c,.72*c*mw,.010)
-    F.ell(P(0,-1.42-md,zt-1.02),R(.56*mw,.44,.66),.005)                                   # chin
+    F.ell(P(.56*mw,-.60-md,zt-.50),R(.74*mw,.56,.78),.0046,rot('y',-18))                  # whisker pad
+    F.cone(P(.0,-1.00,.7),P(0,-1.16-md,zt-1.45),1.30*c,.66*c*mw,.010)
+    F.ell(P(0,-1.17-md,zt-.98),R(.54*mw,.40,.60),.004)                                   # chin
     F.ell(P(0,.04-md,zt+.12),R(.42*mw**.5,.25,.25),.0026)                                 # nose leather
     F.ell(P(.22,-.06-md,zt+.15),R(.15,.13,.18),.0016)
     # eyes
@@ -143,12 +144,12 @@ def head(F,B,J):
     # ears
     ear(F,B,J)
     # mouth slit
-    sl,X,Y,Z=F.box(P(0,-1.1-md,zt-1.2),P(1.6,-1.1-md,zt),.012)
+    sl,X,Y,Z=F.box(P(0,-.95-md,zt-1.2),P(1.6,-.95-md,zt),.012)
     x=X/c; z=(Z-o[2])/c; y=(Y-o[1])/c
     ym=lip(x,z,zt,md)
     d=np.maximum(np.maximum(np.abs(y-ym)*c-.00030,(z*0+x-1.30*mw)*c),(zt-2.35-z)*c); F.sub(sl,d,.0004)
     sl,X,Y,Z=F.box(P(0,-.6-md,zt),P(0,-.6-md,zt),.012); y=(Y-o[1])/c; z=(Z-o[2])/c        # philtrum
-    d=np.maximum(np.maximum(np.sqrt(X**2+((z-zt-.0)*c)**2)-.00070,(y+.12+md)*c),(-1.08-md-y)*c); F.sub(sl,d,.0008)
+    d=np.maximum(np.maximum(np.sqrt(X**2+((z-zt-.0)*c)**2)-.00070,(y+.12+md)*c),(-.92-md-y)*c); F.sub(sl,d,.0008)
     F.ell(P(.20,-.04-md,zt+.37),R(.10,.07,.16),.0005,sub=True)                           # nostril
     # eyeball cavity then almond opening
     F.ell(e['c'],V(1,1,1)*e['r']*1.045,.0002,sub=True)
@@ -172,7 +173,7 @@ def ear_frame(B,J):
 def ear(F,B,J):
     base,a,f,sd,L,c=ear_frame(B,J);wd=1.86*c*B['ear']**.75*B['earW']
     sl,X,Y,Z=F.box(base,base+a*L,wd*1.3); D=np.stack([X,Y,Z],-1)-base
-    t=(D@a)/L;x=D@sd;z=D@f;tt=np.clip(t,-.25,1);w=wd*np.sqrt(np.clip(1.03-tt,0.0008,None))*np.clip(1.03-tt*.98,0,1.2)**.42*np.clip(1+tt*3.2,.12,1)
+    t=(D@a)/L;x=D@sd;z=D@f;tt=np.clip(t,-.25,1);w=wd*np.sqrt(np.clip(1.03-tt,0.0008,None))*np.clip(1.03-tt*.98,0,1.2)**.42*np.clip(.74+tt*1.5,.12,1)
     bow=-.12*wd*(1-np.clip(tt,0,1))
     outer=(np.sqrt((x/w)**2+((z-bow)/(w*.70))**2)-1)*w*.62; outer=np.maximum(outer,(t-1.0)*L);outer=np.maximum(outer,(-.25-t)*L)
     wi=w*.905; inner=(np.sqrt((x/wi)**2+((z-bow-w*.36)/(wi*.86))**2)-1)*wi*.7; inner=np.maximum(inner,(-.02-t)*L-.0)
@@ -218,12 +219,12 @@ def main():
     me=ob.data; co=np.empty(len(me.vertices)*3); me.vertices.foreach_get('co',co); co=co.reshape(-1,3)
     hc=J['_hc']; face=np.clip(1-np.linalg.norm((co-(hc+V(0,0,.022)))/V(.05,.05,.045),axis=1)*.8,0,1)
     pawm=np.clip(1-(co[:,1]-.016)/.012,0,1)
-    vg=ob.vertex_groups.new(name='dec'); w=np.clip(1-(face*1.0+pawm*.25),.0,1)
+    vg=ob.vertex_groups.new(name='dec'); w=np.clip(1-(face*1.0+pawm*.55),.0,1)
     for q in range(0,21): 
         idx=np.where(np.round(w*20)==q)[0].tolist()
         if idx: vg.add(idx,q/20,'REPLACE')
     sm=ob.modifiers.new('s','SMOOTH'); sm.factor=.4; sm.iterations=2
-    m=ob.modifiers.new('d','DECIMATE'); m.ratio=18000/len(me.polygons); m.vertex_group='dec'; m.vertex_group_factor=2.2
+    m=ob.modifiers.new('d','DECIMATE'); m.ratio=19000/len(me.polygons); m.vertex_group='dec'; m.vertex_group_factor=2.2
     for md in ('s','d'): bpy.ops.object.modifier_apply(modifier=md)
     me=ob.data
     # armature + automatic (bone heat) weights
@@ -281,7 +282,9 @@ def main():
     mask=np.zeros(N,int); ap=co.copy(); ap[:,0]=np.abs(ap[:,0])
     mask[(q[:,2]>zt-.02)&(q[:,1]>-.44-md)&(q[:,1]<.26-md)&(ax<.54*mw)]=1
     for s in('ftoe','htoe'): mask[(np.abs(co[:,2]-J[s][2])<.030)&(co[:,1]<.0065)&(nr[:,1]<-.55)]=2
-    D=ap-base; t=(D@a)/L; mask[(t>.0)&(t<1.02)&((nr*np.where(co[:,:1]<0,[-1,1,1],[1,1,1]))@fdir>.25)&(np.linalg.norm(D-np.outer(D@a,a),axis=1)<2.0*cs*B['ear']**.75)]=3
+    D=ap-base; t=(D@a)/L; wd=1.86*cs*B['ear']**.75*B['earW']; tt=np.clip(t,0,1); wt=wd*np.sqrt(np.clip(1.03-tt,.0008,None))*np.clip(1.03-tt*.98,0,1.2)**.42*np.clip(.74+tt*1.5,.12,1)
+    toC=np.outer(-.12*wd*(1-tt)+wt*.36,fdir)-(D-np.outer(D@a,a)); toC/=np.linalg.norm(toC,axis=1,keepdims=True)+1e-9; mn=nr*np.where(co[:,:1]<0,[-1,1,1],[1,1,1])   # the inside of the cup looks at the cup's own axis
+    mask[(t>.03)&(t<1.0)&((mn*toC).sum(1)>.05)&(np.linalg.norm(D-np.outer(D@a,a),axis=1)<wd*1.12)&((D@fdir)<wt*1.15)]=3
     D=ap-E['c']; mask[(np.linalg.norm(D,axis=1)<E['r']*1.135)&((D@E['f'])>.2*E['r'])]=4
     inm=(np.abs(q[:,1]-ym)<.10)&(ax<1.28*mw)&(q[:,2]>zt-2.4)&(np.abs(nr[:,1])>.8)&(q[:,2]<zt-.35); mask[inm]=4
     fur=FUR[breed]; furl,comb,lay=groom(co,nr,q,ap,J,B,hm,mask,fur,Wt,bi)
@@ -321,6 +324,7 @@ def groom(co,nr,q,ap,J,B,hm,mask,fu,Wt,bi):
     L[mask==1]=0; L[mask==2]=0; L[mask==4]=0; L[mask==3]*=.55
     # comb field: nose -> tail along the body, radially from the nose on the face, down the legs
     d=np.zeros_like(co); d[:,2]=-1; d[:,1]=-.35*ss(.3,-.5,nr[:,1])-.18
+    fz=np.maximum(ss(.15,.70,nr[:,2]),ss(.55,.95,-nr[:,2])*(1-np.clip(tw,0,1)))[:,None]; dn=np.zeros_like(co); dn[:,1]=-1; dn[:,2]=-.12; d=d*(1-fz)+dn*fz   # chest and rump: straight down, or the parting would whirl
     l=np.zeros_like(co); l[:,1]=-1; l[:,2]=-.25; d=d*(1-lw)[:,None]+l*lw[:,None]
     toe=ss(.034,.018,y); pd=np.zeros_like(co); pd[:,2]=1; pd[:,1]=-.4; d=d*(1-toe)[:,None]+pd*toe[:,None]
     rd=q-np.array([0,.15-B.get('drop',.66)*.6,4.4]); rd/=np.linalg.norm(rd,axis=1,keepdims=True); rd[:,1]-=.25*ss(.2,-1.5,q[:,1]); d=d*(1-hm)[:,None]+rd*hm[:,None]

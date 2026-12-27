@@ -28,7 +28,7 @@ export function buildTree(tree, T, qual) {
   const a = V(), t = V(), U = V(), S = V(), n = V(), p = V(), t0 = V();
 
   function tube(b, opt) {
-    const { ptAt, rAt, len, na, seg, ringGap, uvS, disp, fixedNode, sink } = opt; const at = [0]; { const z0 = opt.out * .45 || 0, z1 = opt.out ? opt.out + rAt(opt.out) * 3 : 0; let s = 0; while (s < len) { s += s >= z0 && s < z1 ? Math.min(ringGap, Math.max(.008, rAt(s) * .24)) : ringGap; at.push(Math.min(s, len)); } if (at.length < 3) at.splice(1, 0, len / 2); } const nr = at.length - 1, base = pos.length / 3; let first = true;
+    const { ptAt, rAt, len, na, seg, ringGap, uvS, disp, fixedNode, sink } = opt; const at = [0]; { const z0 = opt.out * .45 || 0, z1 = opt.out ? opt.out + rAt(opt.out) * 3 : 0; let s = 0; while (s < len) { s += s >= z0 && s < z1 ? Math.min(ringGap, Math.max(.008, rAt(s) * .24)) : ringGap; at.push(Math.min(s, len)); } if (at.length < 3) at.splice(1, 0, len / 2); } const nr = at.length - 1, base = pos.length / 3, wrap = b.level === 0 || b.leader ? Math.max(1, Math.round(TAU * tree.radiusAt(b, b.len * .3) / sp.barkScale)) : 0; let first = true;
     for (let i = 0; i <= nr; i++) {
       const s = at[i]; ptAt(s, a, t); const r = rAt(s);
       if (first) { if (Math.abs(t.y) > .9) U.set(1, 0, 0); else U.copy(UP); first = false; } else if (Math.abs(t0.y) < .9 && Math.abs(t.y) < .9) U.lerp(UP, .3);
@@ -36,7 +36,7 @@ export function buildTree(tree, T, qual) {
       let A, B, w; if (fixedNode !== undefined) { A = B = fixedNode; w = 0; } else { const k = tree.seg(b, s); A = b.first + k; B = A + 1; w = b._t; if (b.parent && s < .001) w = 0; }
       for (let j = 0; j <= seg; j++) {
         const f = (j / seg) * TAU - Math.PI, c = Math.cos(f), d = Math.sin(f); n.copy(U).multiplyScalar(c).addScaledVector(S, d);
-        p.copy(a).addScaledVector(n, r); /* the wrap is mirrored to stay seamless; a slow warp hides the mirror */ const wx = noise3(p.x * 2.6 + 7, p.y * 1.9, p.z * 2.6), wy = noise3(p.x * 2.2, p.y * 1.6 + 5, p.z * 2.2), uu = Math.abs(f) / Math.PI * Math.max(.18, Math.PI * r / sp.barkScale) + b.id * .37 + wx * .34, vv = s / sp.barkScale + b.id * .61 + wy * .30; let rr = r;
+        p.copy(a).addScaledVector(n, r); /* trunks carry a whole number of tiles around; thin wood is mirrored to stay seamless */ const wx = noise3(p.x * 2.6 + 7, p.y * 1.9, p.z * 2.6) * .07, uu = (wrap ? f / TAU * wrap : Math.abs(f) / Math.PI * Math.max(.18, Math.PI * r / sp.barkScale)) + b.id * .37 + wx, vv = s / sp.barkScale + b.id * .61; let rr = r;
         if (disp) {
           const lump = noise3(p.x * 4.3, p.y * 3.1, p.z * 4.3) * .055 + noise3(p.x * 11, p.y * 8, p.z * 11) * .025; rr = r * (1 + lump * (1 + sp.gnarl)) + hAt(uu, vv) * sp.relief * clamp(r / .14, .12, 1) * 2;
           if (b.level === 0) { const y = Math.max(0, a.y), fl = tree.flareAt(a.y) - 1, lob = .5 + .5 * Math.cos(f * 5 + noise3(c * 1.5, d * 1.5, 3) * 3); rr *= 1 + fl * (.55 + .9 * lob); }
