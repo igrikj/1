@@ -7,7 +7,7 @@ import { CATS, CAT_KEYS, prepare } from './cat.js';
 import { Hud, TINT } from './hud.js';
 import { Sync } from './sync.js';
 import { connect, makeCode, cleanCode, cleanName } from './net.js';
-import { bindCanvas, bindTouch, unlock, flush, hit, padCount, touch, mouse } from './input.js';
+import { bindCanvas, bindTouch, flush, hit, padCount, touch, mouse } from './input.js';
 import * as audio from './audio.js';
 
 const $ = id => document.getElementById(id), wait = ms => new Promise(f => setTimeout(f, ms));
@@ -83,7 +83,7 @@ const note = (t, bad) => { $('net-note').textContent = t; $('net-note').classLis
 { let x0 = null, lx = 0; const m = $('menu'); m.addEventListener('pointerdown', e => { if (e.target.closest('button,input,select,#how')) return; x0 = lx = e.clientX; }); addEventListener('pointermove', e => { if (x0 === null || state !== 'menu') return; const v = game.views[0]; if (v) v.drag = clamp((v.drag || 0) - (e.clientX - lx) * .006, -2.4, 2.4); lx = e.clientX; }); addEventListener('pointerup', () => { x0 = null; }); }
 
 async function toMenu() {
-  state = 'menu'; awake(false); sync?.close(); sync = null; run = null; unlock(); for (const d of document.querySelectorAll('dialog[open]')) d.close(); hideAll(); if (location.hash.startsWith('#room-')) history.replaceState(null, '', location.pathname + location.search);
+  state = 'menu'; awake(false); sync?.close(); sync = null; run = null; for (const d of document.querySelectorAll('dialog[open]')) d.close(); hideAll(); if (location.hash.startsWith('#room-')) history.replaceState(null, '', location.pathname + location.search);
   document.body.classList.add('dark'); await wait(stats.done && !document.body.classList.contains('loading') ? 420 : 0); game.menu = true; game.host = true; game.frozen = false; game.scaleT = game.slow = 1; game.zoomT = 0; game.clearCast(); await game.build(1, menuSeed);
   await A.cat(S.cat); sitter = await game.addPlayer({ key: S.cat, kind: 'menu', name: CATS[S.cat].name, id: 'menu' }); game.pose(sitter); game.addView(sitter, 'none'); layout(); $('menu').hidden = false; paint(); await wait(60); document.body.classList.remove('dark');
 }
@@ -108,7 +108,7 @@ async function start(o) {
       else for (const [i, s] of S.seats.entries()) { const twin = S.seats.filter((q, j) => j < i && q.key === s.key).length, p = await game.addPlayer({ key: s.key, name: CATS[s.key].name + (twin ? ' ' + (twin + 1) : ''), kind: 'local', id: 'p' + i, slot: i }); game.addView(p, s.dev); }
       if (o.f) for (const p of game.players) p.feathers = o.f[p.id] || 0; await level(o.level || 1, o.seed || seedNow());
     }
-    $('corner').hidden = false; pads(); if (o.mode === 'net') { if (link.local) toast('Сеть недоступна: видны только вкладки этого браузера'); else if (o.join) setTimeout(() => { if (sync && game.players.length < 2) toast('В комнате пока никого. Проверь код или подожди друга'); }, 7000); }
+    mouse.off(); $('corner').hidden = false; pads(); if (o.mode === 'net') { if (link.local) toast('Сеть недоступна: видны только вкладки этого браузера'); else if (o.join) setTimeout(() => { if (sync && game.players.length < 2) toast('В комнате пока никого. Проверь код или подожди друга'); }, 7000); }
   } catch (e) { console.error(e); toast('Что-то сломалось: ' + (e.message || e)); await toMenu(); } finally { busy = false; paint(); }
 }
 const tag = () => { const b = $('room-tag'); if (run?.mode === 'net') b.textContent = `Код ${run.code} · ${game.players.length} из 4`; };
@@ -132,7 +132,7 @@ function onEvent(k, d) {
 }
 const clock = t => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
 function results() {
-  const L = [...game.players].sort((a, b) => b.feathers - a.feathers); unlock(); $('r-title').textContent = L.length > 1 ? `Победа: ${L[0].name}` : 'Пять перьев!'; if (run) { const t = Math.round(run.t), fresh = L.length < 2 && !(S.best > 0 && S.best <= t); if (fresh) { S.best = t; save(); } $('r-time').textContent = `Время ${clock(t)}` + (L.length < 2 ? fresh ? ' — твой рекорд' : ` · рекорд ${clock(S.best)}` : ''); } $('r-list').replaceChildren(...L.map(p => { const li = document.createElement('li'), i = document.createElement('i'), n = document.createElement('span'), s = document.createElement('small'), b = document.createElement('b'); i.style.background = TINT[p.key]; n.textContent = p.name; const f = p.falls || 0; s.textContent = p.kind === 'remote' ? '' : f ? `падений: ${f}` : 'ни одного падения'; b.textContent = p.feathers; li.append(i, n, s, b); return li; }));
+  const L = [...game.players].sort((a, b) => b.feathers - a.feathers); $('r-title').textContent = L.length > 1 ? `Победа: ${L[0].name}` : 'Пять перьев!'; if (run) { const t = Math.round(run.t), fresh = L.length < 2 && !(S.best > 0 && S.best <= t); if (fresh) { S.best = t; save(); } $('r-time').textContent = `Время ${clock(t)}` + (L.length < 2 ? fresh ? ' — твой рекорд' : ` · рекорд ${clock(S.best)}` : ''); } $('r-list').replaceChildren(...L.map(p => { const li = document.createElement('li'), i = document.createElement('i'), n = document.createElement('span'), s = document.createElement('small'), b = document.createElement('b'); i.style.background = TINT[p.key]; n.textContent = p.name; const f = p.falls || 0; s.textContent = p.kind === 'remote' ? '' : f ? `падений: ${f}` : 'ни одного падения'; b.textContent = p.feathers; li.append(i, n, s, b); return li; }));
   const boss = !sync || sync.host; $('again').disabled = !boss; $('again').textContent = boss ? 'Ещё раз' : 'Ждём хозяина комнаты'; if (!$('result').open) $('result').showModal();
 }
 $('again').onclick = () => { for (const p of game.players) { p.feathers = 0; p.falls = 0; } run.t = 0; run.trees = 0; $('result').close(); level(game.level + 1, seedNow()); };
@@ -140,29 +140,29 @@ $('r-leave').onclick = $('leave').onclick = () => toMenu();
 
 // ---------------------------------------------------------------- pause, settings, help
 const paused = () => $('pause').open || $('settings').open || $('help').open;
-function pause() { if (state !== 'play' || paused() || $('result').open || document.body.classList.contains('dark')) return; unlock(); $('pause').showModal(); }
-$('menu-btn').onclick = pause; $('resume').onclick = () => $('pause').close(); bindCanvas.unlock = () => { if (state === 'play') pause(); };
+function pause() { if (state !== 'play' || paused() || $('result').open || document.body.classList.contains('dark')) return; $('pause').showModal(); }
+$('menu-btn').onclick = pause; $('resume').onclick = () => $('pause').close();
 document.addEventListener('visibilitychange', () => { audio.sleep(document.hidden); if (!document.hidden && state === 'play') awake(true); if (document.hidden && !sync) pause(); }); document.addEventListener('click', e => { const b = e.target.closest?.('button'); if (b && !b.disabled && !b.closest('#pads')) audio.play(b.matches('[aria-pressed],[role=radio],.cat') ? 'pick' : 'tick'); }); addEventListener('gamepadconnected', () => state === 'menu' && paint()); addEventListener('gamepaddisconnected', () => state === 'menu' && paint());
 $('open-set').onclick = $('p-set').onclick = () => { $('quality').value = S.quality; $('volume').value = S.volume; $('sens').value = S.sens; setNote(); $('settings').showModal(); };
 const NAMES = { low: 'быстрая', mid: 'средняя', high: 'высокая', ultra: 'предельная' }; const setNote = () => { $('set-note').textContent = S.quality === 'auto' ? `Сейчас ${NAMES[tier]}. Если станет дёргаться, картинка сама упростится.` : state === 'play' ? 'Дерево и шерсть обновятся на следующем уровне.' : ''; };
 $('quality').onchange = async e => { S.quality = e.target.value; save(); pace.lite = 0; game.res = 1; game.setQuality(quality()); setNote(); resize(); if (state === 'menu') { $('settings').close(); await toMenu(); } };
 $('volume').oninput = e => { S.volume = +e.target.value; audio.start(); audio.volume(S.volume / 100); save(); }; $('sens').oninput = e => { S.sens = +e.target.value; game.sens = S.sens / 100; save(); };
-const HELP = [['', 'Клавиатура 1', 'Клавиатура 2', 'Геймпад', 'Экран'], ['Идти, лезть, держать равновесие', 'W A S D', 'Стрелки', 'Левый стик', 'Левый стик'], ['Прыжок', 'Пробел', 'Enter', 'A', 'Прыжок'], ['Когти: вцепиться, ударить', 'E или клик', '/', 'X, R2', 'Когти'], ['Красться', 'Shift', 'Правый Shift', 'B, L2', 'Красться'], ['Мяукнуть', 'Q', 'Точка', 'Y', 'Мяу'], ['Осмотреться', 'Мышь', '—', 'Правый стик', 'Палец справа']];
-$('open-help').onclick = $('p-help').onclick = () => { const cols = touch.on ? [0, 4, 3] : [0, 1, 2, 3], t = document.createElement('table'); HELP.forEach((r, i) => { const tr = t.insertRow(); for (const c of cols) { const x = document.createElement(i && c ? 'td' : 'th'); x.textContent = r[c]; tr.append(x); } }); $('keys').replaceChildren(t); $('help').showModal(); };
+const HELP = [['', 'Клавиатура 1', 'Клавиатура 2', 'Геймпад', 'Экран'], ['Идти и лезть', 'W или левая кнопка: туда, где курсор', 'Стрелки', 'Левый стик', 'Левый стик'], ['Держать равновесие', 'A и D', 'Стрелки', 'Левый стик', 'Левый стик'], ['Прыжок', 'Пробел: туда, где курсор', 'Enter', 'A', 'Прыжок'], ['Когти: вцепиться, ударить', 'E, в падении и клик', '/', 'X, R2', 'Когти'], ['Красться', 'Shift', 'Правый Shift', 'B, L2', 'Красться'], ['Мяукнуть', 'Q', 'Точка', 'Y', 'Мяу'], ['Осмотреться', 'Курсор к краю кадра или правая кнопка', '—', 'Правый стик', 'Палец справа']];
+$('open-help').onclick = $('p-help').onclick = () => { const cols = touch.on ? [0, 4, 3] : [0, 1, 2, 3], t = document.createElement('table'); HELP.forEach((r, i) => { const tr = t.insertRow(); for (const c of cols) { const x = document.createElement(i && c ? 'td' : 'th'); x.textContent = r[c]; tr.append(x); } }); $('keys').replaceChildren(t); $('help').showModal(); $('help').scrollTop = 0; };
 for (const b of document.querySelectorAll('dialog .close')) b.onclick = () => b.closest('dialog').close(); for (const d of document.querySelectorAll('dialog')) d.addEventListener('click', e => { if (e.target === d && d.id !== 'result') d.close(); }); $('result').addEventListener('cancel', e => e.preventDefault());
 
 // ---------------------------------------------------------------- first-time hints, each shown until it has been done once
 const T = (pc, ph) => touch.on ? ph : pc;
 const TIPS = [
   ['goal', () => game.levelT > .6, () => game.players.length > 1 ? 'Поймай голубя раньше других. Пять перьев — победа' : 'Поймай голубя пять раз — он каждый раз на новом дереве', (p, t) => t > 3.6],
-  ['save', p => p.mode === 'limb' && Math.abs(p.x) > .66, () => T('Срываешься! E — вцепиться когтями', 'Срываешься! Жми «Когти»'), p => p.mode === 'hang' || p.in.claw],
-  ['pull', p => p.mode === 'hang' && p.t - p.modeT > .4, () => T('Держи W — подтянуться обратно на ветку', 'Веди стик вперёд — подтянуться на ветку'), p => p.mode === 'limb'],
-  ['go', p => p.mode === 'ground' && game.levelT > 2.6, () => T('W — вперёд, прямо в ствол. Дальше кошка полезет сама', 'Веди стик вперёд, прямо в ствол. Дальше кошка полезет сама'), p => p.mode === 'climb'],
-  ['up', p => p.mode === 'climb' && p.t - p.modeT > .8, () => T('Держи W. A и D — вокруг ствола. На ветку кошка выберется сама', 'Держи вперёд, вбок — вокруг ствола. На ветку кошка выберется сама'), p => p.mode === 'limb'],
+  ['save', p => p.mode === 'limb' && Math.abs(p.x) > .66, () => T('Срываешься! E или клик — вцепиться когтями',  'Срываешься! Жми «Когти»'), p => p.mode === 'hang' || p.in.claw],
+  ['pull', p => p.mode === 'hang' && p.t - p.modeT > .4, () => T('Держи W или левую кнопку — подтянуться обратно на ветку',  'Веди стик вперёд — подтянуться на ветку'), p => p.mode === 'limb'],
+  ['go2', p => p.mode === 'ground' && game.levelT > 2.6, () => T('Наведи курсор на дерево и держи W или левую кнопку мыши',  'Веди стик вперёд, прямо в ствол. Дальше кошка полезет сама'), p => p.mode === 'climb'],
+  ['up2', p => p.mode === 'climb' && p.t - p.modeT > .8, () => T('Кошка лезет туда, где курсор. Наведи на ветку — выберется на неё сама',  'Держи вперёд, вбок — вокруг ствола. На ветку кошка выберется сама'), p => p.mode === 'limb'],
   ['bal', p => p.mode === 'limb' && p.thin > .3, () => T('Тонко! Клонит вправо — жми A, влево — D', 'Тонко! Веди стик против наклона'), (p, t) => t > 3.5 && p.mode === 'limb' && Math.abs(p.x) < .3],
-  ['jump', p => p.mode === 'limb' && p.target && !p.target.prey && p.t - p.modeT > 2, () => T('Светлая метка — куда допрыгнет. Пробел', 'Светлая метка — куда допрыгнет. Жми «Прыжок»'), p => p.mode === 'air' && p.air?.tgt],
+  ['jump2', p => p.mode === 'limb' && p.target && !p.target.prey && p.t - p.modeT > 2, () => T('Пробел — прыжок к курсору. Светлая метка — куда допрыгнет',  'Светлая метка — куда допрыгнет. Жми «Прыжок»'), p => p.mode === 'air' && p.air?.tgt],
   ['sneak', p => p.mode === 'limb' && game.pigeon.landed && p.preyD < 2.6, () => T('Голубь близко. Shift — красться, он слышит шаги', 'Голубь близко. «Красться» — он слышит шаги'), (p, t) => p.crouch > .6 && t > 1.2],
-  ['cam', p => p.mode === 'limb' && p.t > 14 && !game.views[0].hand, () => T('Кадр крутится мышью', 'Проведи пальцем справа — кадр повернётся'), () => game.views[0].hand],
+  ['cam2', p => p.mode === 'limb' && p.t > 14 && !game.views[0].hand, () => T('Веди курсор к краю или держи правую кнопку — кадр повернётся',  'Проведи пальцем справа — кадр повернётся'), () => game.views[0].hand],
   ['pounce', p => p.target?.prey && p.odds > .6 && p.mode !== 'air', () => T('Достанешь! Пробел', 'Достанешь! «Прыжок»'), p => p.mode === 'air'],
 ];
 const tip = { k: null, t: 0, gap: 0 };
@@ -177,11 +177,13 @@ const pads = () => { const on = touch.on && state === 'play' && game.views.lengt
 addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && !touch.on) { touch.on = true; pads(); } }, true); addEventListener('keydown', () => { if (touch.on && state === 'play' && matchMedia('(any-pointer: fine)').matches) { touch.on = false; pads(); } });
 
 // ---------------------------------------------------------------- frame loop
-let last = 0, shown = 0;
+let last = 0, shown = 0, curs = '';
+/** the cursor is a paw: plain = come here, ringed = a leap lands there, orange = the pigeon is in reach. No cursor: the keys follow the picture */
+function pointer(plain) { const v = !plain && game?.views.find(v => v.dev === 'all' || v.dev === 'kbm'), p = v && (v.live || mouse.on()) && v.p, t = p && p.mode !== 'air' && p.cur ? p.target : null, c = plain ? '' : !p ? 'off' : t?.prey ? 'prey' : t && t.off < .12 ? 'leap' : 'go'; if (c !== curs) canvas.dataset.cur = curs = c; }
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(.1, (now - last) / 1000 || 0); adapt((now - last) / 1000 || 0); last = now; if (!game?.tree) return;
-  if (state === 'play' && hit('Escape')) pause(); const hold = state === 'play' && (paused() || $('result').open); if (hold && !sync) { flush(); return; }
-  game.frozen = hold; game.mouseLook = mouse.locked; if (game.phase !== 'load') game.tick(dt); flush(); if (sync) sync.tick(dt); if (run) run.t += dt; if (game.phase === 'load' || !game.views.length) return;
+  if (state === 'play' && hit('Escape')) pause(); const hold = state === 'play' && (paused() || $('result').open); pointer(state !== 'play' || hold || touch.on); if (hold && !sync) { flush(); return; }
+  game.frozen = hold; if (game.phase !== 'load') game.tick(dt); flush(); if (sync) sync.tick(dt); if (run) run.t += dt; if (game.phase === 'load' || !game.views.length) return;
   game.render(renderer.domElement.width, renderer.domElement.height); shown++; if (state === 'play') { hud.draw(game, dt); tips(dt); }
 }
 

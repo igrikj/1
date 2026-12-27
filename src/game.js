@@ -13,7 +13,7 @@ import { Leaves, Dust, Hint } from './fx.js';
 import { Player, flight } from './player.js';
 import { think } from './bots.js';
 import * as audio from './audio.js';
-import { read } from './input.js';
+import { read, mouse } from './input.js'; import { Pointer } from './aim.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), t1 = V(), t2 = V(), t3 = V(), t4 = V(), t5 = V();
 
 export const TIERS = {
@@ -43,6 +43,11 @@ export class View {
     const o = this.brd ||= {}; o.yaw = to; o.k = k; o.up = Math.atan2(dy, Math.max(h, .35)); return o;
   }
   look(dx, dy, w) { if (dx || dy) { if (Math.abs(dx) > .004) this.hand = true; this.yaw -= dx; this.vy -= dx; const e0 = this.el; this.el = clamp(this.el + dy, -.95, 1.25); this.ve += this.el - e0; this.push += Math.abs(dx) + Math.abs(dy); if (this.push > .035) this.idle = 0; } if (w) this.zm = clamp(this.zm * (1 + w * .08), .55, 1.5); }
+  /** the mouse in this window: where it points leads the cat, and close to the edge it turns the lens as well */
+  point(dt) {
+    const p = this.p, R = this.css, I = p.in; p.cur = null; if (this.peek) this.peek *= Math.exp(-1.5 * dt); if (this.dev !== 'kbm' && this.dev !== 'all' || !R || p.kind !== 'local') return; const key = I.y > 0; if (mouse.go && I.y >= 0) I.y = 1; if (mouse.tap) { mouse.tap = false; if (p.mode === 'air' || p.mode === 'limb' && Math.abs(p.x) > .5) p.clawT = p.t; } /* a click while falling or tipping over is a grab */ this.live = mouse.on() || this.live && I.y !== 0 && mouse.over; /* never lets go in the middle of a run */ if (!this.live || this.intro > 0) return;
+    let up = 0; const u = (mouse.x - R.x) / R.w * 2 - 1, w = 1 - (mouse.y - R.y) / R.h * 2; p.cur = (this.ptr ||= new Pointer()).set(this.cam, clamp(u, -1, 1), clamp(w, -1, 1)); p.cur.key = key; if (!mouse.drag && mouse.over && Math.abs(u) <= 1 && Math.abs(w) <= 1) { const ex = Math.sign(u) * smooth(.90, 1, Math.abs(u)), ey = Math.sign(w) * smooth(.88, 1, Math.abs(w)); if (ex) this.look(ex * 2 * this.g.sens * dt, 0); up = ey; } this.peek = damp(this.peek || 0, up, 2.6, dt);
+  }
   clear(yaw, el, D) { // free length of the boom in this direction, for the close-up that opens a level
     const T = this.g.tree, ce = Math.cos(el), dx = -Math.sin(yaw) * ce, dy = Math.sin(el), dz = -Math.cos(yaw) * ce, q = t3; let L = D;
     for (let t = .16; t < D + .06; t += .055) { q.set(this.piv.x + dx * t, this.piv.y + dy * t, this.piv.z + dz * t); const s = this.big.length ? T.sdf(q, this.big) : 9; if (s < (t < .34 ? .0 : .075) || q.y < this.g.gy(q.x, q.z) + .06) { L = t - .06; break; } } return Math.max(L, .1);
@@ -90,7 +95,7 @@ export class View {
     const p = this.p, g = this.g, T = g.tree, m = p.mode; this.idle += dt; const c = p.center(t1); c.y += m === 'hang' ? .02 : .085; if (this.first) this.piv.copy(c); else { this.piv.x = damp(this.piv.x, c.x, 13, dt); this.piv.z = damp(this.piv.z, c.z, 13, dt); this.piv.y = damp(this.piv.y, c.y, 9, dt); }
     this.push *= Math.exp(-4 * dt); this.held = (this.held || 0) - dt; const [far0, tilt] = FRAME[m] || FRAME.ground, far = far0 * lerp(.76, 1, clamp((this.rect.w / this.rect.h - .5) / .6)), fresh = p.t - (p.modeT || 0), S = p.rig?.S || 1; this.dist = this.first ? far * this.zm : damp(this.dist, far * this.zm * (.6 + .4 * S) * (1 + .18 * (this.steep || 0)), m === 'air' ? 3.5 : 2.2, dt);
     // swing in behind the cat: at once when she takes hold of the tree, later when the hand is off the mouse
-    const aim = this.aim = this.bird(m); this.steep = damp(this.steep || 0, aim ? smooth(.45, 1.05, Math.abs(aim.up)) : 0, 1.4, dt); /* a bird right overhead needs a wider picture */ const lazy = (this.dev === 'kbm' || this.dev === 'all') && g.mouseLook ? aim ? 1.3 : 2.4 : aim ? .6 : .8, took = m === 'climb' || m === 'limb', turnIn = took && fresh < 1.6; let to = null, k = 3; if (m === 'climb') to = Math.atan2(-Math.cos(p.th), -Math.sin(p.th)); else if (turnIn || Math.abs(p.v) > .2 || m === 'air' && p.air?.tgt) to = m === 'limb' ? Math.atan2(p.F.t.x, p.F.t.z) : p.yaw; if (m !== this.lm) { this.lm2 = this.lm; this.lm = m; }
+    const aim = this.aim = this.bird(m); this.steep = damp(this.steep || 0, aim ? smooth(.45, 1.05, Math.abs(aim.up)) : 0, 1.4, dt); /* a bird right overhead needs a wider picture */ const lazy = p.cur ? aim ? 1.3 : 2.4 : aim ? .6 : .8, took = m === 'climb' || m === 'limb', turnIn = took && fresh < 1.6; let to = null, k = 3; if (m === 'climb') to = Math.atan2(-Math.cos(p.th), -Math.sin(p.th)); else if (turnIn || Math.abs(p.v) > .2 || m === 'air' && p.air?.tgt) to = m === 'limb' ? Math.atan2(p.F.t.x, p.F.t.z) : p.yaw; if (m !== this.lm) { this.lm2 = this.lm; this.lm = m; }
     /* brushing past a limb on the way up is not a reason to turn */
     if (took && this.lm2 !== 'ground' && fresh < .38) to = null;
     if (aim) { // the bird leads: turn to it, and get lower the higher it sits so that both fit the picture
@@ -108,6 +113,7 @@ export class View {
     this.kick = damp(this.kick, 0, 7, dt); const w = g.wind.power, T0 = g.time; cam.position.y += -this.kick * .05 + noise1(T0 * 1.9) * .0035 * w; cam.position.x += noise1(T0 * 1.6 + 7) * .0045 * w; this.roll = damp(this.roll, (m === 'limb' ? p.x * .10 : m === 'hang' ? .06 : 0) + noise1(T0 * 1.1 + 3) * .010 * w, 5, dt);
     t2.copy(this.piv).add(this.lead); if (this.rect.w < this.rect.h * .8) t2.y -= .10; { // cat low in the frame, bird high: the lens points between them
       const a = this.rect.w / this.rect.h, hv = (this.fov || 50) * Math.PI / 360, tall = a < .8; this.hh = Math.atan(Math.tan(hv) * a); t2.sub(cam.position); const l = t2.length(), yc = Math.atan2(t2.x, t2.z), ec = Math.asin(clamp(t2.y / l, -1, 1)); let wy = 0, we = 0; if (aim) { const P = g.pigeon.p; t3.set(P.x, P.y + .08, P.z).sub(cam.position); const dy = angDiff(yc, Math.atan2(t3.x, t3.z)), de = Math.asin(clamp(t3.y / t3.length(), -1, 1)) - ec, q = smooth(2.4, 1.3, Math.abs(dy)) * smooth(0, .5, this.idle - .15); const ly = this.hh * (m === 'ground' ? .34 : .58), lu = hv * (tall ? .36 : m === 'limb' ? .54 : .44); wy = clamp(dy * .58, -ly, ly) * q; we = clamp(de * .58, -hv * .52, lu) * q; }
+      if (this.peek) we = clamp(we + this.peek * hv * .8, -hv * .9, hv * (tall ? .6 : .95)); // the pointer at the upper or lower edge: look further that way, the cat stays in the corner of the picture
       this.ay = damp(this.ay, wy, 2.8, dt); this.ae = damp(this.ae, we, 2.8, dt); const y = yc + this.ay, e = ec + this.ae; t2.set(Math.sin(y) * Math.cos(e), Math.sin(e), Math.cos(y) * Math.cos(e)).multiplyScalar(l).add(cam.position); }
     cam.up.set(0, 1, 0); cam.lookAt(t2); cam.rotateZ(this.roll);
     let face = 0; if (this.intro > 0) face = this.opening(dt, yaw, el); const a = this.rect.w / this.rect.h, base = 50 + clamp(Math.abs(p.v) - 1.2, 0, 2) * 3 + (m === 'air' ? 5 : 0) + 11 * (this.steep || 0) + g.zoom * -9 - 15 * face, f = a >= 1.15 ? base : Math.min(74, 2 * Math.atan(Math.tan(base * Math.PI / 360) * 1.15 / Math.max(a, .5)) * 180 / Math.PI); cam.fov = this.fov = this.fov ? damp(this.fov, f, 5, dt) : f; cam.aspect = a; cam.updateProjectionMatrix();
@@ -241,7 +247,7 @@ export class Game {
   }
   tick(real) {
     if (!this.tree || this.phase === 'load') return; const dt = Math.min(real, .06); this.real += dt; this.slow = damp(this.slow, this.scaleT, this.scaleT < this.slow ? 14 : 3, dt); this.zoom = damp(this.zoom, this.zoomT || 0, 4, dt); if (this.phase === 'caught') { this.phaseT += dt; if (this.phaseT > 1.6 && this.views.some(v => v.p.in.jump)) this.skip = true; if (this.host && this.phaseT > (this.skip ? 0 : 6.2)) { this.phase = 'next'; this.emit('next'); } }
-    for (const v of this.views) { if (v.dev === 'none') continue; const o = read(v.dev, v.p.in, this.sens); v.look(o.lx, o.ly, o.w); if (this.frozen) Object.assign(v.p.in, { x: 0, y: 0, jump: false, claw: false }); }
+    for (const v of this.views) { if (v.dev === 'none') continue; const o = read(v.dev, v.p.in, this.sens); v.look(o.lx, o.ly, o.w); v.point(dt); if (this.frozen) Object.assign(v.p.in, { x: 0, y: 0, jump: false, claw: false }); }
     const d = dt * this.slow, n = Math.max(1, Math.ceil(d * 60 - .25)); for (let i = 0; i < n; i++) this.sub(d / n);
     for (const p of this.players) { p.surf.begin(p.F.p); p.rig.update(d, p.st, p.surf); this.footfalls(p); p.cat.upload(d); } const P = this.pigeon; if (P.mode !== 'gone' && P.mode !== 'away') this.bird.update(d, { pos: P.p, fwd: P.fwd, up: P.up, fold: P.fold, flap: P.flap, freq: P.freq, flare: P.flare, alert: P.alert, tuck: P.tuck, bank: P.bank });
     this.env.leaves?.update(d, this.windV); for (let i = 0; i < 4; i++) { const p = this.players[i], A = G.uCats.value; if (!p) { A[i * 2].y = A[i * 2 + 1].y = -99; continue; } const a = p.rig.P[p.rig.id.chest], b = p.rig.P[p.rig.id.hips], y = p.F.p.y; A[i * 2].set(a.x, y, a.z, .19 + .02 * clamp(p.v, 0, 3)); A[i * 2 + 1].set(b.x, y, b.z, .19 + .02 * clamp(p.v, 0, 3)); }
