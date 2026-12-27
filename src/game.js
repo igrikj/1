@@ -13,7 +13,7 @@ import { Leaves, Dust, Hint } from './fx.js';
 import { Player, flight } from './player.js';
 import { think } from './bots.js';
 import * as audio from './audio.js';
-import { read, mouse } from './input.js'; import { Pointer } from './aim.js';
+import { read, mouse, touch } from './input.js'; import { Pointer } from './aim.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), t1 = V(), t2 = V(), t3 = V(), t4 = V(), t5 = V();
 
 export const TIERS = {
@@ -42,11 +42,16 @@ export class View {
     if (m === 'ground') { const T = this.g.tree; T.axis(T.trunk, .5, t3); const tx = t3.x - this.piv.x, tz = t3.z - this.piv.z, t = Math.atan2(tx, tz), d = angDiff(t, to); to = t + clamp(d * lerp(.34, .62, smooth(1.2, 4, Math.hypot(tx, tz))), -.62, .62) * smooth(3.1, 2.3, Math.abs(d)); k = 1; }
     const o = this.brd ||= {}; o.yaw = to; o.k = k; o.up = Math.atan2(dy, Math.max(h, .35)); return o;
   }
-  look(dx, dy, w) { if (dx || dy) { if (Math.abs(dx) > .004) this.hand = true; this.yaw -= dx; this.vy -= dx; const e0 = this.el; this.el = clamp(this.el + dy, -.95, 1.25); this.ve += this.el - e0; this.push += Math.abs(dx) + Math.abs(dy); if (this.push > .035) this.idle = 0; } if (w) this.zm = clamp(this.zm * (1 + w * .08), .55, 1.5); }
+  look(dx, dy, w) { if (dx || dy) { this.turned = true; if (Math.abs(dx) > .004) this.hand = true; this.yaw -= dx; this.vy -= dx; const e0 = this.el; this.el = clamp(this.el + dy, -.95, 1.25); this.ve += this.el - e0; this.push += Math.abs(dx) + Math.abs(dy); if (this.push > .035) this.idle = 0; } if (w) this.zm = clamp(this.zm * (1 + w * .08), .55, 1.5); }
   /** the mouse in this window: where it points leads the cat, and close to the edge it turns the lens as well */
   point(dt) {
-    const p = this.p, R = this.css, I = p.in; p.cur = null; if (this.peek) this.peek *= Math.exp(-1.5 * dt); if (this.dev !== 'kbm' && this.dev !== 'all' || !R || p.kind !== 'local') return; const key = I.y > 0; if (mouse.go && I.y >= 0) I.y = 1; if (mouse.tap) { mouse.tap = false; if (p.mode === 'air' || p.mode === 'limb' && Math.abs(p.x) > .5) p.clawT = p.t; } /* a click while falling or tipping over is a grab */ this.live = mouse.on() || this.live && I.y !== 0 && mouse.over; /* never lets go in the middle of a run */ if (!this.live || this.intro > 0) return;
-    let up = 0; const u = (mouse.x - R.x) / R.w * 2 - 1, w = 1 - (mouse.y - R.y) / R.h * 2; p.cur = (this.ptr ||= new Pointer()).set(this.cam, clamp(u, -1, 1), clamp(w, -1, 1)); p.cur.key = key; if (!mouse.drag && mouse.over && Math.abs(u) <= 1 && Math.abs(w) <= 1) { const ex = Math.sign(u) * smooth(.90, 1, Math.abs(u)), ey = Math.sign(w) * smooth(.88, 1, Math.abs(w)); if (ex) this.look(ex * 2 * this.g.sens * dt, 0); up = ey; } this.peek = damp(this.peek || 0, up, 2.6, dt);
+    const p = this.p, R = this.css, I = p.in, M = mouse, turned = this.turned; this.turned = false; p.cur = null; if (this.peek) this.peek *= Math.exp(-1.5 * dt); if (this.dev !== 'kbm' && this.dev !== 'all' || !R || p.kind !== 'local') return; const key = I.y > 0, now = performance.now();
+    if (M.tap) { M.tap = p.auto = false; this.grab = p.mode === 'air' || p.mode === 'limb' && Math.abs(p.x) > .5; if (this.grab) p.clawT = p.t; } /* a click while falling or tipping over is a grab, any other short one sends her there */ if (M.click) { M.click = false; if (!this.grab) p.auto = p.t; } if (M.go && I.y >= 0) I.y = 1;
+    this.live = M.on() || this.live && I.y !== 0 && M.at > 0; /* never lets go in the middle of a run */ if (!this.live || touch.on || this.intro > 0) { p.auto = false; p.goal = null; return; }
+    if (p.auto) { const G = p.goal; if (I.y || p.air?.fall && p.mode === 'air' || G && G.done || p.t - p.auto > (G && !G.K && !G.hit ? .8 : 25)) p.auto = false; else I.y = 1; }
+    let up = 0; const u = (M.x - R.x) / R.w * 2 - 1, w = 1 - (M.y - R.y) / R.h * 2, C = p.cur = (this.ptr ||= new Pointer()).set(this.cam, clamp(u, -1, 1), clamp(w, -1, 1)); C.key = key; C.px = M.x; C.py = M.y;
+    if (!M.drag && M.over && Math.abs(u) <= 1 && Math.abs(w) <= 1) { const k = smooth(1700, 1200, now - M.last), ex = Math.sign(u) * smooth(.90, 1, Math.abs(u)) * k; /* a cursor parked at the edge stops turning */ up = Math.sign(w) * smooth(.88, 1, Math.abs(w)); if (ex) this.look(ex * 2 * this.g.sens * dt, 0); } this.peek = damp(this.peek || 0, up, 2.6, dt);
+    C.turned = turned || this.turned; if (C.turned) this.byHand = true; if (this.byHand) { if (now - M.last < 350 && this.idle < 1.2) this.idle = Math.min(this.idle, .2); else if (this.idle > 1.6) this.byHand = false; } // still choosing: the lens waits before it goes back to the bird
   }
   clear(yaw, el, D) { // free length of the boom in this direction, for the close-up that opens a level
     const T = this.g.tree, ce = Math.cos(el), dx = -Math.sin(yaw) * ce, dy = Math.sin(el), dz = -Math.cos(yaw) * ce, q = t3; let L = D;

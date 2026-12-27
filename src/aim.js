@@ -8,6 +8,8 @@ export class Pointer {
   set(cam, u, w) { cam.updateMatrixWorld(); this.m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.a = cam.aspect; this.f = cam.projectionMatrix.elements[5]; this.x = u * this.a; this.y = w; this.o.copy(cam.position); this.d.set(u, w, .5).unproject(cam).sub(this.o).normalize(); this.r.setFromMatrixColumn(cam.matrixWorld, 0); return this; }
   /** where a point stands on the screen; w is its depth, not above zero when behind the lens */
   at(x, y, z, o) { const e = this.m.elements, w = e[3] * x + e[7] * y + e[11] * z + e[15], q = 1 / Math.max(w, 1e-3); o.w = w; o.x = (e[0] * x + e[4] * y + e[8] * z + e[12]) * q * this.a; o.y = (e[1] * x + e[5] * y + e[9] * z + e[13]) * q; return o; }
+  /** height of a point on the screen */
+  off0(p) { return this.at(p.x, p.y, p.z, sC).y; }
   off(p) { const s = this.at(p.x, p.y, p.z, sC); return s.w < .05 ? 9 : Math.hypot(s.x - this.x, s.y - this.y); }
 }
 
@@ -21,52 +23,73 @@ function pick(p, C) {
     if (!ok[i]) continue; const b = B[i], stem = !b.parent || b.leader, top = stem ? T.topOf(b) : b.len - .08;
     for (let j = 1; j < b.n; j++) {
       const k = (b.first + j) * 3, a = k - 3, wa = S[a + 2], wb = S[k + 2]; if (T.piece[b.first + j] || wa < .08 || wb < .08 || b.cum[j - 1] > top) continue; const ex = S[k] - S[a], ey = S[k + 1] - S[a + 1], gx = C.x - S[a], gy = C.y - S[a + 1], L = ex * ex + ey * ey + 1e-9, t = clamp((gx * ex + gy * ey) / L), dx = gx - ex * t, dy = gy - ey * t, w = lerp(wa, wb, t), rad = lerp(b.rad[j - 1], b.rad[j], t), r = rad * C.f / w, q = Math.hypot(dx, dy), d = Math.max(0, q - r);
-      if (d > best + .16) continue; const x = lerp(c[a], c[k], t), y = lerp(c[a + 1], c[k + 1], t), z = lerp(c[a + 2], c[k + 2], t), sc = d + .02 * Math.hypot(x - o.x, y - o.y, z - o.z) + .015 * w + (stem ? .02 : 0) + (w < me - .35 ? .05 : 0) - (b === old ? d < .035 ? .14 : .05 : 0);
+      if (d > best + .16) continue; const x = lerp(c[a], c[k], t), y = lerp(c[a + 1], c[k + 1], t), z = lerp(c[a + 2], c[k + 2], t), sc = d + .02 * Math.hypot(x - o.x, y - o.y, z - o.z) + .015 * w + (stem ? .02 : 0) + (w < me - .35 ? .05 : 0) - (b === old ? .03 : 0);
       if (sc < best) { best = sc; R = { T, b, s: Math.min(top, b.cum[j - 1] + (b.cum[j] - b.cum[j - 1]) * t), d, w, q: clamp((dx * ey - dy * ex) / Math.sqrt(L) / Math.max(r, 1e-4), -1, 1), x, y, z }; }
     }
   }
+  const P = p.game.pigeon; if (P?.landed && P.b && ok[P.b.ix]) { const q = P.p, s = C.at(q.x, q.y + .09, q.z, sB), d = Math.hypot(s.x - C.x, s.y - C.y); if (s.w > .1 && d < Math.max(.05, .13 * C.f / s.w)) R = { T, b: P.b, s: Math.min(P.s, P.b.len - .1), d: 0, w: s.w, q: 0, x: q.x, y: q.y, z: q.z }; } // the bird itself: her branch, whatever else lies behind it
   return p.pk = R;
 }
 /** first step of the way from the cat's branch to the picked one: a fork to take, a place on this branch, or back down */
 function way(p, K) { let x = K.b, kid = null; while (x && x !== p.b) { kid = x; x = x.parent; } return x ? kid ? { kid, s: kid.s0 } : { s: K.s } : { down: true }; }
 
+/** What the hand pointed at, kept in the world: the lens follows the cat, so what lies under a resting cursor changes all the time, and the goal must not. */
+function take(p, C, sgn) {
+  p.pkT = -1; const K = pick(p, C), G = { T: p.tree, sgn, px: C.px, py: C.py, t: p.t, K: null, done: false }; if (p.mode === 'ground') overGround(p, C, K, G); else if (K && K.d < NEAR) G.K = K;
+  if (G.K && (!K.b.parent || K.b.leader)) { v1.set(C.o.x - K.x, 0, C.o.z - K.z).normalize(); const q = K.q, c = Math.sqrt(1 - q * q), rx = -v1.z, rz = v1.x, sg = (rx * C.r.x + rz * C.r.z > 0 ? 1 : -1) * (screenUp(p, C) ? 1 : -1); G.az = Math.atan2(v1.z * c + rz * sg * q, v1.x * c + rx * sg * q); }
+  return p.goal = G;
+}
+/** the goal in force: taken anew when the button goes down, when the hand moves the mouse or turns the lens, never by itself */
+function goal(p, C, my) {
+  const G = p.goal, sgn = Math.sign(my); if (G && G.T === p.tree && G.sgn === sgn && Math.hypot(C.px - G.px, C.py - G.py) < 10 && !(C.turned && p.t - G.t > .2) && !(G.K && G.K.b.broken) && (p.mode !== 'ground' || G.K || G.x !== undefined)) return G; return take(p, C, sgn);
+}
+/** a leap starts: whatever the cursor shows now is where she is going */
+export const retake = p => { if (p.goal) take(p, p.cur, p.goal.sgn); };
+/** the place of the goal for a mark on the picture, or null */
+export function goalAt(p, o) { const G = p.goal; if (!G || G.done || G.sgn < 0) return null; if (G.K) { if (G.K.b.broken) return null; p.tree.axis(G.K.b, G.K.s, o); if (G.az !== undefined) { const r = p.tree.radiusAt(G.K.b, G.K.s); o.x += Math.cos(G.az) * r; o.z += Math.sin(G.az) * r; } return o; } return G.hit ? o.set(G.x, p.game.gy(G.x, G.z) + .03, G.z) : null; }
+
 /** Turns the keys into movement towards the pointer (forward) or away from it (back). Returns false where the keys keep their old meaning. */
 export function follow(p, mx, my) {
-  const C = p.cur, T = p.tree, W = p.wv ||= V(), o = p.F.p; p.fork = null; p.lat = null; p.arrived = false; p.only = undefined;
+  const C = p.cur, T = p.tree, W = p.wv ||= V(), o = p.F.p; p.fork = null; p.lat = null; p.only = undefined; if (!my) { if (p.stun <= 0) p.goal = null; if (p.mode !== 'limb' && p.mode !== 'hang') return false; }
+  let G = my ? goal(p, C, my) : null, K = G?.K; const lon = Math.min(1, Math.abs(my));
   if (p.mode === 'ground') {
-    if (!my) return false; const g = overGround(p, C); let y = g.yaw; if (g.self) { if (my < 0) return false; y = p.yaw; if (!C.key) return stand(p); } else if (g.stop && my > 0) return stand(p);
-    y += Math.atan2(-mx, my); W.set(Math.sin(y), 0, Math.cos(y)); p.want = W; p.mx = mx; p.my = my; p.mag = Math.min(1, Math.hypot(mx, my)) * (my > 0 && !g.self ? g.ease : 1); return true;
+    if (G.self && my < 0) return false; let y = p.yaw, k = 1;
+    if (!G.self) {
+      const q = p.p; let x = G.x, z = G.z, hit = G.hit; if (K && !(K.b.parent && !K.b.leader && K.y - q.y < 1.1)) { T.axis(T.trunk, .55, v3); x = v3.x; z = v3.z; hit = false; } else if (K) { x = K.x; z = K.z; hit = true; }
+      const dx = x - q.x, dz = z - q.z, l = Math.hypot(dx, dz); y = Math.atan2(dx, dz); if (my > 0 && hit) { if (l < .28 || G.done) { G.done = true; if (!p.auto) { const N = overGround(p, C, null, {}); if (N.hit && !N.self && Math.hypot(N.x - q.x, N.z - q.z) > 1 && Math.abs(angDiff(p.yaw, Math.atan2(N.x - q.x, N.z - q.z))) < .6) { take(p, C, 1); return follow(p, mx, my); } } return stand(p); } k = clamp(l / .9, .3, 1); }
+    } else if (!C.key) { G.done = true; return stand(p); }
+    y += Math.atan2(-mx, my); W.set(Math.sin(y), 0, Math.cos(y)); p.want = W; p.mx = mx; p.my = my; p.mag = Math.min(1, Math.hypot(mx, my)) * k; return true;
   }
-  const K = pick(p, C), near = p.nearK = K && K.d < (p.nearK ? NEAR * 1.4 : NEAR); C.at(o.x, o.y, o.z, sA); const cx = C.x - sA.x, cy = C.y - sA.y, cl = Math.hypot(cx, cy);
+  C.at(o.x, o.y, o.z, sA); const cx = C.x - sA.x, cy = C.y - sA.y, cl = Math.hypot(cx, cy);
   if (p.mode === 'climb') {
-    if (!my) return false; const b = p.b, r = T.radiusAt(b, p.s); let up, lat, kid = null; p.only = null;
-    if (near && my > 0) {
-      const g = way(p, K); kid = p.only = g.kid || null; if (g.down) { up = -1; lat = 0; }
-      else if (g.kid) {
-        const k = g.kid; T.tan(k, .12, v1); const da = angDiff(p.th, Math.atan2(v1.z, v1.x)), e = g.s - p.s, hold = k.leader ? .7 : (k.rad[0] + .05) / r + .2; up = clamp(e / .12, -1, 1); lat = clamp(da * r / .10, -1, 1); if (Math.abs(da) < hold && Math.abs(e) < .12) up = .5;
-      } else {
-        const e = K.s - p.s; let az = p.th; { v1.set(C.o.x - K.x, 0, C.o.z - K.z).normalize(); const q = K.q, s = Math.sqrt(1 - q * q), rx = -v1.z, rz = v1.x, sg = rx * C.r.x + rz * C.r.z > 0 ? 1 : -1, up2 = screenUp(p, C) ? 1 : -1; az = Math.atan2(v1.z * s + rz * sg * q * up2, v1.x * s + rx * sg * q * up2); }
-        const da = angDiff(p.th, az) * r; up = clamp(e / .15, -1, 1); lat = Math.abs(da) < .05 ? 0 : clamp(da / .14, -1, 1); if (!b.parent && K.s > .25 && K.s < .85 && p.s < .95) up = 0; if (Math.abs(e) < .05) up = 0; p.arrived = !up && !lat;
+    const b = p.b, r = T.radiusAt(b, p.s); let up, lat = 0, kid = null; p.only = null;
+    if (my < 0) { const g = K && way(p, K); up = G.cup ??= g && (g.down || g.s < p.s - .1) ? 1 : -1; /* away: down, unless that is where the cursor is */ }
+    else if (K) {
+      const g = way(p, K); kid = p.only = g.kid || null; if (g.down) up = -1;
+      else if (g.kid) { const k = g.kid; T.tan(k, .12, v1); const da = angDiff(p.th, Math.atan2(v1.z, v1.x)), e = g.s - p.s, hold = k.leader ? .7 : (k.rad[0] + .05) / r + .2; up = clamp(e / .12, -1, 1); lat = clamp(da * r / .10, -1, 1); if (Math.abs(da) < hold && Math.abs(e) < .12) up = .5; }
+      else {
+        const e = K.s - p.s, da = angDiff(p.th, G.az ?? p.th) * r; up = Math.abs(e) < .05 || !b.parent && K.s > .25 && K.s < .85 && p.s < .95 ? 0 : clamp(e / .15, -1, 1); lat = Math.abs(da) < .05 ? 0 : clamp(da / .14, -1, 1); if (up) G.way = Math.sign(up); if (!up && !lat) G.done = true;
+        if (G.done) { up = lat = 0; if (!p.auto) { p.pkT = -1; const N = pick(p, C); if (N && N.b === b && N.d < NEAR && (N.s - p.s) * (G.way || 1) > .2) { take(p, C, 1); return follow(p, mx, my); } } } // the stem goes on under the cursor: keep climbing
       }
     } else {
-      T.tan(b, p.s, v1); const nx = Math.cos(p.th), nz = Math.sin(p.th); const e = .2; C.at(o.x + v1.x * e, o.y + v1.y * e, o.z + v1.z * e, sB); up = cx * (sB.x - sA.x) + cy * (sB.y - sA.y); C.at(o.x - nz * e, o.y, o.z + nx * e, sB); lat = cx * (sB.x - sA.x) + cy * (sB.y - sA.y); const l = Math.hypot(up, lat); if (cl < .06 || l < 1e-6) { up = 1; lat = 0; } else { up /= l; lat /= l; }
-      if (my < 0) { up = up < -.2 ? 1 : -1; lat = 0; }
+      T.tan(b, p.s, v1); const nx = nxOf(p), nz = nzOf(p), e = .2; C.at(o.x + v1.x * e, o.y + v1.y * e, o.z + v1.z * e, sB); up = cx * (sB.x - sA.x) + cy * (sB.y - sA.y); C.at(o.x - nz * e, o.y, o.z + nx * e, sB); lat = cx * (sB.x - sA.x) + cy * (sB.y - sA.y); const l = Math.hypot(up, lat); if (cl < .06 || l < 1e-6) { up = 1; lat = 0; } else { up /= l; lat /= l; }
     }
-    if (!p.arrived) [up, lat] = around(p, kid, up, lat, r);
+    if (up || lat) [up, lat] = around(p, kid, up, lat, r);
     if (Math.abs(mx) > .15) { const rd = -nzOf(p) * C.r.x + nxOf(p) * C.r.z; if (Math.abs(rd) > .25 || !p.lr) p.lr = Math.sign(rd) || 1; lat = clamp(lat + mx * p.lr, -1, 1); }
-    p.want = W.set(0, 0, 0); p.lat = lat * Math.abs(my); p.my = up * Math.abs(my); p.mx = mx; p.mag = Math.abs(my); return true;
+    p.want = W.set(0, 0, 0); p.lat = lat * lon; p.my = up * lon; p.mx = mx; p.mag = lon; return true;
   }
   if (p.mode === 'limb' || p.mode === 'hang') {
     const b = p.b; if (!b || b.broken) return false; const t = T.tan(b, clamp(p.s, 0, b.len), v1), h = Math.hypot(t.x, t.z), dir = p.dir; let sg = 0;
     if (my) {
-      if (near) { const g = way(p, K); if (g.down) sg = -1; else { const ds = g.s - p.s; if (g.kid) { sg = Math.sign(ds) || dir; if (my > 0) p.fork = g.kid; } else { sg = Math.abs(ds) < (ds * dir < 0 ? .26 : .05) ? 0 : Math.sign(ds); p.arrived = !sg; } } }
-      else { T.axis(b, Math.min(b.len, p.s + .25), v2); C.at(v2.x, v2.y, v2.z, sB); T.axis(b, Math.max(0, p.s - .25), v2); C.at(v2.x, v2.y, v2.z, sC); const ex = sB.x - sC.x, ey = sB.y - sC.y, g = (cx * ex + cy * ey) / (Math.hypot(ex, ey) || 1); sg = cy < -.45 && Math.abs(cx) < -cy && Math.abs(g) < .8 * cl ? -1 : Math.abs(g) < .07 ? p.sgL || dir : Math.sign(g); } // well below her: back to the trunk, the way down
-      // the lens drifts while she walks; only the hand on the mouse, not that drift, may turn her round at once
-      if (sg && p.sgL && sg !== p.sgL && p.sgB === b && p.t - p.sgT < .9 && Math.hypot(C.x - p.sgX, C.y - p.sgY) < .06) { sg = p.sgL; if (!near) p.fork = null; } else if (sg && (sg !== p.sgL || p.sgB !== b)) { p.sgB = b; p.sgT = p.t; p.sgX = C.x; p.sgY = C.y; }
-      if (sg) p.sgL = sg; if (my < 0) sg = -sg || -dir;
+      if (K && my > 0) { const g = way(p, K); if (g.down) sg = -1; else { const ds = g.s - p.s; if (g.kid) { sg = Math.sign(ds) || dir; p.fork = g.kid; } else if (!G.done) { sg = Math.abs(ds) < (ds * dir < 0 ? .26 : .05) ? 0 : Math.sign(ds); if (!sg) G.done = true; } } }
+      else { // no wood under the cursor, or backing away: one decision per branch and press, or the drifting lens would turn her round
+        if (G.sb !== b) { G.sb = b; const g = K && way(p, K), ds = g ? g.down ? -1 : g.s - p.s : 0; if (g) G.sg = Math.abs(ds) < .3 ? dir : Math.sign(ds); else { T.axis(b, Math.min(b.len, p.s + .25), v2); C.at(v2.x, v2.y, v2.z, sB); T.axis(b, Math.max(0, p.s - .25), v2); C.at(v2.x, v2.y, v2.z, sC); const ex = sB.x - sC.x, ey = sB.y - sC.y, q = (cx * ex + cy * ey) / (Math.hypot(ex, ey) || 1); G.sg = cy < -.45 && Math.abs(cx) < -cy && Math.abs(q) < .8 * cl ? -1 : Math.abs(q) < .07 ? dir : Math.sign(q); } /* well below her: back to the trunk, the way down */ if (my < 0) G.sg = -G.sg; }
+        sg = G.sg;
+      }
+      if (sg) p.sgL = sg;
     }
-    W.set(t.x, 0, t.z).multiplyScalar(h > .02 ? sg * Math.abs(my) * Math.max(.35, h) / (h * h) : 0); v2.crossVectors(t, UP).normalize().multiplyScalar(dir); const d = v2.dot(C.r); if (Math.abs(d) > .25 || !p.sgR) p.sgR = Math.sign(d) || 1; W.addScaledVector(v2, p.sgR * mx); // leaning stays on the side keys, as the picture shows it
-    p.want = W; p.mx = mx; p.my = p.mode === 'hang' ? my : sg * dir * Math.abs(my); p.mag = Math.min(1, Math.hypot(mx, my)); return true;
+    W.set(t.x, 0, t.z).multiplyScalar(h > .02 ? sg * lon * Math.max(.35, h) / (h * h) : 0); v2.crossVectors(t, UP).normalize().multiplyScalar(dir); const d = v2.dot(C.r); if (Math.abs(d) > .25 || !p.sgR) p.sgR = Math.sign(d) || 1; W.addScaledVector(v2, p.sgR * mx); // leaning stays on the side keys, as the picture shows it
+    p.want = W; p.mx = mx; p.my = p.mode === 'hang' ? my : sg * dir * lon; p.mag = Math.min(1, Math.hypot(mx, my)); return true;
   }
   return false;
 }
@@ -82,21 +105,19 @@ export function lift(p, s, th) {
   const T = p.tree, b = p.b, r = T.radiusAt(b, s); let h = 0; for (const q of b.kids) { if (q === p.only || q.leader || q.broken || !T.climbable(q)) continue; const ds = Math.abs(q.s0 - s); if (ds > .3) continue; T.tan(q, .12, v2); const ad = Math.abs(angDiff(th, Math.atan2(v2.z, v2.x))), half = (q.rad[0] + .085) / r + .12; h = Math.max(h, (q.rad[0] + .045) * smooth(.30, .10, ds) * smooth(half, half * .45, ad)); } return h;
 }
 const nxOf = p => Math.cos(p.th), nzOf = p => Math.sin(p.th);
-const stand = p => { p.want = p.wv.set(0, 0, 0); p.mx = p.my = p.mag = 0; p.arrived = true; return true; };
+const stand = p => { p.want = p.wv.set(0, 0, 0); p.mx = p.my = p.mag = 0; return true; };
 /** does the stem run upwards on the screen here */
 function screenUp(p, C) { const o = p.F.p; C.at(o.x, o.y, o.z, sB); const y = sB.y; C.at(o.x, o.y + .2, o.z, sB); return sB.y >= y; }
 
-/** On the ground: straight to the spot under the pointer; to the trunk when it points into the tree, since that is the way up. */
-function overGround(p, C) {
-  const T = p.tree, q = p.p, g = p.gA ||= {}, d = C.d, far = 14, hd = Math.hypot(d.x, d.z) || 1e-6; g.stop = g.self = false; const c = p.F.p; C.at(c.x, c.y + .10, c.z, sA); if (sA.w > 0 && Math.hypot(C.x - sA.x, C.y - sA.y) < Math.min(.2, .075 * C.f / sA.w)) { g.self = true; g.yaw = p.yaw; return g; }
-  let t = far / hd, hit = false; if (d.y < -.01) { const u = (q.y - C.o.y) / d.y; if (u > 0 && u < t) { t = u; hit = true; } } const x = C.o.x + d.x * t, z = C.o.z + d.z * t; let tx = x, tz = z; const K = pick(p, C);
-  if (K && K.d < (hit ? .012 : NEAR) && !(hit && K.w > t)) { if (K.b.parent && !K.b.leader && K.y - q.y < 1.1) { tx = K.x; tz = K.z; hit = true; } else if (K.b.parent || K.s > .25) { T.axis(T.trunk, .55, v3); tx = v3.x; tz = v3.z; hit = false; } }
-  const dx = tx - q.x, dz = tz - q.z, l = Math.hypot(dx, dz); g.yaw = Math.atan2(dx, dz); g.stop = hit && l < .28; g.ease = hit ? clamp(l / .9, .3, 1) : 1; return g;
+/** On the ground: the spot under the pointer, or the wood under it. Writes x, z, hit (a real spot, not the horizon), self (the cat herself) or K into G. */
+function overGround(p, C, K, G) {
+  const q = p.p, d = C.d, far = 14, hd = Math.hypot(d.x, d.z) || 1e-6, c = p.F.p; C.at(c.x, c.y + .10, c.z, sA); G.self = sA.w > 0 && Math.hypot(C.x - sA.x, C.y - sA.y) < Math.min(.2, .075 * C.f / sA.w); let t = far / hd; G.hit = false; if (d.y < -.01) { const u = (q.y - C.o.y) / d.y; if (u > 0 && u < t) { t = u; G.hit = true; } }
+  G.x = C.o.x + d.x * t; G.z = C.o.z + d.z * t; if (!G.self && K && K.d < (G.hit ? .012 : NEAR) && !(G.hit && K.w > t) && (K.b.parent || K.s > .25)) G.K = K; return G;
 }
 /** flat direction to the pointer, for a leap with nowhere to land */
 export function towards(p, o) {
-  const C = p.cur, c = p.F.p; if (p.mode === 'ground') { const y = overGround(p, C).yaw; return o.set(Math.sin(y), 0, Math.cos(y)); }
-  C.at(c.x, c.y, c.z, sA); const cx = C.x - sA.x, cy = C.y - sA.y; o.set(C.d.x, 0, C.d.z).normalize().multiplyScalar(cy).addScaledVector(v4.set(C.r.x, 0, C.r.z), cx); if (o.lengthSq() < .004) p.fwd(o); o.y = 0; return o.lengthSq() > 1e-6 ? o.normalize() : o.set(Math.sin(p.yaw), 0, Math.cos(p.yaw));
+  const C = p.cur, c = p.F.p; if (p.mode === 'ground') { const G = overGround(p, C, null, {}); o.set(G.x - p.p.x, 0, G.z - p.p.z); return G.self || o.lengthSq() < 1e-4 ? p.fwd(o) : o.normalize(); }
+  C.at(c.x, c.y, c.z, sA); const cx = C.x - sA.x, cy = C.y - sA.y; o.set(C.d.x, 0, C.d.z).normalize().multiplyScalar(cy).addScaledVector(v4.set(C.r.x, 0, C.r.z), cx); if (o.lengthSq() < .004) p.fwd(o); o.y = 0; if (p.mode === 'climb') { const nx = nxOf(p), nz = nzOf(p); o.normalize(); const k = Math.max(0, .45 - o.x * nx - o.z * nz); o.x += nx * k; o.z += nz * k; } // never into the bark return o.lengthSq() > 1e-6 ? o.normalize() : o.set(Math.sin(p.yaw), 0, Math.cos(p.yaw));
 }
 
 /** Where a leap would land: of all places in reach, the one nearest to the pointer on the screen, provided the leap brings her closer to it. */
@@ -113,6 +134,6 @@ export function landing(p) {
     if (tr.broken || p.mode === 'climb' && tr === p.b) continue; const top = T.topOf(tr);
     for (let s = tr.parent ? .3 : .7; s < top; s += .12) { T.axis(tr, s, a); const dx = a.x - o.x, dz = a.z - o.z, h = Math.hypot(dx, dz), r = T.radiusAt(tr, s); if (Math.abs(a.y - o.y - .4) > .5 || h - r > maxD * .85 || h < .25) continue; const w = C.at(a.x, a.y, a.z, sB).w, d = Math.max(0, C.off(a) - r * C.f / Math.max(w, .1)); if (d > .10 && d > own * .9) continue; const sc = d + .03 * h + .04; if (sc < best) { best = sc; R = { b: tr, s, kind: 'trunk', th: Math.atan2(-dz, -dx), d: h, off: d }; } }
   }
-  const P = p.game.pigeon; if (P?.landed) { const q = P.p, dx = q.x - o.x, dy = q.y - o.y, dz = q.z - o.z, h = Math.hypot(dx, dz); if (h < 1.5 * J && dy < .9 * J && dy > -1.6) { const s = C.at(q.x, q.y + .1, q.z, sB), px = s.x - ox, py = s.y - oy, d = Math.hypot(s.x - C.x, s.y - C.y), co = (px * (C.x - ox) + py * (C.y - oy)) / (Math.hypot(px, py) * own + 1e-6); if (s.w > 0 && (d < .28 || co > .77 && own > .1) && !p.blocked(o, q)) return { prey: true, b: P.b, s: P.s, p: q.clone(), d: h, kind: 'limb', off: d }; } }
+  const P = p.game.pigeon; if (P?.landed) { const q = P.p, dx = q.x - o.x, dy = q.y - o.y, dz = q.z - o.z, h = Math.hypot(dx, dz); if (h < 1.5 * J && dy < .9 * J && dy > -1.6) { const s = C.at(q.x, q.y + .1, q.z, sB), px = s.x - ox, py = s.y - oy, d = Math.hypot(s.x - C.x, s.y - C.y), co = (px * (C.x - ox) + py * (C.y - oy)) / (Math.hypot(px, py) * own + 1e-6); if (s.w > 0 && (d < .14 || d < (R ? R.off : 9) && (d < .28 || co > .77 && own > .1)) && !p.blocked(o, q)) return { prey: true, b: P.b, s: P.s, p: q.clone(), d: h, kind: 'limb', off: d }; } }
   if (R) R.p = p.spot(R, V()); return R;
 }

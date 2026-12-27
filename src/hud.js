@@ -1,7 +1,7 @@
 // Everything drawn over the picture during play: balance, wind, the pigeon's mood, grip, names, score.
 // One canvas for all windows of a split screen, so each window scales on its own.
 import * as THREE from 'three';
-import { clamp, lerp, smooth, damp } from './core.js';
+import { clamp, lerp, smooth, damp } from './core.js'; import { goalAt } from './aim.js';
 
 const INK = '#fff6e6', DARK = 'rgba(24,14,8,.62)', HOT = '#ff5a2a', WARM = '#ffc46b', v = new THREE.Vector3(), w = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 const TEXT = 'Onest, system-ui, sans-serif', HEAD = 'Unbounded, Onest, system-ui, sans-serif';
@@ -17,7 +17,7 @@ export class Hud {
     this.clear(); const x = this.x; x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); this.t = (this.t || 0) + dt;
     for (const view of game.views) {
       const r = view.css; if (!r) continue; x.save(); x.beginPath(); x.rect(r.x, r.y, r.w, r.h); x.clip(); x.translate(r.x, r.y);
-      const k = clamp(Math.min(r.w / 760, r.h / 520), this.touch ? .88 : .72, 1.15); this.tall = this.touch && r.h > r.w; this.names(game, view, r, k); this.pigeon(game, view, r, k); this.wind(game, view, r, k); this.body(game, view, r, k, dt); this.score(game, view, r, k); x.restore();
+      const k = clamp(Math.min(r.w / 760, r.h / 520), this.touch ? .88 : .72, 1.15); this.tall = this.touch && r.h > r.w; this.names(game, view, r, k); this.heading(view, r, k); this.pigeon(game, view, r, k); this.wind(game, view, r, k); this.body(game, view, r, k, dt); this.score(game, view, r, k); x.restore();
     }
     if (game.views.length > 1 && game.views.every(q => q.css)) { x.fillStyle = '#120a06'; const [a, b] = game.views.map(q => q.css); if (b.x > a.x) x.fillRect(this.w / 2 - 1.5, 0, 3, this.h); if (game.views.length > 2 || b.y > a.y) x.fillRect(0, this.h / 2 - 1.5, this.w, 3); }
   }
@@ -50,6 +50,8 @@ export class Hud {
   }
 
   state(view) { let m = this.mem.get(view.p); if (!m) this.mem.set(view.p, m = { bal: 0, x: 0, sg: 1, str: 0, hang: 0 }); return m; }
+  /** where the cat is heading, once the picture has moved on from under the cursor */
+  heading(view, r, k) { const p = view.p, C = p.cur; if (!C || !goalAt(p, w)) return; const s = this.project(w, view.cam, r); if (s.behind) return; const al = smooth(24, 60, Math.hypot(s.x + r.x - C.px, s.y + r.y - C.py)); if (al < .03) return; this.x.globalAlpha = al * .9; this.paw(s.x, s.y, 8.5 * k, WARM); this.x.globalAlpha = 1; }
   body(g, view, r, k, dt) { // balance arc, straining wood, grip
     const p = view.p, m = this.state(view), x = this.x, limb = p.mode === 'limb', cx = r.w / 2, cy = this.tall ? r.h - 272 : r.h - 74 * k; const need = limb && ((p.thin || 0) > .18 || Math.abs(p.x) > .22) ? 1 : 0; m.bal = damp(m.bal, need, need ? 9 : 3, dt); m.str = damp(m.str, limb ? p.strain : 0, 10, dt); m.hang = damp(m.hang, p.mode === 'hang' ? 1 : 0, 10, dt);
     if (limb) { v.crossVectors(p.F.t, UP).normalize(); w.setFromMatrixColumn(view.cam.matrixWorld, 0); const d = v.dot(w); if (Math.abs(d) > .25) m.sg = Math.sign(d); }
