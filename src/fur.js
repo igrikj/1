@@ -1,8 +1,8 @@
-// Second generation of cats. The sculpt is the dense undercoat; over it lie shingled tufts, each drawing a handful of hairs, lit as one soft mass.
+// The coat of the four cats. The sculpt is the dense undercoat; over it lie shingled tufts, each drawing a handful of hairs, lit as one soft mass.
 import * as THREE from 'three';
 import { rng, clamp, lerp, smooth, shader, GLSL_SHADOW } from './core.js';
 import { T } from './assets.js';
-import { Cat, GEN, SKIN, HAIR, HAIR_POS, refine, soften, shade } from './cat.js';
+import { Cat, FUR, SKIN, HAIR, HAIR_POS, refine, soften, shade } from './cat.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 // alpha drives the coverage only; 0 is written, so the screen-space occlusion leaves the coat alone (it takes the gaps between tufts for dirt)
 const NOAO = { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.ZeroFactor };
@@ -123,7 +123,7 @@ const ATT = 'attribute vec4 si,sw;attribute vec3 cb;attribute vec2 fl;attribute 
 const ROOT = `vec4 a,b,c; skin4(si,sw,a,b,c); vec4 h=vec4(breathe(iA.xyz,iB.xyz,uHS.z),1.); vec3 r=vec3(dot(a,h),dot(b,h),dot(c,h)),n=normalize(vec3(dot(a.xyz,iB.xyz),dot(b.xyz,iB.xyz),dot(c.xyz,iB.xyz))),cb=normalize(vec3(dot(a.xyz,iC.xyz),dot(b.xyz,iC.xyz),dot(c.xyz,iC.xyz))+1e-6),lg=lagOff(si,sw,iA.xyz,r); float rnd=fract(iB.w),kind=floor(iB.w),len=iA.w,ao=clamp(floor(iC.w)/20.,.05,1.),dist=length(cameraPosition-r);`;
 class FurCat extends Cat {
   dress(S, add) {
-    const q = this.q, g = this.g, PAINT_ = PAINT(this.key); delete S.uCoat; delete S.uLock; S.uES = { value: V(...this.d.eye.s) }; S.uEU = { value: V(...this.d.eye.u) }; this.uPx = S.uPx = { value: .001 };
+    const q = this.q, g = this.g, PAINT_ = PAINT(this.key); S.uES = { value: V(...this.d.eye.s) }; S.uEU = { value: V(...this.d.eye.u) }; this.uPx = S.uPx = { value: .001 };
     // skin: nose, lids, ears and pads show; elsewhere it is the lit bed of the coat
     const body = add(g.body, shader({ uniforms: { ...S }, vertexShader: ATT + SKIN + BREATH + PAINT_ + 'varying vec3 vP,vN,vW,vC,vK; varying vec4 vM; varying float vL,vWh; void main(){ vec4 a,b,c; skin4(si,sw,a,b,c); vec4 h=vec4(breathe(position,normal,uHS.z),1.); vW=vec3(dot(a,h),dot(b,h),dot(c,h)); vN=vec3(dot(a.xyz,normal),dot(b.xyz,normal),dot(c.xyz,normal)); vC=vec3(dot(a.xyz,cb),dot(b.xyz,cb),dot(c.xyz,cb)); vP=position; vM=mk; vL=fl.x; vK=paint(position,vWh); gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }',
       fragmentShader: PAINT_ + LIGHT + /* glsl */`varying vec3 vP,vN,vW,vC,vK; varying vec4 vM; varying float vL,vWh;
@@ -154,7 +154,8 @@ class FurCat extends Cat {
   addEyes(S, add) { const E = BREED[this.key].eye; this.eo = E; super.addEyes(S, add, PAINT(this.key), [(.76 * E[3]).toFixed(3), (.74 * E[3]).toFixed(3), (1.13 * E[1] / .575).toFixed(3), 'mix(.04,.20,uLid.x),mix(.13,.40,uLid.x)', this.key === 'ginger' ? '.5,.2' : '.42,.04']);
     // the socket behind the globe: seen from the side there is a dark corner, not a hole in the head
     const g = new THREE.SphereGeometry(1, 20, 14), hd = this.d.bones.findIndex(b => b.n === 'head'), lid = BREED[this.key].gl.LID.map(x => (x * .35).toFixed(4)); for (const sg of [1, -1]) add(g, shader({ side: THREE.BackSide, uniforms: { uB: S.uB, uBL: S.uBL, uEyeC: S.uEyeC }, vertexShader: SKIN + `uniform vec4 uEyeC; void main(){ vec4 a=vec4(0.),b=a,c=a; bone(uB,${hd},1.,a,b,c); vec4 h=vec4(uEyeC.xyz*vec3(${sg}.,1.,1.)+position*uEyeC.w*1.13,1.); gl_Position=projectionMatrix*viewMatrix*vec4(dot(a,h),dot(b,h),dot(c,h),1.); }`, fragmentShader: `void main(){ gl_FragColor=vec4(${lid},0.); }` })); }
+  /** detail 0..1: fewer, wider tufts for distant cats and weak devices */
   setDetail(k, px) { const h = clamp(k * this.q.hair, .06, 1), g = this.g; this.tuftGeo.instanceCount = Math.floor(g.nTuft * h); this.hairGeo.instanceCount = Math.floor(g.nSpecial + (g.nHair - g.nSpecial) * h); this.S.uWidth.value = clamp(1 / Math.sqrt(h), 1, 2.8); if (px) this.uPx.value = px; if (this.shellGeo) this.shellGeo.instanceCount = Math.max(2, Math.round(this.nShell * clamp(k * 1.3, .3, 1))); }
   dispose() { super.dispose(); this.tuftGeo.dispose(); this.hairGeo.dispose(); }
 }
-GEN[2] = { Cat: FurCat, bake };
+Object.assign(FUR, { Cat: FurCat, bake });
