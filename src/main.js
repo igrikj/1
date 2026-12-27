@@ -31,15 +31,21 @@ function guess() {
   return /nvidia|geforce|rtx|radeon (rx|pro)|apple m\d|arc/i.test(n) ? 'high' : 'mid';
 }
 const quality = () => { tier = TIERS[S.quality] ? S.quality : guess(); return { ...TIERS[tier] }; };
-const pace = { t: 0, n: 0, calm: 0, lite: 0 };
-/** keep it smooth: first fewer pixels, then fewer lens effects, then a thinner coat */
+const pace = { t: 0, n: 0, calm: 0, lite: 0, undo: null, up: 1 };
+/** Keep it smooth. What the eye misses least goes first: lens effects, contact shade, shadow rate, the densest fur. Pixels go last. */
+const CUTS = [
+  q => { const o = { dof: q.dof, vol: q.vol }; q.dof = q.vol = false; return o; },
+  q => { const o = { ao: q.ao, every: q.every }; q.ao = false; q.every = Math.max(q.every, 3); return o; },
+  q => { const o = { hair: q.hair, shells: q.shells }; q.hair *= .6; q.shells = Math.min(q.shells, 5); return o; },
+];
+const coats = () => { const q = game.q; for (const p of game.players) if (p.cat) { p.cat.q.hair = q.hair; p.cat.nShell = Math.min(p.cat.shells ??= p.cat.nShell, q.shells); } };
 function adapt(dt) {
-  if (dt > .25 || document.hidden) return; pace.t += dt; pace.n++; if (pace.t < 1.4) return; const ms = pace.t / pace.n * 1000; pace.t = pace.n = 0; pace.ms = ms;
-  if (ms > 27 && game.res > .55) { game.res = Math.max(.55, game.res - (ms > 45 ? .2 : .1)); pace.calm = 0; }
-  else if (ms > 34 && S.quality === 'auto' && pace.lite < 3) { pace.lite++; const q = game.q; if (pace.lite === 1) { q.dof = q.ao = q.vol = false; } if (pace.lite === 2) { q.hair *= .55; for (const p of game.players) p.cat.q.hair = q.hair; q.every = Math.max(q.every, 3); } if (pace.lite === 3) { for (const p of game.players) p.cat.nShell = Math.min(p.cat.nShell, 4); q.every = 4; } }
-  else if (ms < 18.5 && game.res < 1 && ++pace.calm > 5) { game.res = Math.min(1, game.res + .1); pace.calm = 0; } else if (ms >= 18.5) pace.calm = 0;
+  if (dt > .25 || document.hidden || busy) return; pace.t += dt; pace.n++; if (pace.t < 1.4) return; const ms = pace.t / pace.n * 1000; pace.t = pace.n = 0; pace.ms = ms;
+  if (ms > 24 && S.quality === 'auto' && pace.lite < CUTS.length) { do pace.undo = CUTS[pace.lite++](game.q); while (ms > 45 && pace.lite < CUTS.length); coats(); pace.calm = 0; }
+  else if (ms > (S.quality === 'auto' ? 26 : 30) && game.res > .8) { game.res = Math.max(.8, game.res - .1); pace.calm = 0; } else if (ms > 40 && game.res > .6) { game.res -= .1; pace.calm = 0; }
+  else if (ms < 18) { if (++pace.calm > 14 && pace.up > 0) { pace.calm = 0; if (game.res < 1) game.res = Math.min(1, game.res + .1); else if (pace.undo) { pace.up--; pace.lite--; Object.assign(game.q, pace.undo); pace.undo = null; coats(); } } } else pace.calm = 0;
 }
-function resize() { const w = innerWidth, h = innerHeight; if (!w || !h) return; dpr = Math.min(devicePixelRatio || 1, game.q.px * (touch.on ? 1.25 : 1)); renderer.setPixelRatio(1); renderer.setSize(Math.round(w * dpr), Math.round(h * dpr), false); hud.resize(w, h, Math.min(devicePixelRatio || 1, 2)); layout(); }
+function resize() { const w = innerWidth, h = innerHeight; if (!w || !h) return; dpr = Math.min(devicePixelRatio || 1, game.q.px * (touch.on ? 1.5 : 1)); renderer.setPixelRatio(1); renderer.setSize(Math.round(w * dpr), Math.round(h * dpr), false); hud.resize(w, h, Math.min(devicePixelRatio || 1, 2)); layout(); }
 function layout() {
   const w = innerWidth, h = innerHeight, n = game.views.length, wide = w > h * 1.05, F = Math.round;
   const cells = n < 2 ? [[0, 0, 1, 1]] : n === 2 ? wide ? [[0, 0, .5, 1], [.5, 0, .5, 1]] : [[0, 0, 1, .5], [0, .5, 1, .5]] : n === 3 ? [[0, 0, .5, .5], [.5, 0, .5, .5], [0, .5, 1, .5]] : [[0, 0, .5, .5], [.5, 0, .5, .5], [0, .5, .5, .5], [.5, .5, .5, .5]];
@@ -108,7 +114,7 @@ $('room-tag').onclick = async () => { const t = run?.code || '', link = window.c
 let building = Promise.resolve();
 function level(n, seed) { // one tree after another, behind a short blackout
   return building = building.catch(() => { }).then(async () => {
-    document.body.classList.add('dark'); await wait(game.phase === 'none' ? 0 : 420); if ($('result').open) $('result').close(); const s = await game.build(n, seed); if (state !== 'play') return; layout(); for (const v of game.views) v.intro = calm ? 0 : 1; pace.t = pace.n = 0; await wait(80); document.body.classList.remove('dark'); banner(s.name, `Уровень ${n} · ${s.tree.toLowerCase()}`); tag();
+    document.body.classList.add('dark'); await wait(game.phase === 'none' ? 0 : 420); if ($('result').open) $('result').close(); const s = await game.build(n, seed); if (state !== 'play') return; layout(); for (const v of game.views) v.intro = calm ? 0 : 1; pace.t = pace.n = 0; pace.up = 1; await wait(80); document.body.classList.remove('dark'); banner(s.name, `Уровень ${n} · ${s.tree.toLowerCase()}`); tag();
   });
 }
 function banner(a, b) { const e = $('banner'); e.hidden = true; void e.offsetWidth; e.children[0].textContent = a; e.children[1].textContent = b; e.hidden = false; clearTimeout(banner.t); banner.t = setTimeout(() => { e.hidden = true; }, 4200); }

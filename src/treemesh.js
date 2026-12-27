@@ -28,20 +28,20 @@ export function buildTree(tree, T, qual) {
   const a = V(), t = V(), U = V(), S = V(), n = V(), p = V(), t0 = V();
 
   function tube(b, opt) {
-    const { ptAt, rAt, len, na, seg, ringGap, uvS, disp, fixedNode, sink } = opt; const nr = Math.max(2, Math.ceil(len / ringGap)), base = pos.length / 3; let first = true;
+    const { ptAt, rAt, len, na, seg, ringGap, uvS, disp, fixedNode, sink } = opt; const at = [0]; { const z0 = opt.out * .45 || 0, z1 = opt.out ? opt.out + rAt(opt.out) * 3 : 0; let s = 0; while (s < len) { s += s >= z0 && s < z1 ? Math.min(ringGap, Math.max(.008, rAt(s) * .24)) : ringGap; at.push(Math.min(s, len)); } if (at.length < 3) at.splice(1, 0, len / 2); } const nr = at.length - 1, base = pos.length / 3; let first = true;
     for (let i = 0; i <= nr; i++) {
-      const s = len * i / nr; ptAt(s, a, t); const r = rAt(s);
+      const s = at[i]; ptAt(s, a, t); const r = rAt(s);
       if (first) { if (Math.abs(t.y) > .9) U.set(1, 0, 0); else U.copy(UP); first = false; } else if (Math.abs(t0.y) < .9 && Math.abs(t.y) < .9) U.lerp(UP, .3);
       U.addScaledVector(t, -U.dot(t)).normalize(); S.crossVectors(t, U); t0.copy(t);
       let A, B, w; if (fixedNode !== undefined) { A = B = fixedNode; w = 0; } else { const k = tree.seg(b, s); A = b.first + k; B = A + 1; w = b._t; if (b.parent && s < .001) w = 0; }
       for (let j = 0; j <= seg; j++) {
         const f = (j / seg) * TAU - Math.PI, c = Math.cos(f), d = Math.sin(f); n.copy(U).multiplyScalar(c).addScaledVector(S, d);
-        const uu = Math.abs(f) / Math.PI * Math.max(.18, Math.PI * r / sp.barkScale) + b.id * .37, vv = s / sp.barkScale + b.id * .61; let rr = r;
+        p.copy(a).addScaledVector(n, r); /* the wrap is mirrored to stay seamless; a slow warp hides the mirror */ const wx = noise3(p.x * 2.6 + 7, p.y * 1.9, p.z * 2.6), wy = noise3(p.x * 2.2, p.y * 1.6 + 5, p.z * 2.2), uu = Math.abs(f) / Math.PI * Math.max(.18, Math.PI * r / sp.barkScale) + b.id * .37 + wx * .34, vv = s / sp.barkScale + b.id * .61 + wy * .30; let rr = r;
         if (disp) {
-          p.copy(a).addScaledVector(n, r); const lump = noise3(p.x * 4.3, p.y * 3.1, p.z * 4.3) * .055 + noise3(p.x * 11, p.y * 8, p.z * 11) * .025; rr = r * (1 + lump * (1 + sp.gnarl)) + hAt(uu, vv) * sp.relief * clamp(r / .14, .12, 1) * 2;
+          const lump = noise3(p.x * 4.3, p.y * 3.1, p.z * 4.3) * .055 + noise3(p.x * 11, p.y * 8, p.z * 11) * .025; rr = r * (1 + lump * (1 + sp.gnarl)) + hAt(uu, vv) * sp.relief * clamp(r / .14, .12, 1) * 2;
           if (b.level === 0) { const y = Math.max(0, a.y), fl = tree.flareAt(a.y) - 1, lob = .5 + .5 * Math.cos(f * 5 + noise3(c * 1.5, d * 1.5, 3) * 3); rr *= 1 + fl * (.55 + .9 * lob); }
         }
-        p.copy(a).addScaledVector(n, rr); if (sink) sink(p, s); thin.push(solid * 255 * smooth(.095, .065, r)); pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z); uv.push(uu, vv); node.push(A, B, w); ext.push((b.dead ?? b.parent?.dead) ? -1 : mossAt(p, n.y) * (fixedNode === undefined ? 1 : .5), lerp(.55, 1, n.y * .5 + .5) * (b.parent ? lerp(.70, 1, smooth(opt.out || 0, (opt.out || 0) + .16, s)) : lerp(.5, 1, smooth(0, .5, a.y))), r);
+        p.copy(a).addScaledVector(n, rr); const foot = sink ? sink(p, n, r) : 1; thin.push(solid * 255 * smooth(.095, .065, r)); pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z); uv.push(uu, vv); node.push(A, B, w); ext.push((b.dead ?? b.parent?.dead) ? -1 : mossAt(p, n.y) * (fixedNode === undefined ? 1 : .5), lerp(.55, 1, n.y * .5 + .5) * (b.parent ? lerp(.74, 1, foot) : lerp(.5, 1, smooth(0, .5, a.y))), r);
       }
       if (i) for (let j = 0; j < seg; j++) { const q = base + i * (seg + 1) + j, r0 = q - seg - 1; idx.push(r0, r0 + 1, q, q, r0 + 1, q + 1); }
     }
@@ -52,9 +52,13 @@ export function buildTree(tree, T, qual) {
     const at = crv(b), r0 = b.rad[0]; crvs.set(b, at); solid = b.level === 0 || b.leader ? 0 : 1; const parentR = b.parent ? tree.radiusAt(b.parent, b.s0) : 0, col = b.parent ? clamp(r0 / parentR, .3, 1) : 0;
     // the foot of a limb stays inside its parent on every side but the one it leaves from
     let sink = null, out = 0; if (b.parent && b.level < 3) { const pa = b.parent, pc = crvs.get(pa), o = V(), T0 = V(), c = V(), T1 = V(), w = V(), base = b.s0; pc(base, c, T0); at(Math.min(b.len * .5, parentR * 1.4), w, o); o.copy(w).sub(c).addScaledVector(T0, -w.clone().sub(c).dot(T0)); const L0 = o.length() || 1; o.divideScalar(L0); const reach = parentR * parentR * 1.4 / Math.max(L0, parentR * .3); out = Math.min(reach, parentR * 3) * .92;
-      sink = (p, s) => { if (s > parentR * 4.5) return; w.copy(p).sub(c); const sa = clamp(base + w.dot(T0), 0, pa.len); pc(sa, w, T1); const wx = p.x - w.x, wy = p.y - w.y, wz = p.z - w.z, al = wx * T1.x + wy * T1.y + wz * T1.z, rx = wx - al * T1.x, ry = wy - al * T1.y, rz = wz - al * T1.z, R0 = Math.hypot(rx, ry, rz), k = (rx * o.x + ry * o.y + rz * o.z) / (R0 || 1), lim = tree.radiusAt(pa, sa) * (pa.level === 0 ? tree.flareAt(w.y) : 1) * .88, q = Math.min(1, lim / (R0 || 1)); const f = lerp(q, 1, Math.max(smooth(.0, .62, k) * smooth(out * .25, out * 1.25, s), smooth(parentR * 3, parentR * 4.5, s))) - 1; p.x += rx * f; p.y += ry * f; p.z += rz * f; }; }
+      const H = Math.min(r0 * 1.25, parentR * .8);
+      sink = (p, n, r) => { // near the parent the bark flares out and turns into the parent's own surface, like a real branch collar
+        w.copy(p).sub(c); const sa = clamp(base + w.dot(T0), 0, pa.len); pc(sa, w, T1); const wx = p.x - w.x, wy = p.y - w.y, wz = p.z - w.z, al = wx * T1.x + wy * T1.y + wz * T1.z, rx = wx - al * T1.x, ry = wy - al * T1.y, rz = wz - al * T1.z, R0 = Math.hypot(rx, ry, rz) || 1e-6, ex = rx / R0, ey = ry / R0, ez = rz / R0, k = ex * o.x + ey * o.y + ez * o.z, lim = tree.radiusAt(pa, sa) * (pa.level === 0 ? tree.flareAt(w.y) : 1), h = R0 - lim; if (h > H * 1.6) return 1;
+        if (k < .05 && h > -lim * .12) { const f = (lim * .86 - R0) * (1 - smooth(-.25, .05, k)); p.x += ex * f; p.y += ey * f; p.z += ez * f; if (k < -.2) return .8; }
+        const x = clamp(1 - h / H), q = x * x, d = n.x * ex + n.y * ey + n.z * ez, tx = n.x - ex * d, ty = n.y - ey * d, tz = n.z - ez * d, tl = Math.hypot(tx, ty, tz) || 1, F = r * .62 * q * smooth(0, .35, tl) / tl, D = -Math.max(0, h) * q * q - .012 * smooth(.75, 1, x); p.x += tx * F + ex * D; p.y += ty * F + ey * D; p.z += tz * F + ez * D; const m = q * (2 - q) * .96; n.x = lerp(n.x, ex, m); n.y = lerp(n.y, ey, m); n.z = lerp(n.z, ez, m); n.normalize(); return smooth(0, H * 1.6, Math.max(h, 0)) * .75 + .25; }; }
     tube(b, { sink, out, ptAt: at, len: b.len, seg: b.level === 0 ? qual.trunkSeg : clamp(Math.round(r0 * 260), 7, qual.limbSeg), ringGap: b.level === 0 ? .05 : clamp(r0 * .8, .028, .06), disp: b.level < 2 || r0 > .02,
-      rAt: s => tree.radiusAt(b, s) * (b.parent ? 1 + .42 * col * Math.exp(-Math.abs(s - out * 1.15) / (r0 * 1.6)) : 1) }); // branch collar
+      rAt: s => tree.radiusAt(b, s) * (b.parent ? 1 + .16 * col * Math.exp(-Math.abs(s - out * 1.15) / (r0 * 1.8)) : 1) });
     if (b.level && sp.moss > .3 && !b.dead) { // moss tufts along the upper side
       const m = Math.round(b.len * 520 * qual.moss * smooth(.008, .05, r0)); for (let i = 0; i < m; i++) { const s = R() * b.len * .92, r = tree.radiusAt(b, s); at(s, a, t); U.copy(UP).addScaledVector(t, -t.y).normalize(); S.crossVectors(t, U); const f = R.norm() * 1.0; n.copy(U).multiplyScalar(Math.cos(f)).addScaledVector(S, Math.sin(f)); p.copy(a).addScaledVector(n, r); const k = mossAt(p, n.y); if (k * 1.1 < R() + .15) continue; moss.push({ p: p.clone(), n: n.clone(), k: tree.nodeAt(b, s), h: lerp(.006, .017, R()) * lerp(.7, 1.35, k) }); }
     }
@@ -87,7 +91,7 @@ export function buildTree(tree, T, qual) {
   const bark = new THREE.MeshStandardMaterial({ map: T[sp.bark + '_c'], normalMap: T[sp.bark + '_n'], roughness: 1, metalness: 0, normalScale: new THREE.Vector2(1.25, 1.25), fog: true, alphaToCoverage: true });
   patch(bark, { ...vtx, key: 'bark', uniforms: { ...N, uArd: { value: T[sp.bark + '_r'] } }, fp: 'uniform sampler2D uArd;varying float vThin;varying vec3 vExt;varying float vPiece;varying vec3 vRest;varying vec3 vWN;float gMoss;float gSnow;vec3 gArd;', f: {
     map_fragment: `if(fwidth(vPiece)>1e-4) discard; ${FADE} fade=vThin*smoothstep(.38,.62,max(fade*step(tt,.80),nearFade)); @@
-      gArd=texture2D(uArd,vMapUv).rgb; float mn=fbm3(vRest*26.); gMoss=smoothstep(.30,.62,vExt.x*1.15+(mn-.45)*.55-(gArd.b-.5)*.25); vec3 mc=mix(vec3(.030,.050,.008),vec3(.17,.215,.028),smoothstep(.25,.75,fbm3(vRest*60.)))*mix(.8,1.25,vn3(vRest*4.));
+      gArd=texture2D(uArd,vMapUv).rgb; float mn=fbm3(vRest*26.); float mf=fbm3(vRest*95.); gMoss=smoothstep(.28,.74,vExt.x*1.05+(mn-.45)*.80+(mf-.45)*.75-(gArd.b-.5)*.45); vec3 mc=mix(vec3(.022,.034,.008),vec3(.150,.180,.034),smoothstep(.25,.75,fbm3(vRest*60.)))*mix(.8,1.25,vn3(vRest*4.));
       diffuseColor.rgb*=mix(.72,1.12,gArd.b); float dry=smoothstep(-.2,-.8,vExt.x); { float dl=dot(diffuseColor.rgb,vec3(.3,.5,.2)); diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.30,.275,.245),vec3(.56,.53,.48),clamp(dl*2.6,0.,1.))*mix(.55,1.1,gArd.b)*mix(.8,1.15,mn),dry); } diffuseColor.rgb=mix(diffuseColor.rgb,mc,gMoss);
       gSnow=uSnow*smoothstep(.35,.75,vWN.y+(mn-.5)*.7+(.5-gArd.b)*.3); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.80,.84,.90),gSnow);`,
     alphatest_fragment: '@@ ' + FADE_A, roughnessmap_fragment: 'float roughnessFactor=mix(mix(gArd.g,.98,gMoss),.62,gSnow);',
