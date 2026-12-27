@@ -45,12 +45,12 @@ export const G = {
   uSky: { value: new THREE.Color(.5, .6, .7) }, uGnd: { value: new THREE.Color(.2, .18, .15) },
   uFog: { value: V4(.02, .12, 0, 0) }, uFogCol: { value: new THREE.Color(.6, .65, .7) }, uFogSun: { value: V4(1, .9, .7, .5) },
   uShadow: { value: null }, uShadowM: { value: new THREE.Matrix4() }, uShadowOn: { value: 0 }, uShadowTx: { value: 1 / 2048 },
-  uFade: { value: V4(0, 0, 0, 0) }, uSnow: { value: 0 }, uWet: { value: 0 }, uDapple: { value: 0 },
+  uFade: { value: V4(0, 0, 0, 0) }, uSnow: { value: 0 }, uWet: { value: 0 }, uDapple: { value: 0 }, uFarS: { value: null },
 };
 
 export const GLSL_COMMON = /* glsl */`
 uniform float uTime; uniform vec3 uWind; uniform vec3 uSun; uniform vec3 uSunCol; uniform vec3 uSky; uniform vec3 uGnd;
-uniform vec4 uFog; uniform vec3 uFogCol; uniform vec4 uFogSun; uniform vec4 uFade; uniform float uSnow; uniform float uDapple;
+uniform vec4 uFog; uniform vec3 uFogCol; uniform vec4 uFogSun; uniform vec4 uFade; uniform float uSnow; uniform float uDapple; uniform sampler2D uFarS;
 float h11(float p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);}
 float h12(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
@@ -64,7 +64,8 @@ vec3 qrot(vec4 q,vec3 v){vec3 t=2.*cross(q.xyz,v);return v+q.w*t+cross(q.xyz,t);
 // travelling gust field: what bends the leaves, the fur, the moss and the grass
 vec3 windAt(vec3 p){ vec3 d=uWind; float g=vn2(p.xz*.55-d.xz*uTime*.0-uTime*vec2(.9,.55))*1.1+vn3(p*3.1+vec3(uTime*2.3,uTime*1.1,-uTime*1.7))*.55; return d*g+vec3(vn3(p*5.+uTime*3.1)-.5,vn3(p*5.3-uTime*2.7)-.5,vn3(p*4.7+uTime*2.9+9.)-.5)*length(d)*.55; }
 // light falling through the unseen canopy above: soft moving patches
-float dapple(vec3 p){ if(uDapple<=0.) return 1.; vec2 q=p.xz-uSun.xz/max(uSun.y,.2)*p.y; q+=uWind.xz*.12*sin(uTime*.9+q.x*.4); float n=vn2(q*.55)*.55+vn2(q*1.7+9.)*.30+vn2(q*4.6+3.)*.15; float near=smoothstep(2.,6.,length(p.xz)); return mix(1.,mix(.30,1.22,smoothstep(.42,.62,n)),uDapple*mix(.55,1.,near)); }
+float farShade(vec2 q,float r){ vec2 u=q/72.+.5; vec2 e=smoothstep(vec2(0.),vec2(.04),u)*smoothstep(vec2(1.),vec2(.96),u); return mix(1.,textureLod(uFarS,u,1.3).r,e.x*e.y*mix(.30,.92,smoothstep(1.5,6.,r))); }
+float dapple(vec3 p){ vec2 q=p.xz-uSun.xz/max(uSun.y,.2)*p.y; float r=length(p.xz),fs=farShade(q,r); if(uDapple<=0.) return fs; q+=uWind.xz*.12*sin(uTime*.9+q.x*.4); float n=vn2(q*.55)*.55+vn2(q*1.7+9.)*.30+vn2(q*4.6+3.)*.15; float near=smoothstep(2.,6.,r); return fs*mix(1.,mix(.30,1.22,smoothstep(.42,.62,n)),uDapple*mix(.55,1.,near)); }
 vec3 fogApply(vec3 c,vec3 wp,vec3 cam){ vec3 v=wp-cam; float d=length(v); vec3 r=v/max(d,1e-4); float by=uFog.y*v.y; float od=uFog.x*exp(-uFog.y*max(cam.y,-2.))*max(d-2.2,0.)*(abs(by)>1e-3?(1.-exp(-by))/by:1.); float T=exp(-od); float m=max(dot(r,uSun),0.); vec3 f=uFogCol*(.92+.16*r.y)+uFogSun.rgb*uFogSun.a*(pow(m,5.)*.55+pow(m,28.)*.8); return c*T+f*(1.-T); }
 `;
 export const GLSL_SHADOW = /* glsl */`
