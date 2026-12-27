@@ -134,6 +134,9 @@ export function landing(p) {
     if (tr.broken || p.mode === 'climb' && tr === p.b) continue; const top = T.topOf(tr);
     for (let s = tr.parent ? .3 : .7; s < top; s += .12) { T.axis(tr, s, a); const dx = a.x - o.x, dz = a.z - o.z, h = Math.hypot(dx, dz), r = T.radiusAt(tr, s); if (Math.abs(a.y - o.y - .4) > .5 || h - r > maxD * .85 || h < .25) continue; const w = C.at(a.x, a.y, a.z, sB).w, d = Math.max(0, C.off(a) - r * C.f / Math.max(w, .1)); if (d > .10 && d > own * .9) continue; const sc = d + .03 * h + .04; if (sc < best) { best = sc; R = { b: tr, s, kind: 'trunk', th: Math.atan2(-dz, -dx), d: h, off: d }; } }
   }
-  const P = p.game.pigeon; if (P?.landed) { const q = P.p, dx = q.x - o.x, dy = q.y - o.y, dz = q.z - o.z, h = Math.hypot(dx, dz); if (h < 1.5 * J && dy < .9 * J && dy > -1.6) { const s = C.at(q.x, q.y + .1, q.z, sB), px = s.x - ox, py = s.y - oy, d = Math.hypot(s.x - C.x, s.y - C.y), co = (px * (C.x - ox) + py * (C.y - oy)) / (Math.hypot(px, py) * own + 1e-6); if (s.w > 0 && (d < .14 || d < (R ? R.off : 9) && (d < .28 || co > .77 && own > .1)) && !p.blocked(o, q)) return { prey: true, b: P.b, s: P.s, p: q.clone(), d: h, kind: 'limb', off: d }; } }
+  const P = p.game.pigeon; if (P?.landed) { // on the bird, on the wood beside it, or nearer to it than to any other place
+    const q = P.p, s = C.at(q.x, q.y + .1, q.z, sB), w = s.w, px = s.x - ox, py = s.y - oy, d = Math.hypot(s.x - C.x, s.y - C.y), co = (px * (C.x - ox) + py * (C.y - oy)) / (Math.hypot(px, py) * own + 1e-6), at = d < .14 || p.beside(R);
+    if (w > 0 && (at || d < (R ? R.off : 9) && (d < Math.max(.28, .45 * C.f / w) || co > .77 && own > .1))) { const t = p.prey(at ? 1.8 : 1.5); if (t) { t.off = d; return t; } }
+  }
   if (R) R.p = p.spot(R, V()); return R;
 }

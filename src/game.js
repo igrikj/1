@@ -189,7 +189,9 @@ export class Game {
   relocate() { const P = this.pigeon, T = this.tree, c = T.perch(this.R, this.players.map(p => p.F.p), P.b ? P.p : null); if (!c) return; P.tired = clamp(P.tired + (this.easy ? .13 : .08)); this.goPerch(c.b, c.s); this.emit('fled'); }
   scare(why) { const P = this.pigeon; if (P.mode !== 'perch') return; if (this.host) this.relocate(); else { this.askScare = P.n; this.flyTo({ p: P.p.clone().add(V((Math.random() - .5) * 2, 1.3, (Math.random() - .5) * 2)) }); P.wait = true; } }
   /** the bird's shortest reaction to a leap from here, before luck adds up to LUCK seconds */
-  react(p) { const P = this.pigeon; t1.subVectors(P.p, p.F.p).normalize(); return lerp(.155, .36, P.tired) + clamp(t1.dot(P.fwd)) * .05 - P.alert * .13 + p.crouch * .05 + (this.easy ? .05 : 0) - (p.kind === 'bot' ? .04 : 0); }
+  react(p) { const P = this.pigeon, bot = p.kind === 'bot'; t1.subVectors(P.p, p.F.p); const d = t1.length(), near = .10 * (1 - smooth(.6, 1, d)) + (this.apart(p) ? .09 : 0); t1.divideScalar(d || 1); return lerp(.155, .36, P.tired) + clamp(t1.dot(P.fwd)) * .05 - P.alert * .13 + p.crouch * .05 + (this.easy ? .05 : 0) + (bot ? near * .5 - .04 : near); }
+  /** a cat on other wood: the perch does not tremble under her paws, so the bird learns of her later */
+  apart(p) { return !!p.b && p.b !== this.pigeon.b; }
   /** how likely this pounce is to succeed; the marker shows it */
   odds(p) { const P = this.pigeon, dx = P.p.x - p.F.p.x, dz = P.p.z - p.F.p.z; return clamp((this.react(p) + LUCK + .035 - flight(true, Math.hypot(dx, dz), P.p.y - p.F.p.y)) / LUCK); }
   pounce(p, T) { // a cat has left the branch towards the bird: who is faster?
@@ -219,7 +221,8 @@ export class Game {
   brain(dt) { // hears paws, sees movement; gusts hide both. Every cat has a distance at which the bird has had enough
     const P = this.pigeon; let want = 0, near = 9, loud = 0; const hush = 1 - .28 * clamp(this.wind.gust * 1.3), calm = (this.easy ? .85 : 1) * lerp(1, .78, P.tired);
     for (const p of this.players) {
-      const d = p.F.p.distanceTo(P.p); near = Math.min(near, d); const v = clamp(p.noise, 0, 1.35), R = (.56 + .80 * v) * hush * calm, w = smooth(R * 2.1, R, d); if (w > want) { want = w; loud = v; }
+      const d = p.F.p.distanceTo(P.p); if (d < .40 && p.mode === 'air' && p.air && !p.air.fall && p.kind !== 'remote' && this.pnc?.who !== p && P.alert < .8) return this.pounced(p); /* flying past within reach of a paw */
+      near = Math.min(near, d); const v = clamp(p.noise, 0, 1.35), R = (.56 + .80 * v) * hush * calm * (this.apart(p) ? .75 : 1), w = smooth(R * 2.1, R, d); if (w > want) { want = w; loud = v; }
       if (p.hit > .85 && !p._heard && d < 3 && p.mode === 'limb') { p._heard = true; let r = p.b, q = P.b; while (r.level > 1) r = r.parent; while (q.level > 1) q = q.parent; P.alert += (r === q ? .24 : .08) * lerp(1.2, .6, p.crouch); } if ((p.hit || 0) < .3) p._heard = false;
     }
     P.alert = clamp(P.alert + (want > P.alert ? (want - P.alert) * (3.2 + 7 * loud) * dt : -.16 * dt)); P.twitch = Math.max(0, (P.twitch || 0) - dt * 5); if (P.alert > .72 && !P.twitch && Math.random() < dt * 2.2) { P.twitch = 1; this.fx('flap', P.p, .35); } P.fold = 1 - .34 * Math.sin(P.twitch * Math.PI) - .10 * P.tired;
