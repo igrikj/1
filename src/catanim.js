@@ -161,7 +161,7 @@ export class Rig {
   // ------------------------------------------------------------ temperament: what the cat does when nobody asks
   behaviour(dt, st) {
     const def = this.def, I = this.idle, calm = st.mode === 'surf' && this.still > 1.2 && !st.prey?.near && (st.steep || 0) < .4 && this.crouch < .3 && Math.abs(this.lean) < .35; I.t += dt; let sit = 0, str = 0, groom = 0, jaw = 0, yawn = 0; const flat = (st.r ?? 9) > .045;
-    if ((this.sulk || 0) > 0) { this.sulk -= dt; if (this.still > .25 && st.mode === 'surf' && !st.prey?.near) { const k = { ginger: 'scratch', siamese: 'meow', coon: 'slowblink', british: 'groom' }[this.cat.key]; this.still = 4; I.k = k; I.t = 0; I.d = k === 'meow' ? 1.1 : 3; this.sulk = 0; if (k === 'meow') { this.meow = 1; st.say?.('meow'); } } }
+    if ((this.sulk || 0) > 0) { this.sulk -= dt; if (this.still > .25 && st.mode === 'surf' && !st.prey?.near) { const k = { ginger: 'scratch', siamese: 'meow', coon: 'slowblink', british: 'groom', exotic: 'sitstill', bobtail: 'tailflick', silver: 'meow' }[this.cat.key]; this.still = 4; I.k = k; I.t = 0; I.d = k === 'meow' ? 1.1 : 3; this.sulk = 0; if (k === 'meow') { this.meow = 1; st.say?.('meow'); } } }
     if (!calm) { if (I.k !== 'look') { I.k = 'look'; I.t = 0; I.d = 2; } }
     else if (I.t > I.d) { const l = def.idle; let k = l[Math.floor(Math.random() * l.length)]; if (k === I.k) k = 'look'; I.k = k; I.t = 0; I.d = { look: 2.6, groom: 5.5, meow: 1.1, stretch: 3.0, yawn: 2.2, tilt: 2.2, slowblink: 2.6, chatter: 1.4, tailflick: 2.2, sitstill: 5, scratch: 2.4 }[k] || 2; if (k === 'meow') { this.meow = 1; st.say?.('meow'); } if (k === 'chatter' && st.prey) st.say?.('chatter'); }
     if (st.idle) { if (I.k !== st.idle) { I.k = st.idle; I.t = 0; } I.d = 1e9; }

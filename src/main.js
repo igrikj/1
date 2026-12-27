@@ -60,7 +60,7 @@ const devOK = d => d.startsWith('pad') ? +d.slice(3) < padCount() : !touch.on ||
 function paint() {
   tidy(); const phone = touch.on && !matchMedia('(any-pointer: fine)').matches && !padCount(); if (phone && S.mode === 'split') S.mode = 'solo'; $('mode').querySelector('[data-v=split]').hidden = phone; const c = CATS[S.cat]; $('cat-name').textContent = c.name; $('cat-trait').textContent = `${c.trait} · ${c.breed.toLowerCase()}`; $('cat-bio').textContent = c.bio;
   $('cat-stats').replaceChildren(...Object.entries(c.stars).map(([k, n]) => { const d = document.createElement('div'), t = document.createElement('dt'), v = document.createElement('dd'); t.textContent = k[0].toUpperCase() + k.slice(1); v.setAttribute('aria-label', `${n} из 5`); for (let i = 0; i < 5; i++) { const o = document.createElement('i'); if (i < n) o.className = 'on'; v.append(o); } d.append(t, v); return d; }));
-  radio($('mode'), S.mode, v => { S.mode = v; paint(); }); radio($('bots'), S.bots, v => { S.bots = +v; paint(); }); radio($('hard'), S.hard, v => { S.hard = v; paint(); }); for (const m of ['solo', 'split', 'net']) $('p-' + m).hidden = S.mode !== m;
+  radio($('cats'), S.cat, choose); radio($('mode'), S.mode, v => { S.mode = v; paint(); }); radio($('bots'), S.bots, v => { S.bots = +v; paint(); }); radio($('hard'), S.hard, v => { S.hard = v; paint(); }); for (const m of ['solo', 'split', 'net']) $('p-' + m).hidden = S.mode !== m;
   $('play').textContent = busy ? 'Минутку…' : S.mode === 'net' ? 'Создать комнату' : 'На дерево'; $('play').disabled = busy; $('name').placeholder = c.name; if (document.activeElement !== $('name')) $('name').value = S.name; if (document.activeElement !== $('code')) $('code').value = S.code; seats(); save();
 }
 function seats() {
@@ -70,9 +70,11 @@ function seats() {
 }
 $('add-seat').onclick = () => { const used = S.seats.map(s => s.dev), dev = Object.keys(DEV).sort((a, b) => devOK(b) - devOK(a)).find(d => !used.includes(d)) || 'pad0', key = CAT_KEYS.find(k => !S.seats.some(s => s.key === k)) || 'ginger'; S.seats.push({ key, dev }); paint(); };
 let swapping = null;
-async function turn(d) { // next cat takes the branch
-  S.cat = CAT_KEYS[(CAT_KEYS.indexOf(S.cat) + d + 4) % 4]; paint(); audio.start(); if (swapping) return; swapping = (async () => { try { while (sitter && sitter.key !== S.cat && state === 'menu') { const key = S.cat, b = sitter.b, s = sitter.s, dir = sitter.dir; await A.cat(key); await prepare(key, game.q); await game.recast(sitter, key); Object.assign(sitter, { b, s, mode: 'limb', dir, x: 0, xv: 0, v: 0 }); sitter.anchors(1); game.fx('land', sitter.F.p, .4, sitter); game.fx('rustle', sitter.F.p, .5); setTimeout(() => state === 'menu' && audio.play('meow', sitter.F.p, .8, CATS[key].voice), 350); } } finally { swapping = null; } })();
+const turn = d => choose(CAT_KEYS[(CAT_KEYS.indexOf(S.cat) + d + CAT_KEYS.length) % CAT_KEYS.length]);
+async function choose(k) { // the chosen cat takes the branch
+  if (k === S.cat) return; S.cat = k; paint(); audio.start(); if (swapping) return; swapping = (async () => { try { while (sitter && sitter.key !== S.cat && state === 'menu') { const key = S.cat, b = sitter.b, s = sitter.s, dir = sitter.dir; await A.cat(key); await prepare(key, game.q); await game.recast(sitter, key); Object.assign(sitter, { b, s, mode: 'limb', dir, x: 0, xv: 0, v: 0 }); sitter.anchors(1); game.fx('land', sitter.F.p, .4, sitter); game.fx('rustle', sitter.F.p, .5); setTimeout(() => state === 'menu' && audio.play('meow', sitter.F.p, .8, CATS[key].voice), 350); } } finally { swapping = null; } })();
 }
+$('cats').append(...CAT_KEYS.map(k => { const b = document.createElement('button'); b.type = 'button'; b.dataset.v = k; b.setAttribute('role', 'radio'); b.setAttribute('aria-label', CATS[k].name); b.title = CATS[k].name; return b; }));
 $('prev').onclick = () => turn(-1); $('next').onclick = () => turn(1);
 $('name').oninput = e => { S.name = cleanName(e.target.value); save(); }; $('code').oninput = e => { S.code = cleanCode(e.target.value); save(); }; $('code').onkeydown = e => { if (e.key === 'Enter') $('join').click(); };
 $('join').onclick = () => { if (S.code.length < 3) return note('Введи код, который прислал друг.', true); start({ mode: 'net', code: S.code, join: true }); };
@@ -104,7 +106,7 @@ async function start(o) {
       sync = new Sync(game, link, me, { level: (l, s) => level(l, s || seedNow()), over: () => results(), full: () => { toMenu(); note('В этой комнате уже четыре кошки.', true); }, lost: () => toast('Связь пропала — играешь без друзей'), people: (p, on) => { toast(on ? `На дереве ${p.name}` : `Кошка ушла: ${p.name}`); tag(); } });
       try { history.replaceState(null, '', '#room-' + o.code); } catch { } $('room-tag').hidden = false; tag();
     } else {
-      $('room-tag').hidden = true; if (o.mode === 'solo') { const p = await game.addPlayer({ key: S.cat, name: S.name || CATS[S.cat].name, kind: 'local', id: 'p0', slot: 0 }); game.addView(p, 'all'); const rest = CAT_KEYS.filter(k => k !== S.cat); for (let i = 0; i < S.bots; i++) await game.addPlayer({ key: rest[i], name: CATS[rest[i]].name, kind: 'bot', id: 'b' + i, slot: i + 1, skill: game.easy ? .45 + .1 * i : .85 + .05 * i }); }
+      $('room-tag').hidden = true; if (o.mode === 'solo') { const p = await game.addPlayer({ key: S.cat, name: S.name || CATS[S.cat].name, kind: 'local', id: 'p0', slot: 0 }); game.addView(p, 'all'); const rest = o.pals?.length ? o.pals : CAT_KEYS.filter(k => k !== S.cat).map(k => [Math.random(), k]).sort((a, b) => a[0] - b[0]).map(x => x[1]).slice(0, 3); if (run) run.pals = rest; for (let i = 0; i < S.bots; i++) await game.addPlayer({ key: rest[i], name: CATS[rest[i]].name, kind: 'bot', id: 'b' + i, slot: i + 1, skill: game.easy ? .45 + .1 * i : .85 + .05 * i }); }
       else for (const [i, s] of S.seats.entries()) { const twin = S.seats.filter((q, j) => j < i && q.key === s.key).length, p = await game.addPlayer({ key: s.key, name: CATS[s.key].name + (twin ? ' ' + (twin + 1) : ''), kind: 'local', id: 'p' + i, slot: i }); game.addView(p, s.dev); }
       if (o.f) for (const p of game.players) p.feathers = o.f[p.id] || 0; await level(o.level || 1, o.seed || seedNow());
     }
@@ -197,7 +199,7 @@ async function boot(old) {
     await Promise.all([game.init(), A.cat(S.cat), document.fonts.load('700 20px Unbounded', 'Кот'), document.fonts.load('600 16px Onest', 'Кот')]); addEventListener('resize', resize); requestAnimationFrame(frame); resize(); await toMenu(); resize();
     while (shown < 3) await wait(30); document.body.classList.remove('loading');
     if (old?.run) { if (old.run.mode === 'net') await start({ mode: 'net', code: cleanCode(old.run.code) }); else { S.mode = old.run.mode; await start(old.run); pause(); } }
-    for (const k of CAT_KEYS) { await wait(900); if (state === 'menu') { await A.cat(k); await prepare(k, game.q); } }
+    for (const n = CAT_KEYS.length, i0 = CAT_KEYS.indexOf(S.cat), l = [1, -1, 2, -2, 3, -3]; l.length;) { const k = CAT_KEYS[(i0 + l.shift() + n) % n]; await wait(900); if (state === 'menu') { await A.cat(k); await prepare(k, game.q); } }
   } catch (e) { console.error(e); document.body.classList.add('loading'); $('load-text').textContent = /webgl/i.test(e.message || '') ? 'Браузеру не хватает WebGL 2. Обнови его или включи аппаратное ускорение.' : 'Не загрузилось: ' + (e.message || e) + '. Обнови страницу.'; }
 }
 if (/[?&]debug\b/.test(location.search)) window.__cats = { get game() { return game; }, get sync() { return sync; }, get state() { return state; }, S, start, level, toMenu, pace };

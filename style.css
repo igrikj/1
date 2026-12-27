@@ -33,6 +33,18 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .pick button { width: 48px; height: 48px; flex: none; border-radius: 50%; background: rgba(27, 17, 11, .55); display: grid; place-items: center; }
 .pick button:first-child { order: 2; } .pick button:last-child { order: 3; }
 .pick button:hover { background: var(--milk); color: var(--bark); }
+#cats { display: flex; gap: 6px; margin: 12px 0 2px -6px; }
+#cats button { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; }
+#cats button::before { content: ''; width: 26px; height: 26px; border-radius: 50%; background: var(--coat); box-shadow: 0 0 0 2px rgba(27, 17, 11, .55), inset 0 -3px 6px rgba(27, 17, 11, .25); transition: transform .18s, box-shadow .18s; }
+#cats button:hover::before { transform: scale(1.15); }
+#cats button[aria-checked=true]::before { transform: scale(1.15); box-shadow: 0 0 0 2px rgba(27, 17, 11, .7), 0 0 0 5px var(--milk); }
+#cats [data-v=ginger] { --coat: repeating-linear-gradient(100deg, #e08a3e 0 5px, #b85c1e 5px 8px); }
+#cats [data-v=siamese] { --coat: radial-gradient(circle at 50% 62%, #33241d 0 34%, #d8c3a0 62%); }
+#cats [data-v=coon] { --coat: repeating-linear-gradient(95deg, #8d7254 0 4px, #33271e 4px 8px); }
+#cats [data-v=british] { --coat: radial-gradient(circle at 40% 32%, #9aa3b2, #626a78); }
+#cats [data-v=exotic] { --coat: conic-gradient(from 200deg, #f4ece0 0 45%, #cf8646 45% 68%, #38302d 68% 80%, #7d6a58 80% 92%, #f4ece0 92%); }
+#cats [data-v=bobtail] { --coat: linear-gradient(0deg, #f4ece0 0 28%, transparent 28%), repeating-linear-gradient(80deg, #b98a57 0 5px, #4a3322 5px 8px); }
+#cats [data-v=silver] { --coat: radial-gradient(circle at 50% 78%, #fbfbf9 0 38%, #a9adb3 92%); }
 #cat-trait { font-weight: 700; font-size: 18px; margin-top: 10px; }
 #cat-bio { color: var(--dim); max-width: 44ch; margin-top: 2px; }
 #cat-stats { display: grid; grid-template-columns: repeat(4, auto); justify-content: start; gap: 2px 26px; margin: 14px 0 0; }
@@ -130,13 +142,13 @@ body:not(.loading) #load { opacity: 0; pointer-events: none; }
   #menu > h1 { font-size: 20px; }
   #how { grid-column: 1; grid-row: 3; gap: 10px; max-height: 52vh; align-self: end; }
   .pick { justify-content: space-between; } .pick button:first-child { order: 0; } .pick h2 { min-width: 0; font-size: 36px; text-align: center; }
-  #who { max-width: none; text-align: center; } #cat-trait { margin-top: 4px; } #cat-bio { font-size: 15px; margin-inline: auto; }
+  #who { max-width: none; text-align: center; } #cats { justify-content: center; gap: 0; margin: 4px 0 0; } #cat-trait { margin-top: 4px; } #cat-bio { font-size: 15px; margin-inline: auto; }
   #cat-stats { justify-content: space-between; gap: 2px 8px; margin-top: 10px; } #cat-stats dt { font-size: 13px; } #cat-stats i { width: 8px; height: 8px; }
   .foot { margin-top: -6px; } #play { min-height: 58px; }
   #tip, #tip.up { top: calc(var(--st) + 122px); bottom: auto; font-size: 15px; } #toast { top: calc(var(--st) + 196px); }
 }
 @media (max-height: 520px) and (orientation: landscape) {
-  #menu { grid-template-columns: minmax(0, 1fr) minmax(290px, 340px); gap: 0 16px; background: linear-gradient(270deg, rgba(27, 17, 11, .90) 0, rgba(27, 17, 11, .80) calc(290px + var(--sr)), rgba(27, 17, 11, 0) calc(400px + var(--sr))), linear-gradient(0deg, rgba(27, 17, 11, .70), rgba(27, 17, 11, 0) 50%); } #how { gap: 8px; } #cat-bio { font-size: 13px; line-height: 1.3; max-width: 21em; text-wrap: balance; } .pick h2 { font-size: 32px; min-width: 5.95em; } #cat-stats { margin-top: 6px; gap: 2px 14px; }
+  #menu { grid-template-columns: minmax(0, 1fr) minmax(290px, 340px); gap: 0 16px; background: linear-gradient(270deg, rgba(27, 17, 11, .90) 0, rgba(27, 17, 11, .80) calc(290px + var(--sr)), rgba(27, 17, 11, 0) calc(400px + var(--sr))), linear-gradient(0deg, rgba(27, 17, 11, .70), rgba(27, 17, 11, 0) 50%); } #how { gap: 8px; } #cat-bio { font-size: 13px; line-height: 1.3; max-width: 21em; text-wrap: balance; } .pick h2 { font-size: 32px; min-width: 5.95em; } #cats { gap: 0; margin: 2px 0 0 -8px; } #cats button { width: 40px; height: 40px; } #cat-stats { margin-top: 6px; gap: 2px 14px; }
   .seg button, .seg.small button { min-height: 38px; } .line { min-height: 40px; } #play { min-height: 50px; } .foot .link { min-height: 34px; }
   #tip, #tip.up { font-size: 14px; padding: 6px 14px; top: calc(var(--st) + 56px); bottom: auto; max-width: max(300px, calc(100% - 420px)); }
   dialog { padding: 18px; } dialog[open] { gap: 10px; }

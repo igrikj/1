@@ -11,6 +11,9 @@ BREEDS = {
  'siamese': dict(coat='sleek',drop=.90,scale=.98,smile=(.13,.06),bodyW=.66,bodyLen=1.05,belly=.86,leg=1.15,legT=.80,headS=1.60,headW=.88,cheek=.72,muzzle=.86,muzW=.78,ear=1.30,earOut=.50,earW=1.20,tail=1.14,tailT=.78,neck=.84,neckL=1.5,eye=.86,top=.74,brow=.04),
  'coon':    dict(coat='long',drop=.98,scale=1.13,bodyW=.86,bodyLen=1.10,belly=1.0,leg=1.05,legT=1.08,smile=(.17,.15),headS=1.70,headW=.97,cheek=.95,muzzle=.86,muzW=1.28,ear=1.30,earOut=.02,earW=1.10,tail=1.18,tailT=.95,neck=1.05,neckL=1.2,eye=.82,top=.74,brow=.10),
  'british': dict(coat='plush',drop=.74,scale=1.04,smile=(.10,-.09),bodyW=1.04,bodyLen=.94,belly=1.36,leg=.92,legT=1.02,headS=1.84,headW=1.07,cheek=1.32,muzzle=.40,muzW=1.18,ear=.92,earOut=.44,earW=1.06,tail=.90,tailT=1.12,neck=1.26,neckL=.6,eye=.90,top=.74,brow=-.06),
+ 'exotic':  dict(coat='teddy',flat=1,low=-.024,drop=.08,scale=.98,smile=(.26,-.40),bodyW=1.06,bodyLen=.88,belly=1.42,leg=.82,legT=1.14,headS=1.92,headW=1.10,cheek=1.30,muzzle=.14,muzW=1.18,ear=.72,earX=1.13,earOut=.28,earF=.35,earW=1.0,tail=.74,tailT=1.25,neck=1.32,neckL=.5,eye=.80,eyeY=-.30,top=.74,brow=-.04),
+ 'bobtail': dict(coat='semi',drop=1.02,scale=1.07,smile=(.18,.12),bodyW=1.02,bodyLen=.99,belly=1.25,leg=1.0,legT=1.10,headS=1.74,headW=1.02,cheek=1.16,muzzle=.60,muzW=1.24,ear=1.10,earOut=.10,earW=.98,tail=.30,tailT=1.05,neck=1.12,neckL=1.05,eyeX=.88,eye=.77,top=.74,brow=.08),
+ 'silver':  dict(coat='velvet',drop=.70,scale=.99,smile=(.12,.04),bodyW=1.0,bodyLen=.95,belly=1.22,leg=.94,legT=.98,headS=1.90,headW=1.05,cheek=1.28,muzzle=.36,muzW=1.12,ear=.90,earX=1.06,earOut=.42,earW=1.04,tail=.96,tailT=1.10,neck=1.14,neckL=.7,eyeX=.95,eye=.90,top=.74,brow=-.05),
 }
 
 def V(*a): return np.array(a, np.float64)
@@ -78,7 +81,7 @@ for s in 'LR':
 def main():
     import bpy, os
     breed,out=sys.argv[1],sys.argv[2]; vox=(float(sys.argv[3]) if len(sys.argv)>3 else 1.0)/1000
-    B=BREEDS[breed]; S2.SMILE[:]=B.get('smile',(.21,.20)); F,J=build_field(B,vox); lip=S2.lip
+    B=BREEDS[breed]; S2.SMILE[:]=B.get('smile',(.21,.20)); S2.LOW[0]=B.get('low',0.); F,J=build_field(B,vox); lip=S2.lip
     d=F.d
     # mirror x: weld on the plane by building the full field instead
     k=int(round((0-F.lo[0])/vox)); half=d[k:]; full=np.concatenate([half[:0:-1],half],0)

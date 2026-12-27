@@ -77,6 +77,7 @@ def head(F,B,J):
     F.ell(P(0,.86+br,.88),R(2.02*W,1.36,1.40),.014)                                     # forehead
     F.ell(P(1.66*W,-.84,.02),R(1.42*ck,1.46*ck,1.70),.018,rot('y',-10))                 # jowls
     F.cone(P(1.55*W,-.25,1.10),P(1.75*W,-.65,.30),.90*c,1.0*c,.012)                       # cheekbone
+    if B.get('flat'): return flat(F,B,J,P,R)
     # muzzle
     F.cone(P(0,1.05,1.50),P(0,.02-md,zt-.46),.74*c,.50*c,.011)                           # bridge
     F.cone(P(0,-.55,1.55),P(0,-.62-md,zt-1.02),1.42*c,.80*c*mw,.016)
@@ -91,7 +92,26 @@ def head(F,B,J):
     F.ell(e['c'],V(1,1,1)*e['r']*1.105,.0095)
     F.cone(e['c']+V(-.55*e['r'],1.06*e['r'],.18*e['r']),e['c']+V(.75*e['r'],1.02*e['r'],-.22*e['r']),.34*c,.30*c,.012)      # brow
     F.cone(P(0,1.0,1.85),P(0,-.25-md*.3,zt-.95),.66*c*min(1,W)**2.4,.56*c*min(1,W)**2.4,.012)                          # the bridge stays broad between the eyes
-    ear(F,B,J)
+    ear(F,B,J); mouth(F,B,J)
+
+def flat(F,B,J,P,R):
+    """the face of an exotic: the nose is a button between the eyes under a deep stop, the pads and the chin stand as far forward as it does"""
+    o,c,zt,md=frame(B,J);W=B['headW'];mw=B['muzW'];e=eye(B,J)
+    F.ell(P(1.45*W,-1.30,1.10),R(1.25,1.0,1.15),.016)                                    # full cheeks under the eyes
+    F.cone(P(0,-1.0,1.0),P(0,-.85-md,zt-1.15),1.55*c,1.05*c,.016)
+    F.ell(e['c']+e['f']*e['r']*1.15,V(1.16,1.02,.80)*e['r'],.0130,sub=True); F.ell(e['c'],V(1,1,1)*e['r']*1.105,.0080)      # shallow sockets, big round globes
+    F.cone(e['c']+V(-.60*e['r'],1.02*e['r'],.10*e['r']),e['c']+V(.75*e['r'],.98*e['r'],-.25*e['r']),.36*c,.32*c,.010)
+    F.cone(P(0,.9,1.75),P(0,.05-md,zt-.72),.62*c,.42*c,.010)                             # short bridge
+    F.ell(P(.60*mw,-.60-md,zt-.68),R(.70*mw,.55,.80),.0060,rot('y',-16))                 # pads, wide and puffy, hanging at the corners
+    F.ell(P(.88*mw,-1.02-md,zt-1.02),R(.50*mw,.56,.72),.0070,rot('y',-22))
+    F.ell(P(0,-1.30-md,zt-.92),R(.46*mw,.44,.70),.0060)                                 # a strong chin
+    F.cone(P(1.15*W,-1.9,.6),P(.30,-1.45-md,zt-1.40),.80*c,.55*c,.014)
+    F.ell(P(0,.40-md,zt+.12),R(.62,.20,.42),.0075,sub=True)                              # the stop
+    F.ell(P(0,.02-md,zt-.12),R(.44,.24,.34),.0036); F.ell(P(.24,-.05-md,zt-.05),R(.15,.13,.18),.0018)
+    ear(F,B,J); mouth(F,B,J)
+
+def mouth(F,B,J):
+    o,c,zt,md=frame(B,J);mw=B['muzW'];P=lambda x,y,z:o+V(x,y,z)*c;R=lambda x,y,z:V(x,y,z)*c
     # mouth: a fine line with a turned up corner
     sl,X,Y,Z=F.box(P(0,-.95-md,zt-1.0),P(1.5,-.95-md,zt),.012); x=X/c; z=(Z-o[2])/c; y=(Y-o[1])/c
     d=np.maximum(np.maximum(np.abs(y-lip(x,z,zt,md))*c-.00038,(x-1.06*mw)*c),(zt-1.9-z)*c); F.sub(sl,d,.0010)
@@ -102,12 +122,12 @@ def head(F,B,J):
 
 def eye(B,J):
     o,c,zt,md=frame(B,J);W=B['headW'];r=.92*c*B['eye'];a=math.radians(17);f=V(math.sin(a),.06,math.cos(a));f/=np.linalg.norm(f);s=np.cross(V(0,1,0),f);s/=np.linalg.norm(s);u=np.cross(f,s)
-    p=o+V(1.42*W**.8,.30+B.get('eyeY',0),2.20)*c-f*r*.86
+    p=o+V(1.42*W**.8*B.get('eyeX',1.),.30+B.get('eyeY',0),2.20)*c-f*r*.86
     return dict(c=p,r=r,f=f,M=np.array([s,u,f]))
 
 def ear_frame(B,J):
     o,c,_,_=frame(B,J);W=B['headW'];s=B['ear'];ou=B['earOut']
-    base=o+V(1.66*W,1.44,-.50)*c; tip=o+V(1.66*W+1.10+.9*ou,1.44+2.80*s-.5*ou,-.80)*c
+    ex=B.get('earX',1.)*1.66*W; base=o+V(ex,1.44,-.50)*c; tip=o+V(ex+1.10*B.get('earT',1.)+.9*ou,1.44+2.80*s-.5*ou,-.80+B.get('earF',0))*c
     a=tip-base;L=np.linalg.norm(a);a/=L;f=V(.42+.3*ou,0,1.);f-=a*(f@a);f/=np.linalg.norm(f);sd=np.cross(a,f)
     return base,a,f,sd,L,c
 def ear_wd(B,c): return 1.50*c*B['ear']**.6*B['earW']
@@ -132,7 +152,8 @@ def build(F,B,J):
 
 # ---- skin: a leg pulls only what lies close to its own bone, the belly and the flank hang on the spine
 REACH=dict(scap=(.030,.056),humer=(.024,.044),radius=(.019,.032),mcarp=(.018,.030),ftoe=(.022,.035),femur=(.046,.078),tibia=(.024,.042),mtars=(.017,.029),htoe=(.022,.035))
-def trunk(co): t=np.clip((co[:,1]-.078)/.024,0,1); return t*t*(3-2*t)      # 0 on the free legs, 1 on the body
+LOW=[0.]   # short legs: the belly hangs this much lower
+def trunk(co): t=np.clip((co[:,1]-.078-LOW[0])/.024,0,1); return t*t*(3-2*t)      # 0 on the free legs, 1 on the body
 def midline(co,bi,n):
     """no leg reaches across the middle of the belly or the chest, the lower leg does not even come near"""
     ss=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1)); M=np.ones((len(co),n))
@@ -146,7 +167,7 @@ def limit(Wt,co,H,T,bi,segd,hm):
             i=bi[k+s]; W[:,i]*=ss(b,a,segd(co,H[i],T[i]))
     sp=[bi[k] for k in ('hips','spine1','spine2','spine3','chest','neck1')]; D=np.stack([segd(co*V(0,0,1),H[i]*V(0,0,1),T[i]*V(0,0,1)) for i in sp],1); G=np.exp(-(D/.022)**2)+1e-9; G/=G.sum(1,keepdims=True)
     for s in 'LR': e=H[bi['radius'+s]]; W[:,bi['radius'+s]]*=ss(.012,-.008,co[:,1]-e[1])                    # the forearm starts at the elbow: the chest beside it stays put
-    W*=midline(co,bi,W.shape[1]); lost=np.maximum(1-W.sum(1),0)*(1-hm)*trunk(co); W[:,sp]+=lost[:,None]*G; W/=W.sum(1,keepdims=True)
+    W*=midline(co,bi,W.shape[1]); lost=np.maximum(1-W.sum(1),0)*(1-hm)*trunk(co); W[:,sp]+=lost[:,None]*G; W+=(W.sum(1,keepdims=True)<1e-5)*Wt; W/=W.sum(1,keepdims=True)
     t0,t1=H[bi['tail0']],T[bi['tail9']]; u=(t0[2]-co[:,2])/(t0[2]-t1[2])*10; k=ss(.1,.9,u)*ss(.14,.17,co[:,1])*(1-hm); R=np.zeros_like(W)                 # the tail: each ring between its two neighbours
     for i in range(10): h=1-np.abs(np.clip(u,.5,9.5)-i-.5); R[:,bi[f'tail{i}']]=np.clip(h,0,1)
     return W*(1-k)[:,None]+R/np.maximum(R.sum(1,keepdims=True),1e-6)*k[:,None]
@@ -172,10 +193,13 @@ def groom(co,nr,q,J,B,hm,mask,Wt,bi,ed):
     tang=lambda d:(lambda t:t/(np.linalg.norm(t,axis=1,keepdims=True)+1e-6))(d-nr*(d*nr).sum(1,keepdims=True)); d=tang(d); N=len(co); deg=np.maximum(np.bincount(ed.ravel(),minlength=N),1)[:,None]
     for _ in range(14): S=np.zeros_like(d); np.add.at(S,ed[:,0],d[ed[:,1]]); np.add.at(S,ed[:,1],d[ed[:,0]]); d=tang(d*.4+S/deg*.6)
     for _ in range(5): S=np.zeros(N); np.add.at(S,ed[:,0],L[ed[:,1]]); np.add.at(S,ed[:,1],L[ed[:,0]]); L=np.where((mask==0)&(L>0),L*.5+S/deg[:,0]*.5,L)
-    lay=np.full(N,f['lay']); lay=mix(lay,.95,hm*ss(3.8,2.2,dn)); lay=mix(lay,f['lay']-.10,np.clip(chest+hm*ss(1.3,2.7,np.abs(q[:,0]))*ss(.4,-.8,q[:,1]),0,1)); lay=mix(lay,.72,tw); lay=np.where((tw>.5)&(tu>.96)&(nr[:,2]<-.6),.10,lay); lay=mix(lay,.88,lw)
+    lay=np.full(N,f['lay']); lay=mix(lay,.95,hm*ss(3.8,2.2,dn)); lay=mix(lay,f['lay']-.10,np.clip(chest+hm*ss(1.3,2.7,np.abs(q[:,0]))*ss(.4,-.8,q[:,1]),0,1)); lay=mix(lay,f.get('tl',.72),tw); lay=np.where((tw>.5)&(tu>.96)&(nr[:,2]<-.6),.10,lay); lay=mix(lay,.88,lw)
     return L/1000,d,lay
 COATS={ # millimetres
  'short': dict(body=12,belly=16,chest=16,leg=7.5,breech=15,paw=2.6,nose=2.0,face=5.2,crown=6.5,cheek=13.5,ear=2.2,tail=10.5,lay=.84),
  'sleek': dict(body=8.5,belly=10,chest=10.5,leg=5.0,breech=8,paw=2.2,nose=1.8,face=3.6,crown=4.6,cheek=6.0,ear=1.3,tail=7.0,lay=.89),
  'plush': dict(body=14,belly=16,chest=17,leg=7.0,breech=12,paw=2.6,nose=2.3,face=6.2,crown=7.5,cheek=16,ear=2.0,tail=12,lay=.62),
+ 'teddy': dict(body=17,belly=19,chest=21,leg=8.5,breech=15,paw=3.0,nose=2.0,face=6.6,crown=8.5,cheek=18,ear=2.4,tail=19,lay=.58),
+ 'velvet':dict(body=13,belly=15,chest=16,leg=7.0,breech=12,paw=2.6,nose=2.2,face=5.8,crown=7.0,cheek=14.5,ear=2.0,tail=12,lay=.66),
+ 'semi':  dict(body=27,belly=38,chest=44,ruff=38,leg=11,breech=42,paw=5.0,nose=2.3,face=6.4,crown=9.0,cheek=26,ear=3.0,tail=48,lay=.76,tl=.42),
  'long':  dict(body=34,belly=50,chest=56,ruff=46,leg=14,breech=52,paw=6.5,nose=2.4,face=7.0,crown=11,cheek=32,ear=3.4,tail=58,lay=.78)}
