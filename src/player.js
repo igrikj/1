@@ -35,8 +35,8 @@ export class Player {
   }
   /** On the ground the lens turns to the bird by itself. A held key keeps its direction through that (it only creeps after the picture), otherwise the cat would circle for ever; and the trunk gently draws in whoever runs at it. */
   heading(mx, my, ml, dt) {
-    const c = this.camYaw; if (ml < .3) { this.gref = null; return c; } const a = Math.atan2(-mx, my); if (this.gref == null || this.camHand || Math.abs(angDiff(this.gin, a)) > .45) { this.gref = c; this.gin = a; } else this.gref += clamp(angDiff(this.gref, c), -.45 * dt, .45 * dt);
-    const T = this.tree; T.axis(T.trunk, .55, a5); const dx = a5.x - this.p.x, dz = a5.z - this.p.z, d = Math.hypot(dx, dz), o = angDiff(this.gref + a, Math.atan2(dx, dz)); return this.gref + (d < 4.5 ? o * smooth(1.0, .72, Math.abs(o)) : 0);
+    const c = this.camYaw; if (ml < .3) { this.gref = null; return c; } const a = Math.atan2(-mx, my); if (this.gref == null || this.camHand || Math.abs(angDiff(this.gin, a)) > .45) { this.gref = c; this.gin = a; } else { const e = angDiff(this.gref, c), r = (.45 + 3.2 * smooth(.9, 1.6, Math.abs(e))) * dt; this.gref += clamp(e, -r, r); } // never keeps running at the lens once the view has swung round
+    const T = this.tree; T.axis(T.trunk, .55, a5); const dx = a5.x - this.p.x, dz = a5.z - this.p.z, d = Math.hypot(dx, dz), o = angDiff(this.gref + a, Math.atan2(dx, dz)); const near = my > .5 ? .8 * smooth(2.6, 1.4, d) : 0; return this.gref + (d < 4.5 ? o * smooth(1.0 + near, .72 + near, Math.abs(o)) : 0);
   }
   /** On a limb the keys mean along and across it, whatever the exact angle of the camera; swings the camera makes on its own do not count, and what a held key means does not change while it is held. */
   steer(ml) {

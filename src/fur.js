@@ -76,8 +76,8 @@ const COATS = {
 `,
   // blue: one colour, frosted at the tips, with the ghost of a tabby on the brow
   british: /* glsl */`${FACEMARK}
-  vec3 c=mix(vec3(.082,.080,.084),vec3(.132,.128,.131),smoothstep(.4,2.2,ang+n2*1.6)); c=mix(c,vec3(.108,.105,.109),head); float ghost=max(smoothstep(.0,.6,m)*.8,min(line,1.)*.5)*head; c*=1.-.16*ghost; float pad=smoothstep(1.35,.75,length((q-vec3(0.,-uMD-.62,uHS.y-.35))*vec3(.92/uHS.w,1.05,.62))+n1*.4)*head; c=mix(c,vec3(.152,.148,.151),pad*.8+.5*head*smoothstep(-1.5,-2.2,q.y)); c=mix(c,vec3(.148,.144,.147),(1.-head)*smoothstep(.060,.105,b.z)*smoothstep(1.2,2.1,ang)*.7);
-  c=mix(c,vec3(.074,.072,.077),smoothstep(.70,.25,hx)*smoothstep(.9,.0,q.y)*smoothstep(uHS.y-1.9,uHS.y-.9,q.z)*head*.45); c*=1.+n2*.16+n1*.14; white=.30; float lt=smoothstep(.22,.04,eyeGap(p)+n1*.2)*head; c=mix(c,vec3(.060,.060,.068),lt*.45); return mix(c,LIP,smoothstep(.080,.025,lipLine(p))*.75*head);
+  vec3 c=mix(vec3(.100,.098,.102),vec3(.161,.156,.160),smoothstep(.4,2.2,ang+n2*1.6)); c=mix(c,vec3(.132,.128,.133),head); float ghost=max(smoothstep(.0,.6,m)*.8,min(line,1.)*.5)*head; c*=1.-.16*ghost; float pad=smoothstep(1.35,.75,length((q-vec3(0.,-uMD-.62,uHS.y-.35))*vec3(.92/uHS.w,1.05,.62))+n1*.4)*head; c=mix(c,vec3(.185,.181,.184),pad*.8+.5*head*smoothstep(-1.5,-2.2,q.y)); c=mix(c,vec3(.181,.176,.179),(1.-head)*smoothstep(.060,.105,b.z)*smoothstep(1.2,2.1,ang)*.7);
+  c=mix(c,vec3(.090,.088,.094),smoothstep(.70,.25,hx)*smoothstep(.9,.0,q.y)*smoothstep(uHS.y-1.9,uHS.y-.9,q.z)*head*.45); c*=1.+n2*.16+n1*.14; white=.30; float lt=smoothstep(.22,.04,eyeGap(p)+n1*.2)*head; c=mix(c,vec3(.060,.060,.068),lt*.45); return mix(c,LIP,smoothstep(.080,.025,lipLine(p))*.75*head);
 `,
 };
 const PAINT = key => DRAW.replace('// @consts', consts(BREED[key])) + START + COATS[key] + '}\nvec3 coat(vec3 p,float r,out float under){ under=.7; return FACE; }\n';
