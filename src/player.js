@@ -25,13 +25,18 @@ export class Player {
   // ------------------------------------------------------------ simulation
   update(dt) {
     const I = this.in, g = this.game; this.t += dt; this.cool = Math.max(0, this.cool - dt); this.stun = Math.max(0, this.stun - dt); const cr = I.crouch ? 1 : 0; this.crouch = damp(this.crouch, cr, 9, dt); let mx = I.x, my = I.y; const ml = Math.hypot(mx, my); if (ml > 1) { mx /= ml; my /= ml; } if (this.stun > 0) { mx = my = 0; } else if (this.coil) { mx *= .35; my *= .35; }
-    const cw = this.mode === 'limb' && this.kind === 'local' && this.b ? this.steer(ml) : this.camYaw, sy = Math.sin(cw), cy = Math.cos(cw); this.want = b1.set(sy * my - cy * mx, 0, cy * my + sy * mx); this.mx = mx; this.my = my; this.mag = Math.min(1, ml) * (this.stun > 0 ? 0 : 1); // camera looks along (sin,cos); right = (-cos, sin)
+    const cw = this.kind !== 'local' ? this.camYaw : this.mode === 'limb' && this.b ? this.steer(ml) : this.mode === 'ground' ? this.heading(mx, my, ml, dt) : this.camYaw, sy = Math.sin(cw), cy = Math.cos(cw); this.want = b1.set(sy * my - cy * mx, 0, cy * my + sy * mx); this.mx = mx; this.my = my; this.mag = Math.min(1, ml) * (this.stun > 0 ? 0 : 1); // camera looks along (sin,cos); right = (-cos, sin)
     if (I.meow && !this.wasMeow) { this.st.meow = true; this.fx('meow'); } else this.st.meow = false; this.wasMeow = I.meow; const J = I.jump && !this.wasJump; this.wasJump = I.jump; this.pressed = J; const C = I.claw && !this.wasClaw; this.wasClaw = I.claw; if (C) this.clawT = this.t;
     this.tgtT -= dt; if (this.tgtT < 0 && this.kind === 'local') { this.tgtT = .09; this.target = this.mode === 'air' ? null : this.findTarget(); }
     this[STEP[this.mode]](dt); this.fear = damp(this.fear, this.mode === 'air' && this.air?.fall ? 1 : this.mode === 'hang' ? .7 : clamp(Math.abs(this.x) * 1.1 - .35) + clamp(this.strain - .55) * 1.6, 7, dt); this.noise = damp(this.noise, Math.abs(this.v) * (1 - .72 * this.crouch) / this.def.stealth + (this.mode === 'air' ? .8 : 0), 5, dt);
     if (J && this.stun <= 0 && this.cool <= 0 && this.mode !== 'air') { if (this.mode === 'hang') this.hang.pull = true; else if (!this.coil) { this.aimed = this.target; this.coil = this.mode === 'ground' && this.v > 1.4 ? .075 : this.mode === 'climb' ? .10 : .135; this.fx('scratch', null, .22); } }
     if (this.coil) { if (this.mode === 'air' || this.mode === 'hang') this.coil = 0; else if ((this.coil -= dt) <= 0) { this.coil = 0; this.jump(); } } // haunches load first, then the leap
     this.weigh(dt); this.anchors(dt);
+  }
+  /** On the ground the lens turns to the bird by itself. A held key keeps its direction through that (it only creeps after the picture), otherwise the cat would circle for ever; and the trunk gently draws in whoever runs at it. */
+  heading(mx, my, ml, dt) {
+    const c = this.camYaw; if (ml < .3) { this.gref = null; return c; } const a = Math.atan2(-mx, my); if (this.gref == null || this.camHand || Math.abs(angDiff(this.gin, a)) > .45) { this.gref = c; this.gin = a; } else this.gref += clamp(angDiff(this.gref, c), -.45 * dt, .45 * dt);
+    const T = this.tree; T.axis(T.trunk, .55, a5); const dx = a5.x - this.p.x, dz = a5.z - this.p.z, d = Math.hypot(dx, dz), o = angDiff(this.gref + a, Math.atan2(dx, dz)); return this.gref + (d < 4.5 ? o * smooth(1.0, .72, Math.abs(o)) : 0);
   }
   /** On a limb the keys mean along and across it, whatever the exact angle of the camera; swings the camera makes on its own do not count, and what a held key means does not change while it is held. */
   steer(ml) {
