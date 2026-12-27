@@ -7,7 +7,7 @@ from skimage import measure
 
 BREEDS = {
  'ginger':  dict(drop=.60,scale=1.0,  bodyW=.98,bodyLen=.98, belly=1.0, leg=1.0,  legT=1.0, headS=1.20, headW=1.0,  cheek=1.06, muzzle=.88,  muzW=.86, ear=1.06,earOut=.10, earW=1.0, tail=1.0, tailT=1.0, neck=.92, eye=1.0, brow=.0),
- 'siamese': dict(drop=.72,scale=.98,  bodyW=.84,bodyLen=1.02,belly=.86, leg=1.07, legT=.84, headS=1.12, headW=.93,  cheek=.84,  muzzle=1.08, muzW=.78,ear=1.34,earOut=.55, earW=1.20,tail=1.14,tailT=.80,neck=.76,eye=1.0,brow=.06),
+ 'siamese': dict(drop=.72,scale=.98,  bodyW=.84,bodyLen=1.02,belly=.86, leg=1.07, legT=.84, headS=1.21, headW=.93,  cheek=.84,  muzzle=1.08, muzW=.78,ear=1.34,earOut=.55, earW=1.20,tail=1.14,tailT=.80,neck=.76,eye=1.0,brow=.06),
  'coon':    dict(drop=.74,scale=1.13, bodyW=1.0,bodyLen=1.07,belly=1.0, leg=1.03, legT=1.10,headS=1.20, headW=.99,  cheek=1.0,  muzzle=1.05, muzW=1.02,ear=1.26,earOut=.0,earW=1.04,tail=1.20,tailT=1.1, neck=.98,eye=.95,brow=.10),
  'british': dict(drop=.34,ridge=.35,eyeY=-.02,scale=1.04, bodyW=1.14,bodyLen=.92, belly=1.10,leg=.87,  legT=1.24,headS=1.36, headW=1.10, cheek=1.42, muzzle=.62,  muzW=1.0,ear=.80, earOut=.62, earW=1.06,tail=.84, tailT=1.3, neck=1.10,eye=1.02,brow=-.05),
 }
