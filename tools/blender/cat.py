@@ -4,9 +4,10 @@ import sys, json, math, numpy as np
 from scipy.interpolate import PchipInterpolator
 from scipy.ndimage import map_coordinates
 from skimage import measure
+sys.path.insert(0,__file__.rsplit('/',1)[0]); import sculpt as S2   # breeds marked v2 are sculpted there
 
 BREEDS = {
- 'ginger':  dict(drop=.60,scale=1.0,  bodyW=.98,bodyLen=.98, belly=1.0, leg=1.0,  legT=1.0, headS=1.31, headW=1.0,  cheek=1.06, muzzle=.88,  muzW=.86, ear=1.0,earOut=.16, earW=1.0, tail=1.0, tailT=1.0, neck=.92, eye=.89, top=.72, brow=.0),
+ 'ginger':  dict(v2=1,coat='short',drop=.85,scale=1.0,bodyW=.80,bodyLen=1.0,belly=1.0,leg=1.0,legT=.93,headS=1.66,headW=1.0,cheek=1.0,muzzle=.58,muzW=1.0,ear=1.0,earOut=.10,earW=1.0,tail=1.0,tailT=1.0,neck=1.0,neckL=1.0,eye=.87,top=.74,brow=.0),
  'siamese': dict(drop=.72,scale=.98,  bodyW=.84,bodyLen=1.02,belly=.86, leg=1.07, legT=.84, headS=1.27, headW=.94,  cheek=.88,  muzzle=1.04, muzW=.80,ear=1.20,earOut=.55, earW=1.12,tail=1.14,tailT=.80,neck=.80,eye=.90,top=.63,brow=.06),
  'coon':    dict(drop=.74,scale=1.13, bodyW=1.0,bodyLen=1.07,belly=1.0, leg=1.03, legT=1.10,headS=1.30, headW=.99,  cheek=1.0,  muzzle=1.05, muzW=1.02,ear=1.18,earOut=.06,earW=1.04,tail=1.20,tailT=1.1, neck=.98,eye=.85,top=.60,brow=.10),
  'british': dict(drop=.34,ridge=.35,eyeY=-.02,scale=1.04, bodyW=1.22,bodyLen=.90, belly=1.18,leg=.84,  legT=1.24,headS=1.36, headW=1.10, cheek=1.42, muzzle=.62,  muzW=1.0,ear=.80, earOut=.62, earW=1.06,tail=.84, tailT=1.3, neck=1.22,eye=.91,top=.66,brow=-.05),
@@ -18,7 +19,7 @@ class Field:
     """Half-space (x>=0) signed distance grid with local smooth blending."""
     def __init__(s, lo, hi, h):
         s.lo=np.array(lo); s.h=h; s.n=np.ceil((np.array(hi)-s.lo)/h).astype(int)+1
-        s.d=np.full(s.n, .05, np.float32)
+        s.d=np.full(s.n, .05, np.float32); s.mg=0.   # mg: extra reach, so that a later wide blend finds true distances here
         s.ax=[(s.lo[i]+np.arange(s.n[i])*h).astype(np.float32) for i in range(3)]
     def box(s, a, b, m):
         i0=np.clip(np.floor((np.minimum(a,b)-m-s.lo)/s.h).astype(int),0,s.n-1); i1=np.clip(np.ceil((np.maximum(a,b)+m-s.lo)/s.h).astype(int)+1,1,s.n)
@@ -33,18 +34,32 @@ class Field:
         a=s.d[sl]; d=-d
         h=np.maximum(k-np.abs(a-d),0)/max(k,1e-9); s.d[sl]=(np.maximum(a,d)+h*h*k*.25).astype(np.float32)
     def cone(s, a, b, ra, rb, k, flat=None):
-        a=V(*a);b=V(*b);sl,X,Y,Z=s.box(a,b,max(ra,rb)*1.5+k+.004)
+        a=V(*a);b=V(*b);sl,X,Y,Z=s.box(a,b,max(ra,rb)*1.5+k+.004+s.mg)
         ab=b-a;L2=ab@ab
         t=np.clip(((X-a[0])*ab[0]+(Y-a[1])*ab[1]+(Z-a[2])*ab[2])/L2,0,1)
         dx,dy,dz=X-(a[0]+t*ab[0]),Y-(a[1]+t*ab[1]),Z-(a[2]+t*ab[2])
         if flat: dx=dx/flat
         r=np.sqrt(dx*dx+dy*dy+dz*dz)-(ra+(rb-ra)*(t*t*(3-2*t)*.5+t*.5)); s.add(sl,r,k)
     def ell(s, c, r, k, R=None, sub=False):
-        c=V(*c);r=V(*r);m=r.max()+k+.004;sl,X,Y,Z=s.box(c,c,m)
+        c=V(*c);r=V(*r);m=r.max()+k+.004+(k*4 if sub else s.mg);sl,X,Y,Z=s.box(c,c,m)
         P=np.stack([X-c[0],Y-c[1],Z-c[2]],-1)
         if R is not None: P=P@R
         q=P/r; k0=np.sqrt((q*q).sum(-1)); k1=np.sqrt(((P/(r*r))**2).sum(-1))+1e-9; d=k0*(k0-1)/k1
         (s.sub if sub else s.add)(sl,d,k)
+
+    def chain(s, pts, rad, k, flat=None, sub=4):
+        """one smooth tube through several joints: no swelling where the pieces meet"""
+        P=np.array(pts,float);n=len(P);u=np.r_[0,np.cumsum(np.linalg.norm(np.diff(P,axis=0),axis=1))];from_=np.linspace(0,u[-1],(n-1)*sub+1)
+        from scipy.interpolate import CubicSpline
+        Q=np.stack([PchipInterpolator(u,P[:,i])(from_)*.5+CubicSpline(u,P[:,i],bc_type='natural')(from_)*.5 for i in range(3)],1) if n>2 else np.stack([np.interp(from_,u,P[:,i]) for i in range(3)],1)
+        R=PchipInterpolator(u,rad)(from_); m=max(rad)*1.3+k+.004+s.mg; sl,X,Y,Z=s.box(Q.min(0),Q.max(0),m); D=np.full(X.shape,9.,np.float32)
+        ax=[X[:,0,0],Y[0,:,0],Z[0,0,:]]
+        for i in range(len(Q)-1):
+            a,ab=Q[i],Q[i+1]-Q[i]; lo,hi=np.minimum(a,Q[i+1])-m,np.maximum(a,Q[i+1])+m; w=tuple(slice(*np.searchsorted(ax[j],(lo[j],hi[j]))) for j in range(3)); x,y,z=X[w],Y[w],Z[w]
+            t=np.clip(((x-a[0])*ab[0]+(y-a[1])*ab[1]+(z-a[2])*ab[2])/(ab@ab),0,1);dx,dy,dz=x-(a[0]+t*ab[0]),y-(a[1]+t*ab[1]),z-(a[2]+t*ab[2])
+            if flat: dx=dx/flat
+            D[w]=np.minimum(D[w],np.sqrt(dx*dx+dy*dy+dz*dz)-(R[i]+(R[i+1]-R[i])*t))
+        s.add(sl,D.astype(np.float32),k)
 
 def rot(ax,deg):
     a=math.radians(deg);c,s=math.cos(a),math.sin(a)
@@ -161,12 +176,14 @@ def head(F,B,J):
     d=np.maximum(np.maximum((v-tilt-top),(bot+tilt-v)),np.abs(u)-.98)*ff*.75; d=np.where(D[...,2]<.35*e['r'],np.maximum(d,.35*e['r']-D[...,2]),d); F.sub(sl,d,.0007)
 
 def eye(B,J):
+    if B.get('v2'): return S2.eye(B,J)
     o,c=head_frame(B,J);W=B['headW'];r=1.13*c*B['eye'];p=o+V(1.10*W**.8,.62+B.get('eyeY',0),1.36+.25*(B['muzzle']-1))*c
     f=V(math.sin(math.radians(19)),.07,math.cos(math.radians(19)));f/=np.linalg.norm(f);u=V(0,1,0);s=np.cross(u,f);s/=np.linalg.norm(s);u=np.cross(f,s)
     p=p+f*(1-B['eye'])*1.13*c*.80   # a smaller eye still sits at the surface
     return dict(c=p,r=r,f=f,M=np.array([s,u,f]))
 
 def ear_frame(B,J):
+    if B.get('v2'): return S2.ear_frame(B,J)
     o,c=head_frame(B,J);W=B['headW'];s=B['ear'];ou=B['earOut']
     base=o+V(1.72*W+.10*ou,1.55-.25*ou,-.55)*c; tip=o+V((1.72+.95+.75*ou)*W,1.55+3.45*s-.55*ou,-.80)*c
     a=tip-base;L=np.linalg.norm(a);a/=L;f=V(.50+.2*ou,0,1.);f-=a*(f@a);f/=np.linalg.norm(f);sd=np.cross(a,f)
@@ -186,6 +203,8 @@ def tail(F,B,J):
     for i in range(10): F.cone(J[f'tail{i}'],J[f'tail{i+1}'],float(r(i/10)),float(r((i+1)/10)),.0008 if i else .018)
 
 def build_field(B,vox):
+    if B.get('v2'):
+        J=S2.joints(B); w=B['bodyW']; F=Field((-3*vox,-.004,J['tail10'][2]-.016),(.094*w**.5,J['_hc'][1]+.090,J['_hc'][2]+.072),vox); S2.build(F,B,J); return F,J
     J=joints(B); zmax=J['_hc'][2]+.062; zmin=J['tail10'][2]-.012; ymax=J['_hc'][1]+.075
     F=Field((-3*vox,-.004,zmin),(.075*B['bodyW'],ymax,zmax),vox)
     torso(F,B,J); limbs(F,B,J); tail(F,B,J); head(F,B,J)
@@ -201,20 +220,21 @@ for s in 'LR':
 def main():
     import bpy, os
     breed,out=sys.argv[1],sys.argv[2]; vox=(float(sys.argv[3]) if len(sys.argv)>3 else 1.0)/1000
-    B=BREEDS[breed]; F,J=build_field(B,vox)
-    d=F.d; v,f,_,_=measure.marching_cubes(d,0.0,spacing=(vox,)*3); v=v+F.lo
+    B=BREEDS[breed]; v2=B.get('v2'); F,J=build_field(B,vox)
+    if v2: globals()['lip']=S2.lip
+    d=F.d
     # mirror x: weld on the plane by building the full field instead
     k=int(round((0-F.lo[0])/vox)); half=d[k:]; full=np.concatenate([half[:0:-1],half],0)
     v,f,n,_=measure.marching_cubes(full,0.0,spacing=(vox,)*3); v=v+V(-(half.shape[0]-1)*vox,F.lo[1],F.lo[2])
     comps=measure.label(full<0); keep=comps[tuple((np.array([half.shape[0]-1,(J['chest'][1]-F.lo[1])/vox,(J['chest'][2]-F.lo[2])/vox])).astype(int))]
-    print(breed,'verts',len(v),'comps',comps.max())
+    voids=measure.label(full>=0).max(); print(breed,'verts',len(v),'comps',comps.max(),'voids',voids,flush=True)
     base,a,fdir,sd,L,c=ear_frame(B,J); J['earb']=base+a*L*.05; J['eart']=base+a*L
     E=eye(B,J)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     me=bpy.data.meshes.new('cat'); me.from_pydata(v.tolist(),[],f.tolist()); ob=bpy.data.objects.new('cat',me); bpy.context.collection.objects.link(ob)
     bpy.context.view_layer.objects.active=ob; ob.select_set(True)
     # keep only the largest shell
-    bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.separate(type='LOOSE'); bpy.ops.object.mode_set(mode='OBJECT')
+    if comps.max()>1 or voids>1: bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.separate(type='LOOSE'); bpy.ops.object.mode_set(mode='OBJECT')
     objs=sorted([o for o in bpy.context.scene.objects if o.type=='MESH'],key=lambda o:-len(o.data.vertices)); ob=objs[0]
     for o in objs[1:]: bpy.data.objects.remove(o)
     bpy.ops.object.select_all(action='DESELECT'); ob.select_set(True); bpy.context.view_layer.objects.active=ob
@@ -312,6 +332,7 @@ def main():
     for i,b in enumerate(BONES):   # nothing from the far side of the body
         if b[0][-1]=='L' and b[0][:-1] in('scap','humer','radius','mcarp','ftoe','femur','tibia','mtars','htoe'): Wt[co[:,0]<-.004,i]=0
         if b[0][-1]=='R' and b[0][:-1] in('scap','humer','radius','mcarp','ftoe','femur','tibia','mtars','htoe'): Wt[co[:,0]>.004,i]=0
+    if v2: Wt=S2.limit(Wt,co,H,T,bi,segd,hm)
     # the neck: average the weights over space, so no patch of skin turns more than its neighbours
     zw=np.clip((q[:,2]+9)/2,0,1)*np.clip((1.0-q[:,2])/1.2,0,1)*np.clip((q[:,1]+6)/2,0,1)*(1-em)
     for _ in range(3):
@@ -320,28 +341,33 @@ def main():
     ed=np.empty(len(me.edges)*2,int); me.edges.foreach_get('vertices',ed); ed=ed.reshape(-1,2); deg=np.bincount(ed.ravel(),minlength=N)[:,None]
     body=(1-hm)[:,None]
     body=body**.6
-    for _ in range(7):
-        S=np.zeros_like(Wt); np.add.at(S,ed[:,0],Wt[ed[:,1]]); np.add.at(S,ed[:,1],Wt[ed[:,0]]); Wt=Wt*(1-.5*body)+(S/np.maximum(deg,1))*.5*body
-    o4=np.argsort(-Wt,1)[:,:4]; w4=np.take_along_axis(Wt,o4,1); w4/=w4.sum(1,keepdims=True)
+    mid=S2.midline(co,bi,len(BONES)) if v2 else None
+    for it in range(28 if v2 else 7):
+        if v2 and it%4==0: Wt=Wt*mid; Wt/=np.maximum(Wt.sum(1,keepdims=True),1e-6)
+        S=np.zeros_like(Wt); np.add.at(S,ed[:,0],Wt[ed[:,1]]); np.add.at(S,ed[:,1],Wt[ed[:,0]]); bo=body if it<7 else body*S2.trunk(co)[:,None]; Wt=Wt*(1-.5*bo)+(S/np.maximum(deg,1))*.5*bo
+    o4=np.argsort(-Wt,1)[:,:5]; w4=np.take_along_axis(Wt,o4,1); w4=np.maximum(w4[:,:4]-(w4[:,4:] if v2 else 0),1e-6); o4=o4[:,:4]     # less the fifth: no jump where one bone hands over to another
+    w4/=w4.sum(1,keepdims=True)
     fa=np.empty(len(me.polygons)*3,int); me.polygons.foreach_get('vertices',fa); fa=fa.reshape(-1,3)
     fn=np.cross(co[fa[:,1]]-co[fa[:,0]],co[fa[:,2]]-co[fa[:,0]]); nr=np.zeros((N,3)); [np.add.at(nr,fa[:,i],fn) for i in range(3)]; nr/=np.linalg.norm(nr,axis=1,keepdims=True)+1e-12
     # smoother normals from the field gradient
     g=np.gradient(full,vox); idx=((co-V(-(half.shape[0]-1)*vox,F.lo[1],F.lo[2]))/vox).T; gn=np.stack([map_coordinates(x,idx,order=1,mode='nearest') for x in g],1); gn/=np.linalg.norm(gn,axis=1,keepdims=True)+1e-9
-    nr=np.where((nr*gn).sum(1,keepdims=True)>.5,nr*.4+gn*.6,nr); nr/=np.linalg.norm(nr,axis=1,keepdims=True)
+    nr=np.where((nr*gn).sum(1,keepdims=True)>.5,nr*.4+gn*.6,nr); l=np.linalg.norm(nr,axis=1,keepdims=True); nr=np.where(l>1e-3,nr/np.maximum(l,1e-3),gn)      # a folded sliver has no normal of its own
     # masks: 0 fur 1 nose 2 pads 3 inner ear 4 mouth/eyelid rim
     mask=np.zeros(N,int); ap=co.copy(); ap[:,0]=np.abs(ap[:,0])
     mask[(q[:,2]>zt-.02)&(q[:,1]>-.44-md)&(q[:,1]<.26-md)&(ax<.54*mw)]=1
     for s in('ftoe','htoe'): mask[(np.abs(co[:,2]-J[s][2])<.030)&(co[:,1]<.0065)&(nr[:,1]<-.55)]=2
-    D=ap-base; t=(D@a)/L; wd=1.86*cs*B['ear']**.75*B['earW']; tt=np.clip(t,0,1); wt=wd*np.sqrt(np.clip(1.03-tt,.0008,None))*np.clip(1.03-tt*.98,0,1.2)**.42*np.clip(.52+tt*2.1,.12,1)
+    if v2: mask[(q[:,2]>zt-.42)&(q[:,1]>-.44-md)&(q[:,1]<.26-md)&(ax<.56*mw)]=1
+    D=ap-base; t=(D@a)/L; wd=S2.ear_wd(B,cs) if v2 else 1.86*cs*B['ear']**.75*B['earW']; tt=np.clip(t,0,1); wt=wd*np.sqrt(np.clip(1.03-tt,.0008,None))*np.clip(1.03-tt*.98,0,1.2)**.42*np.clip(.52+tt*2.1,.12,1)
     x=D@sd; z=D@fdir; bow=-.12*wd*(1-tt); wi=wt*.945; oo=(np.sqrt((x/wt)**2+((z-bow)/(wt*.70))**2)-1)*wt*.62; ii=(np.sqrt((x/wi)**2+((z-bow-wt*.27)/(wi*.88))**2)-1)*wi*.7
+    if v2: oo,ii=S2.ear_cup(x,z,tt,S2.ear_w(tt,wd),wd,L)
     mask[(t>.02)&(t<1.0)&(oo<-.0003)&(np.abs(ii)<.0011)]=3; print(breed,'inner ear verts',int((mask==3).sum()))   # on the wall of the cup, not on the skull in front of it
     D=ap-E['c']; mask[(np.linalg.norm(D,axis=1)<E['r']*1.135)&((D@E['f'])>.2*E['r'])]=4
     inm=(np.abs(q[:,1]-ym)<.05)&(ax<1.28*mw)&(q[:,2]>zt-2.4)&(np.abs(nr[:,1])>.8)&(q[:,2]<zt-.35); mask[inm]=4
-    fur=FUR[breed]; furl,comb,lay=groom(co,nr,q,ap,J,B,hm,mask,fur,Wt,bi)
+    fur=FUR[breed]; furl,comb,lay=(S2.groom(co,nr,q,J,B,hm,mask,Wt,bi,ed) if v2 else groom(co,nr,q,ap,J,B,hm,mask,fur,Wt,bi))
     S=B['scale']; print('orient',float((nr*gn).sum(1).mean()))
     np.savez(f'{out}/{breed}.npz',co=co*S,nr=nr,fa=fa,w4=w4,o4=o4,mask=mask,furl=furl)
     R=lambda x,k:np.round(np.asarray(x)*k).astype(int).ravel().tolist()
-    meta=dict(name=breed,bones=info,scale=S,hc=(hc*S).tolist(),hs=cs*S,zt=zt,md=md,muzW=mw,headW=B['headW'],
+    meta=dict(name=breed,v=2 if v2 else 1,toes=[[round(x*B['legT'],5),round(z_,5)] for x,z_ in S2.TOES] if v2 else [],bones=info,scale=S,hc=(hc*S).tolist(),hs=cs*S,zt=zt,md=md,muzW=mw,headW=B['headW'],
       eye=dict(c=(E['c']*S).tolist(),r=E['r']*S,f=E['f'].tolist(),s=E['M'][0].tolist(),u=E['M'][1].tolist()),
       ear=dict(w=wd*S,b=(base*S).tolist(),a=a.tolist(),f=fdir.tolist(),s=sd.tolist(),L=L*S),
       pos=R(co*S,1e5),nor=R(nr,1e3),idx=fa.ravel().tolist(),si=o4.ravel().tolist(),sw=R(w4,1e3),fur=R(furl*S,1e5),comb=R(comb,1e3),lay=R(lay,1e2),mask=mask.tolist())
@@ -384,4 +410,4 @@ def groom(co,nr,q,ap,J,B,hm,mask,fu,Wt,bi):
     lay=mix(lay,.93,lw*.8); lay=mix(lay,fu['lay']*.8,ruff)
     lay=mix(lay,.52,np.clip(4.4*hm*(1-hm),0,1)*(1-ew))   # behind the jowl the coat stands off the neck
     return L/1000,d,lay
-main()
+if __name__=='__main__': main()

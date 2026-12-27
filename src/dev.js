@@ -12,13 +12,13 @@ D.step = (sec, dt = 1 / 60, f) => { for (let i = 0; i < Math.round(sec / dt); i+
 D.shot = (p, t, fov = 50, look = {}) => { const pl = PLACES[D.key]; D.cam.fov = fov; D.cam.position.set(...p); D.cam.lookAt(...t); D.cam.updateProjectionMatrix(); const L = D.env.light; D.r.shadowMap.needsUpdate = true;
   if (!L.shadow.map) { D.r.setRenderTarget(null); D.r.render(D.s, D.cam); } G.uShadow.value = L.shadow.map.depthTexture; G.uShadowM.value = L.shadow.matrix; G.uShadowOn.value = 1; const foc = look.focus || D.cam.position.distanceTo(new THREE.Vector3(...t)); D.post.render('m', D.s, D.cam, { x: 0, y: 0, w: D.W, h: D.H }, { ...pl, focus: foc, aperture: .5, motionBlur: 0, ...look }); D.r.getContext().finish(); return D.err; };
 D.ready = true;
-import { Cat } from './cat.js';
+import { makeCat } from './cat.js'; import './fur.js';
 const CQ = { shells: 8, hair: 1 };
-D.bind = async (key, x, y, z, yaw = 0) => { await A.cat(key); const c = new Cat(key, D.s, CQ), S = Math.sin(yaw), C = Math.cos(yaw), M = [C, 0, S, x, 0, 1, 0, y, -S, 0, C, z]; for (let i = 0; i < c.d.bones.length; i++) c.bt.set(M, i * 12); c.upload(0); c.setDetail(1, 2 * Math.tan(20 * Math.PI / 180) / D.H); (D.cats ||= []).push(c); return c.g.nHair; };
+D.bind = async (key, x, y, z, yaw = 0) => { await A.cat(key); const c = makeCat(key, D.s, CQ), S = Math.sin(yaw), C = Math.cos(yaw), M = [C, 0, S, x, 0, 1, 0, y, -S, 0, C, z]; for (let i = 0; i < c.d.bones.length; i++) c.bt.set(M, i * 12); c.upload(0); c.setDetail(1, 2 * Math.tan(20 * Math.PI / 180) / D.H); (D.cats ||= []).push(c); return c.g.nHair; };
 import { Rig, Surface } from './catanim.js';
 /** scripted cat for looking at gaits: kind = ground | limb | trunk | hang | leap | fall */
 D.puppet = async (key, kind, o = {}) => {
-  await A.cat(key); const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), c = new Cat(key, D.s, CQ), r = new Rig(c), sf = new Surface(D.tree, (x, z) => D.env.gy(x, z)); const st = { mode: 'surf', F: { p: V(), n: V(0, 1, 0), t: V(1, 0, 0) }, H: { p: V(), n: V(0, 1, 0), t: V(1, 0, 0) }, v: o.v || 0, crouch: o.crouch || 0, steep: 0, r: 9, wind: G.uWind.value, ...(o.st || {}) }; const L = r.L, T = D.tree; let x = o.x0 ?? 0, tt = 0;
+  await A.cat(key); const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), c = makeCat(key, D.s, CQ), r = new Rig(c), sf = new Surface(D.tree, (x, z) => D.env.gy(x, z)); const st = { mode: 'surf', F: { p: V(), n: V(0, 1, 0), t: V(1, 0, 0) }, H: { p: V(), n: V(0, 1, 0), t: V(1, 0, 0) }, v: o.v || 0, crouch: o.crouch || 0, steep: 0, r: 9, wind: G.uWind.value, ...(o.st || {}) }; const L = r.L, T = D.tree; let x = o.x0 ?? 0, tt = 0;
   const limb = o.limb ?? T.branches.filter(b => b.level === 1 && b.len > 1.9 && Math.abs(b.pts.at(-1).y - b.pts[0].y) / b.len < .38 && b.pts[0].y < 4.5).sort((a, b) => b.len - a.len)[o.nth || 0]; const d = V(), op = V(), on = V(), ot = V(); const th = o.th ?? .6; const pup = { c, r, st, sf, limb, kind, load: { b: limb, s: 0, w: c.def.mass * 9.8 } };
   if (kind === 'limb' || kind === 'hang') T.loads.push(pup.load);
   pup.tick = dt => { tt += dt; x += st.v * dt; if (kind === 'ground') { const z = o.z ?? 3.2, X = (o.x ?? -1) + x; st.F.p.set(X, D.env.gy(X, z), z); st.H.p.set(X - L, D.env.gy(X - L, z), z); }

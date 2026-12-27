@@ -6,7 +6,7 @@ import { Tree, SPECIES } from './tree.js';
 import { buildTree, splinters } from './treemesh.js';
 import { Env, PLACES } from './env.js';
 import { Post } from './post.js';
-import { Cat, CATS } from './cat.js';
+import { makeCat, CATS } from './cat.js'; import './fur.js';
 import { Rig, Surface } from './catanim.js';
 import { Pigeon, Plumes } from './pigeon.js';
 import { Leaves, Dust, Hint } from './fx.js';
@@ -114,9 +114,9 @@ export class Game {
   async recoat() { for (const p of this.players) { const k = p.key; p.key = ''; await this.recast(p, k); } }
 
   // ------------------------------------------------------------ cast
-  async addPlayer(o) { await A.cat(o.key); const p = new Player(this, o); p.cat = new Cat(o.key, this.scene, { shells: this.q.shells, hair: this.q.hair }); p.rig = new Rig(p.cat); p.L = p.rig.L; p.surf = new Surface(this.tree, (x, z) => this.gy(x, z)); p.st.say = k => this.fx(k || 'mrr', p.F.p, k === 'chirp' || k === 'chatter' ? .8 : .7, p); this.players.push(p); if (this.tree) this.seat(p); return p; }
+  async addPlayer(o) { await A.cat(o.key); const p = new Player(this, o); p.cat = makeCat(o.key, this.scene, { shells: this.q.shells, hair: this.q.hair }); p.rig = new Rig(p.cat); p.L = p.rig.L; p.surf = new Surface(this.tree, (x, z) => this.gy(x, z)); p.st.say = k => this.fx(k || 'mrr', p.F.p, k === 'chirp' || k === 'chatter' ? .8 : .7, p); this.players.push(p); if (this.tree) this.seat(p); return p; }
   removePlayer(p) { const i = this.players.indexOf(p); if (i < 0) return; this.players.splice(i, 1); p.cat.dispose(); this.views = this.views.filter(v => v.p !== p || (v.hint.dispose(), false)); }
-  async recast(p, key) { if (p.key === key) return; await A.cat(key); p.cat.dispose(); p.key = key; p.def = CATS[key]; p.cat = new Cat(key, this.scene, { shells: this.q.shells, hair: this.q.hair }); p.rig = new Rig(p.cat); p.L = p.rig.L; p.rig.first = true; }
+  async recast(p, key) { if (p.key === key) return; await A.cat(key); p.cat.dispose(); p.key = key; p.def = CATS[key]; p.cat = makeCat(key, this.scene, { shells: this.q.shells, hair: this.q.hair }); p.rig = new Rig(p.cat); p.L = p.rig.L; p.rig.first = true; }
   addView(p, dev) { const v = new View(this, p, dev); this.views.push(v); return v; }
   /** how many twigs hang between a camera at this angle and the cat */
   veil(p, yaw) { const T = this.tree, c = T.cur, ux = Math.sin(yaw), uz = Math.cos(yaw); let n = 0; for (let k = 1; k < T.nodes; k++) { if (T.r[k] > .03) continue; const x = c[k * 3] - p.x, y = c[k * 3 + 1] - p.y - .16, z = c[k * 3 + 2] - p.z, u = x * ux + z * uz; if (u < .05 || u > 1.6) continue; const dx = x - ux * u, dz = z - uz * u; if (dx * dx + y * y + dz * dz < .16) n++; } return n; }

@@ -6,7 +6,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 // Temperament drives physics, idle behaviour, posture and expression.
 export const CATS = {
-  ginger:  { name: 'Персик', breed: 'Рыжий дворовый', trait: 'Весёлый нахал', bio: 'Сначала прыгает, потом думает. Хвост трубой, разговаривает с голубями.', mass: 4.4, speed: 1.06, jump: 1.04, balance: .95, grip: 1.0, stealth: .82, eye: [[.50, .27, .03], [.62, .46, .06]], pupil: .30, cut: [.10, 1.16], neck: .86, lid: .06, tail: 1.15, tailMood: 1, headUp: .06, tilt: .16, cadence: 1.10, bounce: 1.8, loose: 1.0, track: .92, roll: 1.0, sneak: 0, sitT: 4.5, flow: 1.15, blink: 3.2, idle: ['look', 'chatter', 'tilt', 'scratch', 'groom'], voice: 1.12, coat: 0, stars: { ловкость: 4, баланс: 3, прыжок: 4, скрытность: 2 } },
+  ginger:  { name: 'Персик', breed: 'Рыжий дворовый', trait: 'Весёлый нахал', bio: 'Сначала прыгает, потом думает. Хвост трубой, разговаривает с голубями.', mass: 4.4, speed: 1.06, jump: 1.04, balance: .95, grip: 1.0, stealth: .82, eye: [[.50, .27, .03], [.62, .46, .06]], pupil: .50, cut: [.09, 1.12], neck: .86, lid: .06, tail: 1.15, tailMood: 1, headUp: .06, tilt: .16, cadence: 1.10, bounce: 1.8, loose: 1.0, track: .92, roll: 1.0, sneak: 0, sitT: 4.5, flow: 1.15, blink: 3.2, idle: ['look', 'chatter', 'tilt', 'scratch', 'groom'], voice: 1.12, coat: 0, stars: { ловкость: 4, баланс: 3, прыжок: 4, скрытность: 2 } },
   siamese: { name: 'Матильда', breed: 'Сиамская', trait: 'Аристократка', bio: 'Ходит по ветке как по подиуму. Прыгает дальше всех и громко возмущается.', mass: 3.5, speed: 1.1, jump: 1.16, balance: 1.06, grip: .92, stealth: 1.0, eye: [[.015, .085, .46], [.045, .22, .74]], pupil: .24, cut: [.17, 1.06], neck: .95, lid: .17, tail: .75, tailMood: .3, headUp: .16, tilt: .04, cadence: .90, bounce: .6, loose: .35, track: .50, roll: .7, sneak: .08, sitT: 3.0, flow: 1.3, blink: 4.8, idle: ['look', 'meow', 'chatter', 'groom', 'tailflick', 'stretch'], voice: 1.3, coat: 1, stars: { ловкость: 5, баланс: 4, прыжок: 5, скрытность: 3 } },
   coon:    { name: 'Барон', breed: 'Мейн-кун', trait: 'Добрый великан', bio: 'Ветер ему нипочём, но тонкие ветки под ним трещат. Щурится, когда доволен.', mass: 7.2, speed: .94, jump: .95, balance: 1.10, grip: 1.18, stealth: .92, eye: [[.24, .30, .035], [.60, .50, .08]], pupil: .27, cut: [.12, 1.10], neck: .82, lid: .24, tail: .45, tailMood: .15, headUp: .10, tilt: .05, cadence: .85, bounce: .8, loose: .70, track: 1.10, roll: 2.1, sneak: 0, sitT: 3.4, flow: .55, blink: 5.5, idle: ['look', 'slowblink', 'groom', 'yawn', 'tailflick'], voice: .78, coat: 2, stars: { ловкость: 3, баланс: 5, прыжок: 3, скрытность: 3 } },
   british: { name: 'Плюша', breed: 'Британская голубая', trait: 'Невозмутимый плюш', bio: 'Не торопится никогда. Низкий центр тяжести и бесшумный шаг.', mass: 5.2, speed: .90, jump: .90, balance: 1.20, grip: 1.05, stealth: 1.25, eye: [[.62, .22, .015], [.86, .40, .035]], pupil: .36, cut: [.04, 1.16], neck: .86, lid: .20, tail: .35, tailMood: .0, headUp: .0, tilt: .02, cadence: 1.17, bounce: .7, loose: .15, track: 1.15, roll: 1.6, sneak: 0, sitT: 1.5, flow: .8, blink: 6.0, idle: ['look', 'slowblink', 'sitstill', 'groom', 'yawn'], voice: .92, coat: 3, stars: { ловкость: 2, баланс: 5, прыжок: 2, скрытность: 5 } },
@@ -14,7 +14,7 @@ export const CATS = {
 export const CAT_KEYS = Object.keys(CATS);
 export const NB = 47;
 
-const SKIN = /* glsl */`
+export const SKIN = /* glsl */`
 uniform highp sampler2D uB; uniform highp sampler2D uBL; // current and lagged bone matrices
 void bone(highp sampler2D t,int i,float w,inout vec4 a,inout vec4 b,inout vec4 c){ a+=texelFetch(t,ivec2(i*3,0),0)*w; b+=texelFetch(t,ivec2(i*3+1,0),0)*w; c+=texelFetch(t,ivec2(i*3+2,0),0)*w; }
 void skin4(vec4 si,vec4 sw,out vec4 a,out vec4 b,out vec4 c){ a=b=c=vec4(0.); for(int k=0;k<4;k++) if(sw[k]>0.) bone(uB,int(si[k]+.5),sw[k],a,b,c); } // every weight counts: a dropped .002 moves the skin by a centimetre, five metres from the origin
@@ -55,7 +55,7 @@ vec3 coat(vec3 p,float r,out float under){
   return c*.80*mix(.86,1.14,r)*mix(.92,1.08,n3);
 }
 `;
-const HAIR = /* glsl */`
+export const HAIR = /* glsl */`
 vec3 shadeIn(vec3 c,float ao){ return c*pow(vec3(ao),vec3(1.15)-c*.55); } // light bounces more inside pale fur
 vec3 hairLight(vec3 alb,vec3 N,vec3 Tn,vec3 wp,float t,float gloss){
   vec3 Vv=normalize(cameraPosition-wp); float sh=sunShadow(wp+N*.006,.0011); float TL=dot(Tn,uSun),TV=dot(Tn,Vv); float sTL=sqrt(max(0.,1.-TL*TL)); float nl=dot(N,uSun); float fd=smoothstep(.55,1.5,length(cameraPosition-wp)); float occ=mix(mix(.30,.66,fd),1.,smoothstep(0.,.85,t)); gloss*=1.-.45*fd; float nv=max(0.,dot(N,Vv)); occ=mix(occ,max(occ,.88),pow(1.-nv,2.2));
@@ -66,7 +66,7 @@ vec3 hairLight(vec3 alb,vec3 N,vec3 Tn,vec3 wp,float t,float gloss){
 `;
 
 /** One round of curved subdivision: midpoints are lifted onto the surface the normals describe, weights are merged. */
-function refine(d) {
+export function refine(d) {
   const n = d.pos.length / 3, pos = d.pos.slice(), nor = d.nor.slice(), comb = d.comb.slice(), fur = d.fur.slice(), lay = d.lay.slice(), si = Array.from(d.si), sw = d.sw.slice(), mask = d.mask.slice(), idx = [], E = new Map(), N3 = (a, i) => { const x = a[i * 3], y = a[i * 3 + 1], z = a[i * 3 + 2], l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l]; };
   const mid = (a, b) => { const k = a < b ? a * n + b : b * n + a; let m = E.get(k); if (m !== undefined) return m; m = pos.length / 3; E.set(k, m); const na = N3(d.nor, a), nb = N3(d.nor, b), pa = [0, 1, 2].map(j => d.pos[a * 3 + j]), pb = [0, 1, 2].map(j => d.pos[b * 3 + j]), c = pa.map((x, j) => (x + pb[j]) / 2), dt = na[0] * nb[0] + na[1] * nb[1] + na[2] * nb[2], al = .72 * smooth(-.1, .5, dt), ha = na.reduce((t, x, j) => t + x * (c[j] - pa[j]), 0), hb = nb.reduce((t, x, j) => t + x * (c[j] - pb[j]), 0); for (let j = 0; j < 3; j++) pos.push(c[j] - al * .5 * (na[j] * ha + nb[j] * hb)); const nn = na.map((x, j) => x + nb[j]), l = Math.hypot(...nn) || 1; nor.push(...nn.map(x => x / l * 1000)); for (let j = 0; j < 3; j++) comb.push((d.comb[a * 3 + j] + d.comb[b * 3 + j]) / 2); fur.push((d.fur[a] + d.fur[b]) / 2); lay.push((d.lay[a] + d.lay[b]) / 2); mask.push(d.mask[a] === d.mask[b] ? d.mask[a] : 0);
     const w = new Map(); for (const v of [a, b]) for (let j = 0; j < 4; j++) if (d.sw[v * 4 + j] > 0) w.set(d.si[v * 4 + j], (w.get(d.si[v * 4 + j]) || 0) + d.sw[v * 4 + j]); const q = [...w].sort((x, y) => y[1] - x[1]).slice(0, 4), t = q.reduce((u, x) => u + x[1], 0) || 1; for (let j = 0; j < 4; j++) { si.push(q[j]?.[0] ?? 0); sw.push(q[j] ? q[j][1] / t * 1000 : 0); } return m; };
@@ -76,7 +76,7 @@ function refine(d) {
   return { ...d, pos, nor, comb, fur, lay, si, sw, mask, idx };
 }
 /** Ease the bone weights over the surface so that elbows and wrists fold instead of creasing. The head stays rigid. */
-function soften(d, rounds = 4) {
+export function soften(d, rounds = 4) {
   const n = d.pos.length / 3, nb = d.bones.length, W = new Float32Array(n * nb), hd = d.bones.findIndex(b => b.n === 'head'), fix = new Uint8Array(n), E = new Map(), A = [], B = [];
   for (let i = 0; i < n; i++) { let t = 0, h = 0; for (let j = 0; j < 4; j++) t += d.sw[i * 4 + j]; for (let j = 0; j < 4; j++) { const b = d.si[i * 4 + j], w = d.sw[i * 4 + j] / (t || 1); W[i * nb + b] += w; if (b === hd || /ear|jaw/.test(d.bones[b].n)) h += w; } fix[i] = h > .35 || d.mask[i] ? 1 : 0; }
   for (let i = 0; i < d.idx.length; i += 3) for (let k = 0; k < 3; k++) { const a = d.idx[i + k], b = d.idx[i + (k + 1) % 3], q = a < b ? a * n + b : b * n + a; if (!E.has(q)) { E.set(q, 1); A.push(a); B.push(b); } }
@@ -85,15 +85,17 @@ function soften(d, rounds = 4) {
   for (let i = 0; i < n; i++) { if (fix[i]) { let t = 0; for (let j = 0; j < 4; j++) t += d.sw[i * 4 + j]; for (let j = 0; j < 4; j++) d.sw[i * 4 + j] *= 1000 / (t || 1); continue; } const q = []; for (let j = 0; j < nb; j++) if (W[i * nb + j] > .004) q.push([j, W[i * nb + j]]); q.sort((a, b) => b[1] - a[1]); q.length = Math.min(4, q.length); const t = q.reduce((u, x) => u + x[1], 0); for (let j = 0; j < 4; j++) { d.si[i * 4 + j] = q[j]?.[0] ?? 0; d.sw[i * 4 + j] = q[j] ? q[j][1] / t * 1000 : 0; } }
 }
 /** How much open sky each patch of skin sees past the rest of the body: armpits, belly, between the legs, under the chin. */
-function* shade(pos, nor, idx, S) {
+export function* shade(pos, nor, idx, S) {
   const n = pos.length / 3, h = .014 * S, M = new Map(), a = V(), b = V(), c = V(); for (let i = 0; i < idx.length; i += 3) { a.fromArray(pos, idx[i] * 3); b.fromArray(pos, idx[i + 1] * 3); c.fromArray(pos, idx[i + 2] * 3); const m = a.clone().add(b).add(c).divideScalar(3); b.sub(a); c.sub(a); b.cross(c).multiplyScalar(.5); const A = b.length(); if (!A) continue; const k = `${Math.floor(m.x / h)},${Math.floor(m.y / h)},${Math.floor(m.z / h)},${Math.abs(b.x) > Math.max(Math.abs(b.y), Math.abs(b.z)) ? Math.sign(b.x) : Math.abs(b.y) > Math.abs(b.z) ? 2 * Math.sign(b.y) : 3 * Math.sign(b.z)}`; let q = M.get(k); if (!q) M.set(k, q = [0, 0, 0, 0, 0, 0, 0]); q[0] += m.x * A; q[1] += m.y * A; q[2] += m.z * A; q[3] += b.x; q[4] += b.y; q[5] += b.z; q[6] += A; }
   const Q = new Float32Array(M.size * 7); let k = 0; for (const q of M.values()) { const l = Math.hypot(q[3], q[4], q[5]) || 1; Q.set([q[0] / q[6], q[1] / q[6], q[2] / q[6], q[3] / l, q[4] / l, q[5] / l, q[6]], k); k += 7; }
   const o = new Float32Array(n); for (let i = 0; i < n; i++) { if (i % 400 === 0) yield; const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2], nx = nor[i * 3], ny = nor[i * 3 + 1], nz = nor[i * 3 + 2]; let t = 0; for (let j = 0; j < Q.length; j += 7) { const dx = Q[j] - x, dy = Q[j + 1] - y, dz = Q[j + 2] - z, u = dx * nx + dy * ny + dz * nz; if (u <= 0) continue; const w = -(dx * Q[j + 3] + dy * Q[j + 4] + dz * Q[j + 5]); if (w <= 0) continue; const r2 = dx * dx + dy * dy + dz * dz; t += u * w * Q[j + 6] / (r2 * (3.1416 * r2 + Q[j + 6])); } o[i] = clamp(1 - t * .95, .12, 1); }
   return o;
 }
 /** Geometry shared by every cat of a breed. Baking takes a moment, so it can be spread over many frames. */
-function build(key, fine) { const src = T.cats[key]; if (src._geo) return src._geo; const it = bake(key, fine); let r; do r = it.next(); while (!r.done); return r.value; }
-export async function prepare(key, q) { const src = T.cats[key]; if (!src || src._geo) return; const it = bake(key, (q.hair ?? 1) > .3); let gap = 16; for (;;) { const t = performance.now(), slice = Math.min(90, Math.max(5, gap * .3)); let r; do { r = it.next(); if (r.done || src._geo) return; } while (performance.now() - t < slice); const e = performance.now(); await new Promise(f => setTimeout(f, 12)); gap = performance.now() - e; } /* slow frames leave room for longer slices */ }
+/** how each generation of cats is baked and dressed; fur.js adds the second one */
+export const GEN = {};
+function build(key, fine) { const src = T.cats[key]; if (src._geo) return src._geo; const it = GEN[src.v || 1].bake(key, fine); let r; do r = it.next(); while (!r.done); return r.value; }
+export async function prepare(key, q) { const src = T.cats[key]; if (!src || src._geo) return; const it = GEN[src.v || 1].bake(key, (q.hair ?? 1) > .3); let gap = 16; for (;;) { const t = performance.now(), slice = Math.min(90, Math.max(5, gap * .3)); let r; do { r = it.next(); if (r.done || src._geo) return; } while (performance.now() - t < slice); const e = performance.now(); await new Promise(f => setTimeout(f, 12)); gap = performance.now() - e; } /* slow frames leave room for longer slices */ }
 function* bake(key, fine) {
   const src = T.cats[key]; const d = fine ? refine(refine(src)) : { ...src, sw: src.sw.slice(), si: Array.from(src.si), mask: src.mask.slice() }; soften(d); for (let i = 0; i < d.sw.length; i += 4) { let t = 0; for (let k = i; k < i + 4; k++) t += d.sw[k] < 8 ? d.sw[k] = 0 : d.sw[k]; for (let k = i; k < i + 4; k++) d.sw[k] *= 1000 / (t || 1); } yield; const n = d.pos.length / 3, f = (a, k) => Float32Array.from(a, x => x / k), g = new THREE.BufferGeometry(), S = d.scale;
   const pos = f(d.pos, 1e5), nor = f(d.nor, 1e3), fur = f(d.fur, 1e5), comb = f(d.comb, 1e3), lay = f(d.lay, 1e2), sw = f(d.sw, 1e3), si = Float32Array.from(d.si);
@@ -128,7 +130,7 @@ function* bake(key, fine) {
   const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(cp, 3)); cg.setAttribute('normal', new THREE.Float32BufferAttribute(cn, 3)); cg.setAttribute('base', new THREE.Float32BufferAttribute(cb, 3)); cg.setAttribute('b1', new THREE.Float32BufferAttribute(cs, 1)); cg.setIndex(ci);
   return src._geo = { body: g, hair: hg(4), hairLo: hg(2), nHair: N, nSpecial: special.length, claws: cg, data: d };
 }
-const HAIR_POS = /* glsl */`
+export const HAIR_POS = /* glsl */`
 // one hair: root direction, combing, gravity, wind and inertia. Used by undercoat and guard hairs alike.
 vec3 furPos(vec3 root,vec3 n,vec3 c,float len,float lay,float t,vec3 wnd,vec3 lag,float stiff){ float sl=smoothstep(.016,.005,len); vec3 d=n*(1.-lay)*(1.25-.45*t)+c*lay*(.62+.55*t); vec3 f=(wnd*(.10+len*22.)*uFurW+vec3(0.,-.12-len*8.,0.))*t*stiff+lag*t*stiff*(5./(len*60.+.6)); float fl=length(f); f*=min(1.,1.15/max(fl,1e-4)); float fc=dot(f,c),fn=dot(f,n); if(fc<0.) f+=c*(max(fc*.5,-.45)-fc); f-=n*min(fn,0.)*.75; d=d/max(length(d),.2)+f*.85+n*clamp(-fc,0.,1.)*.42; /* wind against the lay ruffles the coat up, it never turns it over */ float dn=dot(d,n),lim=mix(mix(.30,.16,t),mix(.55,.34,t),sl); if(dn<lim) d+=n*(lim-dn)*(1.-.35*smoothstep(-.2,-1.2,dn)); return root+n*.0005+normalize(d)*len*t; }
 `;
@@ -138,7 +140,11 @@ export class Cat {
     this.key = key; this.def = CATS[key]; this.g = build(key, (q.hair ?? 1) > .3); this.d = this.g.data; this.q = q; this.scene = scene; const d = this.d;
     this.bt = new Float32Array(NB * 12); this.bl = new Float32Array(NB * 12); const mk = a => { const t = new THREE.DataTexture(a, NB * 3, 1, THREE.RGBAFormat, THREE.FloatType); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; }; this.texB = mk(this.bt); this.texL = mk(this.bl);
     const S = this.S = { uB: { value: this.texB }, uBL: { value: this.texL }, uHC: { value: V(...d.hc) }, uHS: { value: new THREE.Vector4(d.hs, d.zt, d.scale, d.muzW) }, uCoat: { value: this.def.coat }, uEyeC: { value: new THREE.Vector4(...d.eye.c, d.eye.r) }, uEyeF: { value: V(...d.eye.f) }, uMD: { value: d.md || 0 }, uEB: { value: V(...d.ear.b) }, uEA: { value: V(...d.ear.a) }, uES2: { value: V(...d.ear.s) }, uEF2: { value: V(...d.ear.f) }, uEG: { value: new THREE.Vector2(d.ear.L, d.ear.w) }, uLock: { value: new THREE.Vector2(...{ ginger: [150, .30], siamese: [250, .10], coon: [105, .42], british: [250, .13] }[key]).multiply(new THREE.Vector2(1 / d.scale, 1)) }, uFurW: { value: 1 }, uWidth: { value: 1 }, uClaw: { value: 0 }, uBreath: { value: 0 }, uDirt: { value: 0 } };
-    const add = (g, m, o = {}) => { const x = new THREE.Mesh(g, m); x.frustumCulled = false; Object.assign(x, o); scene.add(x); this.meshes.push(x); return x; }; this.meshes = [];
+    const add = (g, m, o = {}) => { const x = new THREE.Mesh(g, m); x.frustumCulled = false; Object.assign(x, o); scene.add(x); this.meshes.push(x); return x; }; this.meshes = []; this.dress(S, add); this.setDetail(1); this.addEyes(S, add); this.addClaws(S, add);
+  }
+  /** body, undercoat and guard hairs */
+  dress(S, add) {
+    const d = this.d, q = this.q;
     const att = 'attribute vec4 si,sw;attribute vec3 cb;attribute vec2 fl;attribute vec4 mk;', br = 'uniform float uBreath; vec3 breathe(vec3 p,vec3 n,float s){ float k=smoothstep(-.10,.0,p.z/s)*smoothstep(.13,.06,p.z/s)*smoothstep(.10,.14,p.y/s); return p+n*uBreath*.0042*s*k; }';
     // skin: visible on nose, ears, pads, lips; elsewhere it is the shaded bed of the coat
     const skin = shader({ uniforms: { ...S }, vertexShader: att + SKIN + br + 'uniform vec4 uHS; varying vec3 vP,vN,vW,vC,vB; varying vec4 vM; varying float vL,vF; void main(){ vB=cb; vec4 a,b,c; skin4(si,sw,a,b,c); vec4 h=vec4(breathe(position,normal,uHS.z),1.); vW=vec3(dot(a,h),dot(b,h),dot(c,h)); vF=(1.-fold(si,sw,position,vW))/.72; vN=normalize(vec3(dot(a.xyz,normal),dot(b.xyz,normal),dot(c.xyz,normal))); vC=vec3(dot(a.xyz,cb),dot(b.xyz,cb),dot(c.xyz,cb)); vP=position; vM=mk; vL=fl.x; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }',
@@ -166,11 +172,13 @@ export class Cat {
        // agouti banding: dark root, light band, dark tip
        if(kind<.5){ float ag=(uCoat>1.5&&uCoat<2.5?.55:uCoat<.5?.16:.10)*(1.-.6*far); col*=mix(1.,mix(.55,1.35,smoothstep(.1,.6,t))*mix(1.,.55,smoothstep(.72,1.,t)),ag); col*=mix(mix(1.,u,sl),1.,smoothstep(0.,.5,t)); float er=length(vec3(abs(iA.x),iA.yz)-uEyeC.xyz)/uEyeC.w; col*=mix(.22,1.,smoothstep(1.18,1.38,er+rnd*.08)); if(uCoat>2.5) col=mix(col,vec3(.215,.235,.275),smoothstep(.60,1.,t)*.26); } vGl=whisk?1.3:uCoat>2.5?.30:uCoat>1.5?.85:uCoat>.5?.42:.80; if(whisk){ vCol=vec3(.86,.84,.80)*mix(.30,1.,thin); vGl*=thin; vt=.95; } else vCol=shadeIn(col,clamp(floor(iC.w)/20.,.05,1.)); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`.replace('void main(){', 'uniform float uPx; void main(){'),
       fragmentShader: HAIR + 'varying vec3 vW,vN,vT,vCol; varying float vt,vGl; void main(){ vec3 L=hairLight(vCol,normalize(vN),normalize(vT),vW,vt*.72+.28,vGl); gl_FragColor=vec4(fogApply(L,vW,cameraPosition),0.); }' }); this.hairMat.uniforms.uPx = this.uPx = { value: .001 };
-    this.hair = add(this.hairGeo[0], this.hairMat); this.setDetail(1);
-    // eyes
+    this.hair = add(this.hairGeo[0], this.hairMat);
+  }
+  addEyes(S, add, COATS = COAT, OPEN = ['.90', '.84', 'uCut.y', '.10,.34']) {
+    const d = this.d;
     this.eyeU = { uPup: { value: .3 }, uLid: { value: new THREE.Vector2(1, 1) }, uLook: { value: new THREE.Vector2() }, uI0: { value: V(...this.def.eye[0]) }, uI1: { value: V(...this.def.eye[1]) }, uSg: { value: 1 }, uCut: { value: new THREE.Vector2(...this.def.cut) } };
     const eg = new THREE.SphereGeometry(1, 40, 28), em = sg => shader({ uniforms: { ...S, ...this.eyeU, uSg: { value: sg }, uES: { value: V(...d.eye.s) }, uEU: { value: V(...d.eye.u) } }, vertexShader: SKIN + 'uniform vec4 uEyeC; uniform vec3 uEyeF,uES,uEU; uniform float uSg; varying vec3 vW,vN,vE,vF,vS,vU; void main(){ vec4 a=vec4(0.),b=a,c=a; bone(uB,' + d.bones.findIndex(b => b.n === 'head') + ',1.,a,b,c); vec3 m=vec3(uSg,1.,1.); vec3 S0=uES*m*uSg,F0=uEyeF*m,U0=uEU*m; vec3 o=S0*position.x+U0*position.y+F0*position.z; float bul=1.+.06*smoothstep(.75,1.,position.z); vec4 h=vec4(uEyeC.xyz*m+o*uEyeC.w*bul,1.); vW=vec3(dot(a,h),dot(b,h),dot(c,h)); vN=vec3(dot(a.xyz,o),dot(b.xyz,o),dot(c.xyz,o)); vF=vec3(dot(a.xyz,F0),dot(b.xyz,F0),dot(c.xyz,F0)); vS=vec3(dot(a.xyz,S0),dot(b.xyz,S0),dot(c.xyz,S0)); vU=vec3(dot(a.xyz,U0),dot(b.xyz,U0),dot(c.xyz,U0)); vE=position; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }',
-      fragmentShader: COAT + HAIR + /* glsl */`uniform float uPup,uSg; uniform vec2 uLid,uLook,uCut; uniform vec3 uI0,uI1; varying vec3 vW,vN,vE,vF,vS,vU;
+      fragmentShader: COATS + HAIR + /* glsl */`uniform float uPup,uSg; uniform vec2 uLid,uLook,uCut; uniform vec3 uI0,uI1; varying vec3 vW,vN,vE,vF,vS,vU;
        void main(){ vec3 N=normalize(vN),V=normalize(cameraPosition-vW); vec3 e=normalize(vE); vec3 v=vec3(dot(V,vS),dot(V,vU),dot(V,vF));
         // refraction through the cornea onto a recessed iris disc
         vec3 rd=refract(-v,e,1./1.336); float zp=.56; float k=(zp-e.z)/min(rd.z,-.05); vec2 ip=(e.xy+rd.xy*max(k,0.))-uLook*vec2(uSg,1.)*.22; float r=length(ip)/.90; float an=atan(ip.y,ip.x);
@@ -179,9 +187,10 @@ export class Cat {
         float sh=sunShadow(vW+N*.004,.0012); float nl=dot(N,uSun); vec3 amb=mix(uGnd,uSky,N.y*.5+.5); float lidS=smoothstep(-.06,.74,(.19*e.x*uSg-.03+uLid.x*.66)-e.y); vec3 sL=vec3(dot(uSun,vS),dot(uSun,vU),dot(uSun,vF)); float ca=pow(max(0.,dot(normalize(vec3(-ip,.75)),normalize(sL+vec3(0.,0.,.3)))),3.); vec3 L=col*(uSunCol*sh*(max(nl,0.)*.5+ca*.75)*.62+amb*.92)*mix(.05,1.,lidS);
         vec3 R=reflect(-V,N); float F=.018+.97*pow(1.-max(dot(N,V),0.),5.); vec3 env=mix(uGnd*.6,uSky*1.7,smoothstep(-.1,.45,R.y)); env+=uSky*3.*smoothstep(.62,.80,R.y)*smoothstep(.99,.85,R.y); env*=.30+.85*smoothstep(.38,.66,vn3(R*vec3(7.,3.,7.)+5.)); L+=env*(F*.75+.006)+uSunCol*sh*pow(max(dot(R,uSun),0.),900.)*2.2; vec3 K=normalize(vF*.55+vU*.75+vS*-.35*uSg); L+=(uSky*2.0+uSunCol*.16)*smoothstep(.974,.988,dot(normalize(R+V*.35),K));
         // eyelids are drawn on the globe so a blink follows its curvature
-        float xo=e.x*uSg; float xn=clamp(abs(xo+.02)/(xo<0.?.90:.84),0.,1.); float arch=1.-pow(xn,mix(2.1,2.7,clamp((uCut.y-1.)*4.,0.,1.))); float cl=uCut.x*xo-.03-.06*(1.-uLid.x); float up=cl+(-.10+uLid.x*.655)*uCut.y*arch*(1.+uCut.x*1.2*xo); float lo=cl-(-.10+uLid.y*.665)*mix(1.,uCut.y,.6)*arch*(1.-uCut.x*xo); float d=min(up-e.y,e.y-lo); float lid=smoothstep(.015,-.015,d); if(lid>0.){ float u; vec3 lc=coat(uEyeC.xyz+vec3(.0,.9*sign(e.y+.3),.4)*uHS.x,.5,u)*(.75+.35*vn2(e.xy*vec2(70.,26.))); lc=mix(vec3(.010,.008,.007),lc*.62,smoothstep(.10,.34,-d)); L=mix(L,hairLight(lc,N,normalize(vU),vW,.8,.3),lid); }
+        float xo=e.x*uSg; float xn=clamp(abs(xo+.02)/(xo<0.?${OPEN[0]}:${OPEN[1]}),0.,1.); float arch=1.-pow(xn,mix(2.1,2.7,clamp((uCut.y-1.)*4.,0.,1.))); float cl=uCut.x*xo-.03-.06*(1.-uLid.x); float up=cl+(-.10+uLid.x*.655)*${OPEN[2]}*arch*(1.+uCut.x*1.2*xo); float lo=cl-(-.10+uLid.y*.665)*mix(1.,uCut.y,.6)*arch*(1.-uCut.x*xo); float d=min(up-e.y,e.y-lo); float lid=smoothstep(.015,-.015,d); if(lid>0.){ float u; vec3 lc=coat(uEyeC.xyz+vec3(.0,.9*sign(e.y+.3),.4)*uHS.x,.5,u)*(.75+.35*vn2(e.xy*vec2(70.,26.))); lc=mix(vec3(.010,.008,.007),lc*.62,smoothstep(${OPEN[3]},-d)); L=mix(L,hairLight(lc,N,normalize(vU),vW,.8,.3),lid); }
         gl_FragColor=vec4(fogApply(L,vW,cameraPosition),0.); }` }); this.eyes = [1, -1].map(sg => { const s = new THREE.Vector3(d.eye.r, d.eye.r, d.eye.r); return add(eg, em(sg)); });
-    // claws
+  }
+  addClaws(S, add) {
     add(this.g.claws, shader({ side: THREE.DoubleSide, uniforms: { ...S }, vertexShader: 'attribute vec3 base;attribute float b1;uniform float uClaw;' + SKIN + 'varying vec3 vW,vN; void main(){ vec4 a=vec4(0.),b=a,c=a; bone(uB,int(b1+.5),1.,a,b,c); vec4 h=vec4(base+position*uClaw-vec3(0.,0.,.004)*(1.-uClaw),1.); vW=vec3(dot(a,h),dot(b,h),dot(c,h)); vN=vec3(dot(a.xyz,normal),dot(b.xyz,normal),dot(c.xyz,normal)); gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }', fragmentShader: 'varying vec3 vW,vN; void main(){ vec3 n=normalize(vN),v=normalize(cameraPosition-vW); float sh=sunShadow(vW,.001); vec3 c=vec3(.72,.62,.50); vec3 L=c*(uSunCol*sh*(max(0.,dot(n,uSun))*.6+.2)*.32+mix(uGnd,uSky,n.y*.5+.5)*.9)+uSunCol*sh*pow(max(0.,dot(n,normalize(uSun+v))),60.)*.3; gl_FragColor=vec4(fogApply(L,vW,cameraPosition),0.); }' }));
   }
   /** detail 0..1: fewer, wider hairs for distant cats and weak devices */
@@ -194,3 +203,6 @@ export class Cat {
   visible(v) { for (const m of this.meshes) m.visible = v; }
   dispose() { for (const m of this.meshes) { this.scene.remove(m); m.material.dispose(); m.customDepthMaterial?.dispose(); } this.texB.dispose(); this.texL.dispose(); this.shellGeo?.dispose(); }
 }
+GEN[1] = { Cat, bake };
+/** a cat of whichever generation her model belongs to */
+export const makeCat = (key, scene, q) => new GEN[T.cats[key].v || 1].Cat(key, scene, q);
