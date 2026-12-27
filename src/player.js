@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { clamp, lerp, smooth, damp, angDiff, noise1, TAU } from './core.js';
 import { CATS } from './cat.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), GR = 9.8;
-const a1 = V(), a2 = V(), a3 = V(), a4 = V(), b1 = V(), b2 = V(), b3 = V();
+const a1 = V(), a2 = V(), a3 = V(), a4 = V(), a5 = V(), b1 = V(), b2 = V(), b3 = V();
 export const MODES = ['ground', 'climb', 'limb', 'air', 'hang'];
 const STEP = { ground: 'onGround', climb: 'onTrunk', limb: 'onLimb', air: 'inAir', hang: 'hanging' };
 
@@ -25,13 +25,20 @@ export class Player {
   // ------------------------------------------------------------ simulation
   update(dt) {
     const I = this.in, g = this.game; this.t += dt; this.cool = Math.max(0, this.cool - dt); this.stun = Math.max(0, this.stun - dt); const cr = I.crouch ? 1 : 0; this.crouch = damp(this.crouch, cr, 9, dt); let mx = I.x, my = I.y; const ml = Math.hypot(mx, my); if (ml > 1) { mx /= ml; my /= ml; } if (this.stun > 0) { mx = my = 0; } else if (this.coil) { mx *= .35; my *= .35; }
-    const sy = Math.sin(this.camYaw), cy = Math.cos(this.camYaw); this.want = b1.set(sy * my - cy * mx, 0, cy * my + sy * mx); this.mx = mx; this.my = my; this.mag = Math.min(1, ml) * (this.stun > 0 ? 0 : 1); // camera looks along (sin,cos); right = (-cos, sin)
+    const cw = this.mode === 'limb' && this.kind === 'local' && this.b ? this.steer(ml) : this.camYaw, sy = Math.sin(cw), cy = Math.cos(cw); this.want = b1.set(sy * my - cy * mx, 0, cy * my + sy * mx); this.mx = mx; this.my = my; this.mag = Math.min(1, ml) * (this.stun > 0 ? 0 : 1); // camera looks along (sin,cos); right = (-cos, sin)
     if (I.meow && !this.wasMeow) { this.st.meow = true; this.fx('meow'); } else this.st.meow = false; this.wasMeow = I.meow; const J = I.jump && !this.wasJump; this.wasJump = I.jump; this.pressed = J; const C = I.claw && !this.wasClaw; this.wasClaw = I.claw; if (C) this.clawT = this.t;
     this.tgtT -= dt; if (this.tgtT < 0 && this.kind === 'local') { this.tgtT = .09; this.target = this.mode === 'air' ? null : this.findTarget(); }
     this[STEP[this.mode]](dt); this.fear = damp(this.fear, this.mode === 'air' && this.air?.fall ? 1 : this.mode === 'hang' ? .7 : clamp(Math.abs(this.x) * 1.1 - .35) + clamp(this.strain - .55) * 1.6, 7, dt); this.noise = damp(this.noise, Math.abs(this.v) * (1 - .72 * this.crouch) / this.def.stealth + (this.mode === 'air' ? .8 : 0), 5, dt);
     if (J && this.stun <= 0 && this.cool <= 0 && this.mode !== 'air') { if (this.mode === 'hang') this.hang.pull = true; else if (!this.coil) { this.aimed = this.target; this.coil = this.mode === 'ground' && this.v > 1.4 ? .075 : this.mode === 'climb' ? .10 : .135; this.fx('scratch', null, .22); } }
     if (this.coil) { if (this.mode === 'air' || this.mode === 'hang') this.coil = 0; else if ((this.coil -= dt) <= 0) { this.coil = 0; this.jump(); } } // haunches load first, then the leap
     this.weigh(dt); this.anchors(dt);
+  }
+  /** On a limb the keys mean along and across it, whatever the exact angle of the camera; what a held key means does not change while it is held. */
+  steer(ml) {
+    const t = this.tree.tan(this.b, clamp(this.s, 0, this.b.len), a5); if (Math.hypot(t.x, t.z) < .25) return this.camYaw; const by = Math.atan2(t.x, t.z), H = Math.PI / 2, held = ml > .3;
+    if (!held || this.quad == null || this.camHand) { const q = angDiff(by, this.camYaw) / H; if (this.quad == null || !held || Math.abs(angDiff(this.quad * H, q * H)) > .95) this.quad = Math.round(q); }
+    else if (this.quadB !== this.b) { let best = -9; const f = this.F.t; for (let q = 0; q < 4; q++) { const y = by + q * H, wx = Math.sin(y) * this.my - Math.cos(y) * this.mx, wz = Math.cos(y) * this.my + Math.sin(y) * this.mx, sc = wx * f.x + wz * f.z + .3 * Math.cos(angDiff(y, this.camYaw)); if (sc > best) { best = sc; this.quad = q; } } }
+    this.quadB = this.b; return by + this.quad * H;
   }
   onGround(dt) {
     const g = this.game, d = this.def, max = lerp(3.0, .55, this.crouch) * d.speed, w = this.want, sp = this.mag * (this.mag > .92 ? max : max * .55); this.x = damp(this.x, 0, 6, dt); if (this.mag > .06) { const ty = Math.atan2(w.x, w.z), df = angDiff(this.yaw, ty); this.yaw += clamp(df, -1, 1) * Math.min(1, dt * lerp(9, 5, clamp(this.v / 3))); this.v = damp(this.v, sp * clamp(1.15 - Math.abs(df) * .55, .15, 1), 5, dt); } else this.v = damp(this.v, 0, 7, dt);
@@ -42,7 +49,7 @@ export class Player {
   }
   setMode(m) { this.mode = m; this.modeT = this.t; if (m !== 'limb') { this.x *= .4; this.xv = 0; } this.strain = 0; this.over = 0; }
   onTrunk(dt) {
-    const T = this.tree, d = this.def, tr = this.b, r = T.radiusAt(tr, this.s), n = a1.set(Math.cos(this.th), 0, Math.sin(this.th)); const my = this.my, up = my > 0 ? 1.0 : .72, icy = this.game.slip || 0; this.vs = damp(this.vs || 0, my * up * d.speed * (1 - .5 * this.crouch) * 1.02, my ? 5 : 9, dt); const e = a2.set(-n.z, 0, n.x), lat = this.want.dot(e) * (Math.abs(this.mx) > .15 ? 1 : 0); this.vth = damp(this.vth, lat * .62 * d.speed, 8, dt); this.s += (this.vs - icy * .10 * (this.in.claw ? 0 : 1)) * dt; this.th += this.vth / Math.max(r, .06) * dt; this.v = this.vs; this.x = damp(this.x, 0, 6, dt);
+    const T = this.tree, d = this.def, tr = this.b, r = T.radiusAt(tr, this.s), n = a1.set(Math.cos(this.th), 0, Math.sin(this.th)); const my = this.my, up = my > 0 ? 1.0 : .72, icy = this.game.slip || 0; this.vs = damp(this.vs || 0, my * up * d.speed * (1 - .5 * this.crouch) * 1.02, my ? 5 : 9, dt); const e = a2.set(-n.z, 0, n.x), rd = -Math.cos(this.camYaw) * e.x + Math.sin(this.camYaw) * e.z; if (Math.abs(rd) > .25 || !this.lr) this.lr = Math.sign(rd) || 1; const lat = Math.abs(this.mx) > .15 ? this.mx * this.lr : 0; this.vth = damp(this.vth, lat * .62 * d.speed, 8, dt); this.s += (this.vs - icy * .10 * (this.in.claw ? 0 : 1)) * dt; this.th += this.vth / Math.max(r, .06) * dt; this.v = this.vs; this.x = damp(this.x, 0, 6, dt);
     if (tr.parent) { if (this.s < .16) { if (this.vs < 0) { const s0 = tr.s0; this.b = tr.parent; this.s = Math.max(.6, s0 + .02); return; } this.s = .16; } }
     else if (this.s < .55) { T.axis(tr, .55, a3); this.p.copy(a3).addScaledVector(n, r * T.flareAt(.1) + .14); this.p.y = this.game.gy(this.p.x, this.p.z); this.yaw = Math.atan2(n.x, n.z); if (this.vs < 0) { this.H.p.copy(this.p).addScaledVector(n, -.02); this.p.addScaledVector(n, .26); this.setMode('ground'); this.v = 0; return; } this.s = .55; }
     this.s = Math.min(this.s, T.topOf(tr)); // limbs in the way: haul up on top of them

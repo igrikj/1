@@ -90,7 +90,7 @@ export class Rig {
     for (const l of this.legs) {
       const fr = l.front, A = fr ? F : H; // home of this paw on the support surface
       const w0 = (fr ? this.wF : this.wR) * lerp(1, this.def.track, smooth(.05, .4, av)) * (1 - .25 * smooth(1.2, 2.6, av)) * (fr ? 1 - .22 * sit : 1 + .42 * sit), stp = this.stp, w = Math.min(lerp(w0 * (1 + .25 * this.crouch), (fr ? .064 : .060) * S, stp), Math.max(r * lerp(.72, .80, stp), .006 * S)), lat = t4.crossVectors(A.n, A.t).normalize();
-      const reach = (fr ? -.030 * S * sit + .115 * S * this.stretch + .012 * S : .168 * S * sit) + stp * (fr ? .066 : .020) * S - (fr ? 0 : .015 * S * this.crouch) + (fr ? .02 * S * this.crouch : 0);
+      const reach = (fr ? -.030 * S * sit + .115 * S * this.stretch + .012 * S : .168 * S * sit) + stp * (fr ? .060 : -.058) * S - (fr ? 0 : (.015 * this.crouch + .030 * (1 - stp) * (1 - sit) * (1 - .5 * this.crouch)) * S) + (fr ? .02 * S * this.crouch : 0);
       l.home.copy(A.p).addScaledVector(lat, l.side * w).addScaledVector(A.t, reach);
       if (hang && fr) { const hg = st.hang; l.home.copy(F.p).addScaledVector(hg.t, l.side * hg.sg * .036 * S); }
       const grounded = surf || (hang && fr) || (hang && (st.hang.up || 0) > .45);
@@ -100,7 +100,7 @@ export class Rig {
       if (!l.swing) {
         if (l.att) env.world(l.att, l.pos, l.n); const dd = l.pos.distanceTo(l.home);
         const far = dd > (av > .05 ? stance * av * .75 + .055 * S : lerp(.030, .05, l.i / 4) * S); l.stepT += dt; const partner = this.legs[(l.i + 2) % 4], diag = this.legs[l.i ^ 1];
-        if (lift) this.startStep(l, env, sw, stance, v, A); else if (far && (av > .05 ? dd > .13 * S || l.stepT > stance * 1.4 : !partner.swing && !diag.swing && busy < 2)) { this.startStep(l, env, av > .05 ? sw * .8 : dd > .12 * S ? .14 : .21, av > .05 ? stance : 0, v, A); busy++; }
+        if (lift) this.startStep(l, env, sw, stance, v, A); else if ((dd > .30 * S || l.over > .022 * S && busy < 2) && l.stepT > .09) { this.startStep(l, env, .10, av > .05 ? stance * .6 : 0, v, A); busy++; } else if (far && (av > .05 ? dd > .13 * S || l.stepT > stance * 1.4 : !partner.swing && !diag.swing && busy < 2)) { this.startStep(l, env, av > .05 ? sw * .8 : dd > .12 * S ? .14 : .21, av > .05 ? stance : 0, v, A); busy++; }
       }
       if (l.swing) {
         l.u += dt / l.dur; const rem = Math.max(0, 1 - l.u) * l.dur; if (l.u < .85) this.aim(l, env, rem + stance * .5 * (l.ahead ? 1 : 0), v, A); const u = ease(clamp(l.u)), arc = Math.sin(Math.PI * Math.pow(clamp(l.u), .85));
@@ -116,7 +116,7 @@ export class Rig {
     const { l1, l2 } = l; t1.subVectors(ank, root); let D = t1.length(); const mx = (l1 + l2) * .994; l.over = Math.max(0, D - mx); (l.pull ||= V()).copy(t1).divideScalar(D || 1); const dir = t2.copy(l.pull); if (D > mx) D = mx; D = Math.max(D, Math.abs(l1 - l2) * 1.05); const ca = clamp((l1 * l1 + D * D - l2 * l2) / (2 * l1 * D), -1, 1), sa = Math.sqrt(1 - ca * ca); t3.copy(pole).addScaledVector(dir, -pole.dot(dir)).normalize(); const knee = t4.copy(root).addScaledVector(dir, l1 * ca).addScaledVector(t3, l1 * sa), end = t5.copy(root).addScaledVector(dir, D);
     const d1 = (l.w1 ||= V()).subVectors(knee, root).normalize(), d2 = (l.w2 ||= V()).subVectors(end, knee).normalize(), pn = (l.w3 ||= V()).crossVectors(d1, d2); if (pn.lengthSq() < 1e-8) pn.crossVectors(d1, t3).negate(); pn.normalize(); const [b1, b2, b3] = l.b, P = this.P, R = this.R; P[b1].copy(root); P[b2].copy(knee); P[b3].copy(end); this.basis(d1, pn, R[b1]).multiply(l.i1); this.basis(d2, pn, R[b2]).multiply(l.i2);
   }
-  pawFrame(l, body, o) { t4.copy(Z).applyQuaternion(body); t4.addScaledVector(l.n, -t4.dot(l.n)); if (t4.lengthSq() < .02) { t4.copy(Y).applyQuaternion(body).multiplyScalar(1); t4.addScaledVector(l.n, -t4.dot(l.n)); } l.f.copy(t4.normalize()); look(l.f, l.n, o); return ry(o, l.side * (l.front ? lerp(.10, -.16, this.stp) : lerp(.16, .52, this.stp))); }
+  pawFrame(l, body, o) { t4.copy(Z).applyQuaternion(body); t4.addScaledVector(l.n, -t4.dot(l.n)); if (t4.lengthSq() < .02) { t4.copy(Y).applyQuaternion(body).multiplyScalar(1); t4.addScaledVector(l.n, -t4.dot(l.n)); } l.f.copy(t4.normalize()); look(l.f, l.n, o); return ry(o, l.side * (l.front ? lerp(.10, -.16, this.stp) : lerp(.07, .20, this.stp))); }
   foreLeg(l, st) {
     const S = this.S, { P, R, h, off, id } = this, c = id.chest, sc = l.sc, [b1, , b3, b4] = l.b, f = t5.copy(Z).applyQuaternion(R[c]).clone(), dn = V().copy(Y).applyQuaternion(R[c]).negate();
     const sh0 = V().copy(off[sc]).applyQuaternion(R[c]).add(P[c]); if (l.free > 0 || l.ov) this.freePaw(l, st, R[c], sh0); t6.subVectors(l.pos, sh0); const fwd = t6.dot(f), dr = Math.max(.05, t6.dot(dn)), ang = Math.atan2(fwd - .046 * S, dr), load = l.swing || l.free > 0 ? 0 : 1; l.load += (load - l.load) * .25;
@@ -130,9 +130,9 @@ export class Rig {
   }
   hindLeg(l, st) {
     const S = this.S, { P, R, off } = this, [b1, , b3, b4] = l.b, f = V().copy(Z).applyQuaternion(R[0]), dn = V().copy(Y).applyQuaternion(R[0]).negate(), root = V().copy(off[b1]).applyQuaternion(R[0]).add(P[0]); if (l.free > 0 || l.ov) this.freePaw(l, st, R[0], root);
-    t6.subVectors(l.pos, root); const fwd = t6.dot(f), qp = this.pawFrame(l, R[0], q1).clone(), dr = t6.dot(dn); let roll = l.swing ? lerp(.55, -.12, clamp(l.u)) + .55 * l.sw : clamp(-(fwd + .004 * S) * 4.6 / S, -.30, .95) + .15 * clamp(dr / this.yh - 1, -1, 1); roll = lerp(roll, -.88, this.sit * (l.swing ? .4 : 1)) - .30 * this.crouch * (1 - this.sit); if (l.free > 0 || l.ov) roll = l.rollT ?? .4; if (st.steep > .55 && !l.swing && st.mode === 'surf') roll = lerp(roll, -.35, .6); l.roll += (roll - l.roll) * (l.swing ? .6 : .35);
+    t6.subVectors(l.pos, root); const fwd = t6.dot(f), qp = this.pawFrame(l, R[0], q1).clone(), dr = t6.dot(dn); let roll = l.swing ? lerp(.55, -.12, clamp(l.u)) + .55 * l.sw : clamp(-(fwd + .030 * S) * 4.6 / S + (.27 + .20 * smooth(.25, .08, st.r ?? 9)) * (1 - this.crouch) - clamp(this.H.t.y, -.45, .30) * (1 - this.stp), -.22, .95) + .15 * clamp(dr / this.yh - 1, -1, 1); roll = lerp(roll, -.88, this.sit * (l.swing ? .4 : 1)) - .30 * this.crouch * (1 - this.sit); if (l.free > 0 || l.ov) roll = l.rollT ?? .4; if (st.steep > .55 && !l.swing && st.mode === 'surf') roll = lerp(roll, .12, .6); l.roll += (roll - l.roll) * (l.swing ? .6 : .35);
     const qm = qp.clone(); rx(qm, l.roll); R[b3].copy(qm); R[b4].copy(qp); rx(R[b4], l.swing || l.free > 0 ? l.roll * 1.1 : l.roll * .10); const J = V().copy(l.pos).addScaledVector(l.n, l.sole * .92 + (l.swing ? 0 : Math.max(0, l.roll) * .004 * S)), ank = V().copy(l.ank).applyQuaternion(qm).add(J);
-    const pole = V().copy(f).addScaledVector(dn, .10).addScaledVector(X.clone().applyQuaternion(R[0]), l.side * (.30 + .5 * this.crouch - .06 * this.sit + .40 * this.stp)); this.solve(l, root, ank, pole); P[b4].copy(off[b4]).applyQuaternion(qm).add(P[b3]);
+    const pole = V().copy(f).addScaledVector(dn, .10).addScaledVector(X.clone().applyQuaternion(R[0]), l.side * (.22 + .28 * this.crouch * (1 - this.stp) + .50 * this.stp)); this.solve(l, root, ank, pole); P[b4].copy(off[b4]).applyQuaternion(qm).add(P[b3]);
   }
   /** Paws that touch nothing: leaping, falling, dangling, washing. */
   freePaw(l, st, body, root) {

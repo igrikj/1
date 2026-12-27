@@ -45,12 +45,12 @@ export const G = {
   uSky: { value: new THREE.Color(.5, .6, .7) }, uGnd: { value: new THREE.Color(.2, .18, .15) },
   uFog: { value: V4(.02, .12, 0, 0) }, uFogCol: { value: new THREE.Color(.6, .65, .7) }, uFogSun: { value: V4(1, .9, .7, .5) },
   uShadow: { value: null }, uShadowM: { value: new THREE.Matrix4() }, uShadowOn: { value: 0 }, uShadowTx: { value: 1 / 2048 },
-  uFade: { value: V4(0, 0, 0, 0) }, uSnow: { value: 0 }, uWet: { value: 0 }, uDapple: { value: 0 }, uFarS: { value: null },
+  uFade: { value: V4(0, 0, 0, 0) }, uFadeA: { value: new THREE.Vector3() }, uOwn: { value: new THREE.Vector3(-9, -9, 0) }, uSnow: { value: 0 }, uWet: { value: 0 }, uDapple: { value: 0 }, uFarS: { value: null },
 };
 
 export const GLSL_COMMON = /* glsl */`
 uniform float uTime; uniform vec3 uWind; uniform vec3 uSun; uniform vec3 uSunCol; uniform vec3 uSky; uniform vec3 uGnd;
-uniform vec4 uFog; uniform vec3 uFogCol; uniform vec4 uFogSun; uniform vec4 uFade; uniform float uSnow; uniform float uDapple; uniform sampler2D uFarS;
+uniform vec4 uFog; uniform vec3 uFogCol; uniform vec4 uFogSun; uniform vec4 uFade; uniform vec3 uFadeA; uniform vec3 uOwn; uniform float uSnow; uniform float uDapple; uniform sampler2D uFarS;
 float h11(float p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);}
 float h12(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
