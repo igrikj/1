@@ -55,9 +55,9 @@ function layout() {
 
 // ---------------------------------------------------------------- menu
 const radio = (box, value, pick) => { for (const b of box.querySelectorAll('button')) { b.setAttribute('aria-checked', String(b.dataset.v === String(value))); b.tabIndex = b.dataset.v === String(value) ? 0 : -1; if (!b.onclick) { b.onclick = () => pick(b.dataset.v); b.onkeydown = e => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return; e.preventDefault(); const l = [...box.children], q = l[(l.indexOf(b) + d + l.length) % l.length]; q.focus(); q.click(); }; } } };
-const DEV = { kbm: 'WASD + mouse', kb2: 'Arrows + Enter', pad0: 'Gamepad 1', pad1: 'Gamepad 2', pad2: 'Gamepad 3', pad3: 'Gamepad 4' };
+const DEV = { kbm: 'WASD, mouse', kb2: 'Arrows', pad0: 'Gamepad 1', pad1: 'Gamepad 2', pad2: 'Gamepad 3', pad3: 'Gamepad 4' };
 const devOK = d => d.startsWith('pad') ? +d.slice(3) < padCount() : !touch.on || matchMedia('(any-pointer: fine)').matches;
-const NET_NOTE = 'Climb opens a room. Send friends the code: they open this page and press Join, up to four cats in one tree.';
+const NET_NOTE = 'Create a room and send friends the code: they open this page and press Join. Up to four cats in one tree.';
 const face = (e, k) => { e.style.setProperty('--face', `url(assets/ui/face-${k}.webp)`); e.style.setProperty('--coat', `url(assets/ui/coat-${k}.webp)`); };
 const el = (tag, cls, o = {}) => { const e = Object.assign(document.createElement(tag), o); if (cls) e.className = cls; return e; }, icon = k => { const n = 'http://www.w3.org/2000/svg', s = document.createElementNS(n, 'svg'), u = document.createElementNS(n, 'use'); u.setAttribute('href', '#i-' + k); s.setAttribute('class', 'ic'); s.setAttribute('aria-hidden', 'true'); s.append(u); return s; };
 let seat = 0; // whose cat the portraits change on a split screen
