@@ -97,7 +97,7 @@ export function buildTree(tree, T, qual) {
       if(uSnow>0.){ float dl=dot(diffuseColor.rgb,vec3(.3,.5,.2)); diffuseColor.rgb=mix(vec3(dl),diffuseColor.rgb,.5)*vec3(.60,.57,.58)*mix(.70,1.15,fbm3(vRest*vec3(7.,2.6,7.))*1.1); } gSnow=uSnow*max(smoothstep(.22,.60,vWN.y+(mn-.45)*.6+(.5-gArd.b)*.3),smoothstep(.86,1.08,dot(vWN,vec3(-.62,.10,.78))+(mn-.45)*1.5+(mf-.45)*.5)*.90); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.905,.97),gSnow);`,
     alphatest_fragment: '@@ ' + FADE_A, roughnessmap_fragment: 'float roughnessFactor=mix(mix(gArd.g,.98,gMoss),.62,gSnow);',
     normal_fragment_maps: '@@ normal=normalize(mix(normal,normalize(vNormal),max(gSnow*.7,gMoss*.35)));',
-    aomap_fragment: 'float ambientOcclusion=vExt.y*mix(.55,1.,gArd.r); reflectedLight.indirectDiffuse*=ambientOcclusion; reflectedLight.indirectSpecular*=ambientOcclusion*ambientOcclusion;' } });
+    aomap_fragment: 'float ambientOcclusion=clamp(vExt.y,0.,1.)*mix(.55,1.,gArd.r); reflectedLight.indirectDiffuse*=ambientOcclusion; reflectedLight.indirectSpecular*=ambientOcclusion*ambientOcclusion;' } });
   const mesh = new THREE.Mesh(g, bark); mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false;
   mesh.customDepthMaterial = patch(new THREE.MeshDepthMaterial(), { key: 'barkD', uniforms: N, vp: NODE_GLSL + 'attribute vec3 aNode;', vPos: 'vec3 transformed=position; vec3 dn=vec3(0,1,0); float pc; nodeXf(aNode.x,aNode.y,aNode.z,transformed,dn,pc);' });
   group.add(mesh);
