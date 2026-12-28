@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Пережить Помпеи</title>
+<meta name="claude:search" content="Интерактивная историческая игра на выживание на русском языке: сутки извержения Везувия 79 года. Игрок выбирает героя (пекарь, рабыня или врач), собирает вещи, решает, когда и какой дорогой уходить из Помпей, и встречает людей в пути. Живая рисованная сцена темнеет и заносится пемзой, есть карта залива и 12 исходов. Текстовый квест, симулятор выживания, survival game about Pompeii and Vesuvius.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Forum&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <section id="stage">
+    <canvas id="scene" role="img" aria-label="Рисованная сцена: Помпеи и Везувий"></canvas>
+    <div id="hud" hidden><b id="clock">13:00</b><span id="place"></span><span id="deep"></span></div>
+    <button id="sound" type="button" aria-pressed="false">Включить звук</button>
+  </section>
+
+  <section id="start">
+    <h1>Пережить Помпеи</h1>
+    <p class="lead">79 год, осень, час дня. До гибели города восемнадцать с половиной часов, и не каждое место, которое кажется безопасным, доживёт до утра. Кем вы проживёте эти сутки?</p>
+    <div id="roles"></div>
+    <div id="resume"></div>
+    <p class="small">Время, глубина пемзы и часы смертельных потоков взяты из классической реконструкции извержения. Герои и встречи вымышлены, командующий флотом Плиний настоящий.</p>
+  </section>
+
+  <section id="play" hidden>
+    <div id="body">
+      <div id="bars"></div>
+      <div id="story" aria-live="polite" tabindex="-1"></div>
+      <div id="choices"></div>
+    </div>
+    <aside>
+      <h2>Карта</h2>
+      <svg id="map" role="group" aria-label="Карта"></svg>
+      <h2>С собой</h2>
+      <div id="bag"></div>
+      <details id="diary"><summary>Дневник</summary><ol id="log"></ol></details>
+      <button id="restart" type="button" class="plain">Начать заново</button>
+    </aside>
+  </section>
+  <section id="end" hidden tabindex="-1"></section>
+</main>
+<script src="engine.js"></script>
+<script src="story.js"></script>
+<script src="scene.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>
