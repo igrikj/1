@@ -75,8 +75,8 @@ export class Sync {
     const g = this.game; if (g.phase === 'load') return; const here = new Set();
     for (const o of order) {
       const s = o.s, key = CAT_KEYS.includes(s.k) ? s.k : 'ginger'; here.add(o.id); this.lost.delete(o.id); const p = g.players.find(x => x.id === o.id);
-      if (!p) { if (!this.adding.has(o.id)) { this.adding.add(o.id); g.addPlayer({ key, id: o.id, name: cleanName(s.n) || 'Кот', kind: 'remote', slot: o.r % 6 }).then(q => { this.adding.delete(o.id); this.on.people(q, true); }); } continue; }
-      p.name = cleanName(s.n) || 'Кот'; if (p.key !== key && !p.busy) { p.busy = true; g.recast(p, key).finally(() => { p.busy = false; }); }
+      if (!p) { if (!this.adding.has(o.id)) { this.adding.add(o.id); g.addPlayer({ key, id: o.id, name: cleanName(s.n) || 'Cat', kind: 'remote', slot: o.r % 6 }).then(q => { this.adding.delete(o.id); this.on.people(q, true); }); } continue; }
+      p.name = cleanName(s.n) || 'Cat'; if (p.key !== key && !p.busy) { p.busy = true; g.recast(p, key).finally(() => { p.busy = false; }); }
       if (this.seq.get(o.id) === s.i) continue; this.seq.set(o.id, s.i); p.last = s; if (s.q !== g.seed) continue;
       p.unpack(s.s, num); if (Array.isArray(s.b)) for (const k of s.b.slice(0, 40)) { const n = num(k, 0, 1e5, -1) | 0; if (n > 0 && !g.snaps.includes(n) && n < g.tree.nodes) g.snapBranch(n, null, true); }
     }

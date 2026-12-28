@@ -11,7 +11,7 @@ const STEP = { ground: 'onGround', climb: 'onTrunk', limb: 'onLimb', air: 'inAir
 export const flight = (prey, h, dy) => clamp((prey ? .20 : .27) + .15 * h + .13 * Math.max(0, dy) + .05 * Math.max(0, -dy), .26, .72);
 export class Player {
   constructor(game, o) {
-    Object.assign(this, { game, name: 'Кот', key: 'ginger', kind: 'local', feathers: 0 }, o); this.def = CATS[this.key]; this.in = { x: 0, y: 0, jump: false, claw: false, crouch: false, meow: false }; this.yaw = 0; this.camYaw = 0; this.camPitch = .24;
+    Object.assign(this, { game, name: 'Cat', key: 'ginger', kind: 'local', feathers: 0 }, o); this.def = CATS[this.key]; this.in = { x: 0, y: 0, jump: false, claw: false, crouch: false, meow: false }; this.yaw = 0; this.camYaw = 0; this.camPitch = .24;
     this.F = { p: V(), n: V(0, 1, 0), t: V(0, 0, 1) }; this.H = { p: V(), n: V(0, 1, 0), t: V(0, 0, 1) }; this.load = { b: null, s: 0, w: 0 }; this.st = { mode: 'surf', F: this.F, H: this.H, v: 0, crouch: 0, lean: 0, look: null, prey: null, r: 9, steep: 0, claw: 0, wind: null, air: null, hang: null, fear: 0 }; this.L = .26; this.reset();
   }
   get tree() { return this.game.tree; }

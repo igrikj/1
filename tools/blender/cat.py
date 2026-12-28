@@ -13,7 +13,7 @@ BREEDS = {
  'british': dict(coat='plush',drop=.74,scale=1.04,smile=(.10,-.09),bodyW=1.04,bodyLen=.94,belly=1.36,leg=.92,legT=1.02,headS=1.84,headW=1.07,cheek=1.32,muzzle=.40,muzW=1.18,ear=.92,earOut=.44,earW=1.06,tail=.90,tailT=1.12,neck=1.26,neckL=.6,eye=.90,top=.74,brow=-.06),
  'exotic':  dict(coat='teddy',flat=1,low=-.024,drop=.46,scale=.98,smile=(.36,-.40),half=.46,earP=.60,bodyW=1.06,bodyLen=.88,belly=1.42,leg=.82,legT=1.14,headS=1.92,headW=1.10,cheek=1.30,muzzle=.14,muzW=1.18,ear=.72,earX=1.13,earOut=.28,earF=.35,earW=1.0,tail=.74,tailT=1.25,neck=1.32,neckL=.5,eye=.80,eyeY=-.30,top=.74,brow=-.04),
  'bobtail': dict(coat='semi',drop=1.02,scale=1.07,smile=(.18,.12),bridge=.74,chin=.76,bodyW=1.02,bodyLen=.99,belly=1.25,leg=1.0,legT=1.10,headS=1.74,headW=1.02,cheek=1.16,muzzle=.56,muzW=1.03,ear=1.10,earOut=.10,earW=.98,tail=.23,tailT=1.15,neck=1.12,neckL=1.05,eyeX=.79,eye=.76,top=.74,brow=.08),
- 'silver':  dict(coat='velvet',drop=.70,scale=.99,smile=(.12,.04),earP=.60,bodyW=1.09,bodyLen=.95,belly=1.36,leg=.92,legT=1.12,headS=1.90,headW=1.05,cheek=1.28,muzzle=.36,muzW=1.12,ear=.90,earX=1.06,earOut=.42,earW=1.04,tail=.94,tailT=1.25,neck=1.22,neckL=.7,eyeX=.94,eye=.86,top=.74,brow=-.05),
+ 'silver':  dict(one=1,coat='satin',drop=.70,scale=1.02,smile=(.13,.06),earP=.50,bodyW=.905,bodyLen=.98,belly=.92,leg=1.09,legT=1.02,headS=1.86,headW=1.03,cheek=1.20,muzzle=.68,muzW=1.16,ear=.86,earX=1.03,earOut=.26,earW=1.06,tail=.96,tailT=1.42,neck=1.0,neckL=1.0,eyeX=.94,eye=.82,top=.74,brow=.06),
 }
 
 def V(*a): return np.array(a, np.float64)
@@ -22,7 +22,7 @@ class Field:
     """Half-space (x>=0) signed distance grid with local smooth blending."""
     def __init__(s, lo, hi, h):
         s.lo=np.array(lo); s.h=h; s.n=np.ceil((np.array(hi)-s.lo)/h).astype(int)+1
-        s.d=np.full(s.n, .05, np.float32); s.mg=0.   # mg: extra reach, so that a later wide blend finds true distances here
+        s.d=np.full(s.n, .05, np.float32); s.mg=0.; s.ks=1.   # mg: extra reach, so that a later wide blend finds true distances here
         s.ax=[(s.lo[i]+np.arange(s.n[i])*h).astype(np.float32) for i in range(3)]
     def box(s, a, b, m):
         i0=np.clip(np.floor((np.minimum(a,b)-m-s.lo)/s.h).astype(int),0,s.n-1); i1=np.clip(np.ceil((np.maximum(a,b)+m-s.lo)/s.h).astype(int)+1,1,s.n)
@@ -30,11 +30,11 @@ class Field:
         X,Y,Z=np.meshgrid(*[s.ax[k][sl[k]] for k in range(3)],indexing='ij')
         return sl,X,Y,Z
     def add(s, sl, d, k):
-        a=s.d[sl]
+        a=s.d[sl]; k=k*s.ks
         if k<=0: s.d[sl]=np.minimum(a,d); return
         h=np.maximum(k-np.abs(a-d),0)/k; s.d[sl]=(np.minimum(a,d)-h*h*k*.25).astype(np.float32)
     def sub(s, sl, d, k):
-        a=s.d[sl]; d=-d
+        a=s.d[sl]; d=-d; k=k*s.ks
         h=np.maximum(k-np.abs(a-d),0)/max(k,1e-9); s.d[sl]=(np.maximum(a,d)+h*h*k*.25).astype(np.float32)
     def cone(s, a, b, ra, rb, k, flat=None):
         a=V(*a);b=V(*b);sl,X,Y,Z=s.box(a,b,max(ra,rb)*1.5+k+.004+s.mg)
@@ -69,7 +69,7 @@ def rot(ax,deg):
     return {'x':np.array([[1,0,0],[0,c,-s],[0,s,c]]),'y':np.array([[c,0,s],[0,1,0],[-s,0,c]]),'z':np.array([[c,-s,0],[s,c,0],[0,0,1]])}[ax]
 
 def build_field(B,vox):
-    J=S2.joints(B); w=B['bodyW']; F=Field((-3*vox,-.004,J['tail10'][2]-.016),(.094*w**.5,J['_hc'][1]+.100,J['_hc'][2]+.082),vox); S2.build(F,B,J); return F,J
+    J=S2.joints(B); w=B['bodyW']; F=Field((-3*vox,-.004,J['tail10'][2]-.016),((.122 if B.get('one') else .094)*w**.5,J['_hc'][1]+.100,J['_hc'][2]+.082),vox); S2.build(F,B,J); return F,J
 
 BONES=[('hips',None,'hips','spine1'),('spine1','hips','spine1','spine2'),('spine2','spine1','spine2','spine3'),('spine3','spine2','spine3','chest'),('chest','spine3','chest','neck1'),
  ('neck1','chest','neck1','neck2'),('neck2','neck1','neck2','head'),('head','neck2','head','head_e'),('jaw','head','jaw','jaw_e')]

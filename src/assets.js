@@ -1,13 +1,14 @@
 // Loads everything once; each place asks only for the textures it needs.
 import { tex, json, image, pixels } from './core.js';
+import { unpack } from './unpack.js';
 import { SPECIES } from './tree.js';
 import { PLACES } from './env.js';
 export const T = { img: {}, relief: {}, cats: {} };
-const once = {}; const need = (k, f) => once[k] ||= f().then(r => T[k] = r);
+const once = {}; const need = (k, f) => once[k] ||= f().then(r => T[k] = r, e => { delete once[k]; throw e; }); /* a lost download may be asked for again */
 export async function common() {
   await Promise.all([need('leaf_c', () => tex('tex/leaf_c', { wrap: false })), need('leaf_n', () => tex('tex/leaf_n', { wrap: false })), need('fern_c', () => tex('tex/fern_c', { wrap: false })), need('fern_n', () => tex('tex/fern_n', { wrap: false }))]);
 }
-export const cat = k => once['cat' + k] ||= json(`cats/${k}.json`).then(d => T.cats[k] = d);
+export const cat = k => once['cat' + k] ||= json(`cats/${k}.json`).then(unpack).then(d => T.cats[k] = d).catch(e => { delete once['cat' + k]; throw e; });
 export async function place(key, species) {
   const p = PLACES[key], b = SPECIES[species || p.species].bark, jobs = [];
   const set = n => jobs.push(need(n + '_c', () => tex('tex/' + n + '_c', { srgb: true })), need(n + '_n', () => tex('tex/' + n + '_n')), need(n + '_r', () => tex('tex/' + n + '_r')));

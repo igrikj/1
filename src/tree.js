@@ -8,10 +8,11 @@ const UP = V(0, 1, 0);
 const _a = V(), _b = V(), _c = V(), _d = V(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion();
 
 export const SPECIES = {
-  plane:  { name: 'Платан', bark: 'bark_plane', barkScale: .95, leaf: 0, leafSize: .155, height: [8.2, 9.8], trunk: [.27, .34], limbs: [9, 11], limbLen: [2.6, 4.4], rise: .50, droop: .32, gnarl: .75, fork: [1, 2], sub: 6, twigs: 5, moss: .05, relief: .006, density: .85, pal: [[.33, .42, .10], [.62, .56, .13], [.72, .47, .12], [.48, .27, .10]], flare: .35 },
-  oak:    { name: 'Дуб', bark: 'bark_oak', barkScale: .85, leaf: 1, leafSize: .125, height: [7.2, 8.6], trunk: [.32, .40], limbs: [10, 13], limbLen: [2.5, 4.4], rise: .34, droop: .22, gnarl: 1.15, fork: [1, 2], sub: 8, twigs: 6, moss: .95, relief: .016, density: 1.25, pal: [[.20, .33, .07], [.36, .42, .08], [.70, .50, .08], [.55, .28, .08]], flare: .6 },
-  maple:  { name: 'Клён', bark: 'bark_fissure', barkScale: .9, leaf: 2, leafSize: .125, height: [7.6, 9.2], trunk: [.26, .33], limbs: [9, 12], limbLen: [2.2, 3.9], rise: .55, droop: .30, gnarl: .8, fork: [1, 2], sub: 7, twigs: 5, moss: .28, relief: .012, density: 1.05, pal: [[.78, .58, .08], [.86, .42, .06], [.74, .20, .05], [.56, .52, .10]], flare: .45 },
-  cherry: { name: 'Старая вишня', bark: 'bark_cherry', barkScale: .7, leaf: 3, leafSize: .078, height: [5.8, 7.0], trunk: [.22, .29], limbs: [7, 9], limbLen: [2.2, 3.6], rise: .62, droop: .42, gnarl: 1.2, fork: [2, 3], sub: 8, twigs: 6, moss: .15, relief: .008, density: .30, pal: [[.45, .30, .10], [.55, .22, .08], [.40, .20, .10], [.50, .40, .12]], flare: .4 },
+  plane:  { name: 'Plane tree', bark: 'bark_plane', barkScale: .95, leaf: 0, leafSize: .155, height: [8.2, 9.8], trunk: [.27, .34], limbs: [9, 11], limbLen: [2.6, 4.4], rise: .50, droop: .32, gnarl: .75, fork: [1, 2], sub: 6, twigs: 5, moss: .05, relief: .006, density: .85, pal: [[.33, .42, .10], [.62, .56, .13], [.72, .47, .12], [.48, .27, .10]], flare: .35 },
+  oak:    { name: 'Oak', bark: 'bark_oak', barkScale: .85, leaf: 1, leafSize: .125, height: [7.2, 8.6], trunk: [.32, .40], limbs: [10, 13], limbLen: [2.5, 4.4], rise: .34, droop: .22, gnarl: 1.15, fork: [1, 2], sub: 8, twigs: 6, moss: .95, relief: .016, density: 1.25, pal: [[.20, .33, .07], [.36, .42, .08], [.70, .50, .08], [.55, .28, .08]], flare: .6 },
+  lookout: { name: 'Old oak', bark: 'bark_oak', barkScale: .85, leaf: 1, leafSize: .115, height: [7.2, 7.2], trunk: [.36, .36], limbs: [10, 10], limbLen: [2.4, 3.8], rise: .40, droop: .26, gnarl: 1.1, fork: [1, 1], sub: 8, twigs: 6, moss: 1.15, relief: .016, density: 1.1, pal: [[.070, .150, .026], [.130, .220, .034], [.260, .330, .045], [.42, .36, .05]], flare: .6, stage: 1 },
+  maple:  { name: 'Maple', bark: 'bark_fissure', barkScale: .9, leaf: 2, leafSize: .125, height: [7.6, 9.2], trunk: [.26, .33], limbs: [9, 12], limbLen: [2.2, 3.9], rise: .55, droop: .30, gnarl: .8, fork: [1, 2], sub: 7, twigs: 5, moss: .28, relief: .012, density: 1.05, pal: [[.78, .58, .08], [.86, .42, .06], [.74, .20, .05], [.56, .52, .10]], flare: .45 },
+  cherry: { name: 'Old cherry', bark: 'bark_cherry', barkScale: .7, leaf: 3, leafSize: .078, height: [5.8, 7.0], trunk: [.22, .29], limbs: [7, 9], limbLen: [2.2, 3.6], rise: .62, droop: .42, gnarl: 1.2, fork: [2, 3], sub: 8, twigs: 6, moss: .15, relief: .008, density: .30, pal: [[.45, .30, .10], [.55, .22, .08], [.40, .20, .10], [.50, .40, .12]], flare: .4 },
 };
 
 export class Tree {
@@ -44,11 +45,12 @@ export class Tree {
     const nL = R.int(...sp.limbs), yLo = 1.25, yHi = H * .93; let az = R() * TAU;
     for (let i = 0; i < nL; i++) {
       const u = (i + .15 + R() * .5) / nL, y = lerp(yLo, yHi, Math.pow(u, .92)); az += 2.399963 + R.norm() * .28;
-      const s = (y + .4) / step * step, rT = this.radiusAt(trunk, s);
+      const s = (y + .4) / step * step, rT = this.radiusAt(trunk, s); if (sp.stage && y < 4.3 && Math.cos(az - .45) > -.35) continue; /* nothing hangs between the lens and the cat in the menu */
       const L = R.range(...sp.limbLen) * (1 - .55 * Math.pow(u, 1.6)) * lerp(1.02, .9, hard);
       const r0 = Math.min(rT * .62, (.024 + L * .0165) * R.range(.9, 1.15)) * lerp(1.05, .86, hard);
       this.limb(R, trunk, s, az, L, r0, sp.rise * R.range(.6, 1.25) + u * .35, 1);
     }
+    if (sp.stage) this.stageLimb(trunk);
     // the crown divides: one or two leaders leave the trunk steeply and carry limbs of their own
     const nF = sp.fork?.[0] ? R.int(...sp.fork) : 0; let fa = R() * TAU; for (let i = 0; i < nF; i++) { fa += TAU / nF + R.norm() * .4; const u = R.range(.34, .58) + i * .06, s = (u * H + .4), rT = this.radiusAt(trunk, s); this.limb(R, trunk, s, fa, (H * 1.02 - u * H) * R.range(.92, 1.1), rT * R.range(.62, .78), R.range(.95, 1.2), 1, true); }
     // dry wood: bare, bleached, and not to be trusted
@@ -76,6 +78,12 @@ export class Tree {
       }
     }
     return b;
+  }
+  /** the menu sits its cat on this one: a thick mossy arm that climbs away to the right of the picture */
+  stageLimb(trunk) {
+    const pts = [], rad = [], n = 20, L = 4.6, o = this.pointAt(trunk, 2.1, V()), p = o.clone(); for (let i = 0; i <= n; i++) { const u = i / n, e = lerp(.40, .04, smooth(.08, .32, u)) + .30 * smooth(.42, .75, u), y = noise1(u * 5 + 3.1) * .34 * smooth(.35, .7, u); pts.push(p.clone()); rad.push(lerp(.150, .014, Math.pow(u, 1.05))); p.x += Math.cos(e) * Math.cos(y) * L / n; p.y += Math.sin(e) * L / n; p.z += Math.cos(e) * Math.sin(y) * L / n; }
+    const b = this.addBranch(trunk, 2.1, pts, rad, 1); b.lush = 1; this.stage = { b, s: 1.62, dir: -1, side: 1 };
+    const R = rng(77); let sg = 1; for (const t of [.62, .70, .78, .85, .92]) { const s = t * b.len, d = this.tangentAt(b, s, V()), l = 1.3 * (1.25 - t); sg = -sg; this.limb(R, b, s, Math.atan2(d.z, d.x) + sg * .8, l, Math.min(this.radiusAt(b, s) * .7, .010 + l * .013), .5, 2); }
   }
   // graph distances between limbs, for jump hints and bots
   links() { this.limbs = this.branches.filter(b => b.level > 0); }
