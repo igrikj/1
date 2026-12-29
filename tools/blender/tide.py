@@ -113,11 +113,11 @@ xr=np.linspace(WX[0]-.14,WX[1]+.16,12); zr=np.linspace(-WZ-.12,WZ+.12,9); G=np.s
 for sg in (-1,1): K.put(tube([(WX[0]+.05,WT+.02,sg*(WZ+.10)),(WX[0]+.10,WT+.13,sg*(WZ-.02)),(WX[1]-.10,WT+.13,sg*(WZ-.02)),(WX[1]-.05,WT+.02,sg*(WZ+.10))],.012,7),None,'metal','rust',wear=.4,tint=(.7,.7,.66),col=False)
 K.turn.add('hull'); K.push(M((WX[0]-.01,wy+.66,-.24),rot((0,1,0),105))); [K.put(box(.108,1.30,.028,.004,(1,5,1)),M((.055+.112*i,0,0)),'hull','wood',wear=.3+.1*i%.3,tint=A(BLUE)*1.15) for i in range(5)]; [K.put(box(.54,.07,.02,.004),M((.28,y,-.022)),'wood',tint=(.8,.72,.62)) for y in (-.5,.45)]; K.pop(); K.turn.discard('hull')     # door
 # inside: wheel, bench with a blanket, lamp
-SW=M((WX[1]-.20,wy+.70,-.20),rot((0,0,1),82)); t=np.linspace(0,2*np.pi,33); K.put(tube(np.c_[np.cos(t)*.175,0*t,np.sin(t)*.175],.013,7,cap=False),SW,'wood',tint=(.95,.62,.38),col=False); K.put(lathe([(0,.03),(.04,.025),(.045,-.02),(.02,-.14)],12),SW,'metal','rust',wear=.2,tint=(.85,.65,.32),col=False)
+SW=M((WX[1]-.20,wy+.70,-.20),rot((0,0,1),82)); t=np.linspace(0,2*np.pi,33); K.put(tube(np.c_[np.cos(t)*.175,0*t,np.sin(t)*.175],.013,7,cap=False),SW,'wood',tint=(.95,.62,.38),col=False); K.put(lathe([(0,.03),(.04,.025),(.045,-.02),(.02,-.14)],16),SW,'rust',tint=(.62,.44,.20),col=False)
 for a in range(8): c,s=math.cos(a*math.pi/4+.2),math.sin(a*math.pi/4+.2); K.put(tube([[c*.03,0,s*.03],[c*.18,0,s*.18],[c*.21,0,s*.21],[c*.255,0,s*.255]],[.008,.009,.007,.011],6),SW,'wood',tint=(.95,.62,.38),col=False)
 K.put(box(.34,.62,.50,.01,(2,3,2)),M((WX[1]-.17,wy+.31,-.20)) if False else M((WX[1]-.10,wy+.31,-.20)),'hull','wood',wear=.4,tint=BLUE)
 K.put(box(1.0,.05,.36,.008,(4,1,2)),M((-1.80,wy+.42,.38)),'wood',tint=(.85,.72,.60)); K.put(box(.05,.42,.34,.006),M((-2.25,wy+.21,.38)),'wood'); K.put(box(.05,.42,.34,.006),M((-1.35,wy+.21,.38)),'wood')
-xx=np.linspace(-.44,.44,20); zz=np.linspace(-.20,.24,12); G=np.zeros((20,12,3)); 
+xx=np.linspace(-.44,.44,20); zz=np.linspace(-.21,.165,12); G=np.zeros((20,12,3)); 
 for i,x in enumerate(xx):
     for j,z in enumerate(zz): zc=max(z,-.17); G[i,j]=(x+.02*math.sin(z*20),.045+.018*math.sin(x*14+z*9)*.6-(.16*max(0,-.165-z)*5),z)
 K.put(sheet(G,.02),M((-1.80,wy+.435,.38)),'rope',tint=lambda p:np.where((np.sin(p[:,0]*42)>.55)[:,None],V3(1.2,1.1,.9),V3(.62,.16,.12)))
@@ -160,7 +160,7 @@ for j in range(30):
     k=.05+.36*j/29; c=ln(k)
     for i_ in range(22): s=(i_/21-.42)*2.0; d=abs(s); G[i_,j]=c+V3(.05*math.sin(j*1.1+s*5)*d,.052-.95*max(0,d-.03)**1.06*(.82+.18*math.sin(j*.8)),np.sign(s)*(.045+.10*d+.05*math.sin(j*.9+2*s)*d))
 net(G)
-for j in range(7): k=.07+.32*j/6; c=ln(k); K.put(lathe([(0,.045),(.028,.040),(.040,.015),(.040,-.015),(.028,-.040),(0,-.045)],10),M(c+V3(.02*math.sin(j*3),-.98-.05*math.sin(j*2.1),.20+.02*math.cos(j*2)),E(j*40,70)),'paint',tint=(1.05,.40,.08),col=False)
+for j in range(7): k=.07+.32*j/6; c=ln(k); K.put(lathe([(.040*math.cos(q_)**.75,.046*math.sin(q_)) for q_ in np.linspace(-1.5707,1.5707,11)],18),M(c+V3(.02*math.sin(j*3),-.98-.05*math.sin(j*2.1),.20+.02*math.cos(j*2)),E(j*40,70)),'paint',tint=(1.05,.40,.08),col=False)
 def heap(cx,cz,y,r,h,seed,tint,cords=26): # net thrown in a heap
     q=np.random.default_rng(seed); th=lambda x,z:h*np.maximum(0,1-((x/r)**2+(z/r)**2))**.7*(.75+.5*vnoise(np.stack([x*9+seed,0*x,z*9],-1).reshape(-1,3)).reshape(np.shape(x))); a=np.linspace(-1,1,26); X_,Z_=np.meshgrid(a*r,a*r,indexing='ij'); k=np.maximum(1,np.hypot(X_,Z_)/r); X_,Z_=X_/k,Z_/k; Y_=th(X_,Z_)
     K.put(sheet(np.stack([X_,Y_-.012,Z_],-1)),M((cx,y,cz)),'rope',tint=A(tint)*.45,deg=60)
@@ -168,7 +168,7 @@ def heap(cx,cz,y,r,h,seed,tint,cords=26): # net thrown in a heap
     for c in range(cords): t=np.linspace(0,1,34); a_=q.uniform(0,6.28); w=q.uniform(3,9); x=r*(.15+.80*q.random())*np.cos(a_+t*w)*(1-.2*np.sin(t*9+c)); z=r*(.15+.80*q.random())*np.sin(a_+t*w*q.choice([-1,1])); m=np.maximum(1,np.hypot(x,z)/(r*.97)); x,z=x/m,z/m; Ls.append(np.stack([x+cx,th(x,z)+y+.004+.012*q.random(34),z+cz],1))
     K.put(strands(Ls,.0055),None,'rope',tint=tint,col=False,deg=80,chunk='fine')
 heap(2.25,-.05,float(dy(2.25))+.02,.42,.24,3,(.30,.46,.42)); 
-def flt(p,r=.075,c=(1.05,.38,.07)): V,F,uv=lathe([(0,1),(.5,.87),(.87,.5),(1,0),(.87,-.5),(.5,-.87),(0,-1)],14); K.put((V*r,F,uv*r),M(p,E(R.uniform(0,360),R.uniform(0,60))),'paint','rope',wear=lambda p_:np.clip(1.6*(f2(p_+p[0],9,3)-.52),0,1),tint=c); K.put(tube([(0,r*.95,0),(0,r*1.2,0)],r*.22,6),M(p,E(R.uniform(0,360),R.uniform(0,60))),'paint',tint=A(c)*.7,col=False)
+def flt(p,r=.075,c=(1.05,.38,.07)): V,F,uv=lathe([(math.cos(q_),math.sin(q_)) for q_ in np.linspace(-1.5707,1.5707,13)],22); K.put((V*r,F,uv*r),M(p,E(R.uniform(0,360),R.uniform(0,60))),'paint','rope',wear=lambda p_:np.clip(1.6*(f2(p_+p[0],9,3)-.52),0,1),tint=c); K.put(tube([(0,r*.95,0),(0,r*1.2,0)],r*.22,6),M(p,E(R.uniform(0,360),R.uniform(0,60))),'paint',tint=A(c)*.7,col=False)
 for p in ((2.55,.12,.20),(2.02,.22,-.22),(2.42,.24,-.18),(1.95,.10,.28)): flt((p[0],float(dy(p[0]))+.05+p[1],p[2]))
 def coil(c,r,turns,m=None,rr=.013,tint=(.95,.80,.55)): t=np.linspace(0,turns*2*np.pi,int(turns*18)); lay=t/(2*np.pi); K.put(tube(np.c_[np.cos(t)*(r-.024*(lay%4)),.014+.022*(lay//4)+.004*np.sin(t*3),np.sin(t)*(r-.024*(lay%4))],rr,6),M(c) if m is None else m,'rope',tint=tint,col=False); K.put(lathe([(r+.012,0),(r+.012,.022*math.ceil(turns/4)+.012),(r-.10,.022*math.ceil(turns/4)+.012),(r-.10,0)],12),M(c) if m is None else m,'rope',chunk='solid')
 coil((1.35,float(dy(1.35))+.02,.55),.19,11); coil((-2.72,float(dy(-2.72))+.02,.30),.17,8)
@@ -184,6 +184,9 @@ def fbox(x,z,yaw,y,n,seed):
     K.pop()
 fbox(1.72,-.62,12,float(dy(1.72))+.02,9,1); fbox(1.72,.66,-20,float(dy(1.72))+.02,0,2)
 K.scan('wooden_bucket_01',M((-.80,float(dy(-.8))+.02,.72),E(30),.8),1000,ROOT); K.scan('wooden_crate_01',M((1.05,FL+.02,.30),E(82),.75),1200,ROOT); K.scan('barrel_03',M((-1.0,FL+.02,-.05),E(20),.55),900,ROOT)      # things left in the hold
+# somebody lives in the hold: a lantern on a hook, a hammock of old net, a plate
+K.lantern(M((-.95,dy(-.95)-.46,.34),E(70)),ROOT,1.5); K.put(tube([(-.95,dy(-.95)-.18,.34),(-.95,dy(-.95)-.02,.34)],.004,4),None,'rust',col=False)
+K.put(box(.52,.09,.40,.04,(5,1,4)),M((1.52,FL+.06,-.18),E(12)),'rope',tint=lambda p:np.where((np.sin(p[:,0]*55)>.45)[:,None],V3(1.1,1.0,.8),V3(.20,.34,.46))); K.put(lathe([(0,0),(.055,.0),(.085,.018),(.082,.022),(.05,.006),(0,.006)],18),M((.98,FL+.012,-.30)),'paint',tint=(1.05,1.02,.95),col=False)
 # winch
 K.push(M((1.28,float(dy(1.28))+.02,-.02))); [K.put(box(.06,.30,.20,.01),M((0,.15,z)),'metal','rust',wear=.75,tint=(.30,.42,.36)) for z in (-.20,.20)]; K.put(lathe([(.095,-.17),(.095,-.15),(.055,-.145),(.055,.145),(.095,.15),(.095,.17)],16),M((0,.24,0),rot((1,0,0),90)),'metal','rust',wear=.8,tint=(.5,.5,.46)); K.put(tube([(0,.24,.17),(0,.24,.30),(.0,.36,.30),(0,.36,.38)],.012,6),None,'metal','rust',wear=.5,col=False); K.pop()
 # barnacles and weed on the bottom
@@ -280,6 +283,6 @@ K.ex['smoke']=[[round(float(v),3) for v in w(-2.36,WT+.74,.30)]+[.55]]
 K.ex['starts']=[[3.6,0,-1.9,-60],[-3.2,0,-1.5,60],[2.6,0,2.9,-150],[-1.9,0,2.3,110]]
 bw_=lambda *p:[round(float(v),3) for v in w(*p)]
 K.ex['ghosts']=[bw_(-1.6,WT+.165,-.1)+[.3],bw_(-1.3,WT+.15,.35)+[1.2],[a0,3.08,b0,.6],[a3,2.38,b3,2.],[PILE[4][0]+.05,1.78,PILE[4][1]+.04,1.],[PILE[6][0]+.06,1.98,PILE[6][1]-.05,2.5]]
-print('parts',len(K.P),flush=True); K.light(ground=ground,rays=128); K.walk(6.4,5.4,ground=ground,seats=24)
+print('parts',len(K.P),flush=True); K.light(ground=ground,rays=128); [p.update(ao=p['ao']**.72) for p in K.P]; K.walk(6.4,5.4,ground=ground,seats=24)
 K.clay=[(.62,.62,.60),(.48,.38,.30),(.62,.55,.42),(.40,.17,.07),(.62,.62,.60),(.5,.45,.4),(.55,.55,.55),(.4,.42,.45),(.6,.6,.6),(.6,.57,.52)]
 K.save(OUT)

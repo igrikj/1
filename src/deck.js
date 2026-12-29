@@ -1,7 +1,7 @@
 // Cats among floors and walls: walking, stepping up, letting oneself down, leaps to a place on a roof or a seat, and how computer cats find their way.
 import * as THREE from 'three';
 import { clamp, lerp, smooth, damp, angDiff } from './core.js';
-import { STEP, BODY, DROP } from './site.js'; import { flight } from './player.js';
+import { STEP, BODY, DROP } from './site.js'; import { flight } from './player.js'; import { Way } from './way.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), v1 = V(), v2 = V(), v3 = V();
 
 /** one step on her feet */
@@ -50,6 +50,16 @@ export function touchdown(p, e, vy, sp) { p.p.copy(e); p.dy = 0; p.setMode('grou
 export function roam(p, dt, g, goal) {
   const I = p.in, T = g.tree, P = g.pigeon, M = p.brain, o = p.F.p, sk = p.skill, E = goal ? P.landed ? P.p : P.fly?.e || P.p : null, head = (x, z) => { p.camYaw = Math.atan2(x, z); I.y = 1; }; M.hop = (M.hop || 0) - dt; M.turn = (M.turn || 0) - dt; if (!E) { if (M.turn < -2) { M.turn = 1 + Math.random(); M.ya = Math.random() * 6.3; } if (p.mode === 'ground' && M.turn > 0) { p.camYaw = M.ya; I.y = .5; } return; }
   const d = o.distanceTo(E), dx = E.x - o.x, dz = E.z - o.z, h = Math.hypot(dx, dz), shy = g.level === 1 && g.levelT < 40; if (P.landed && d < 2.4 && M.cool < 0) { I.crouch = d < 1.9 && (Math.random() < .3 + sk * .7 || p.crouch > .5); if (!shy && d < clamp(.9 + sk * .6 + (Math.random() - .5) * .3, .6, 1.7) && Math.random() < dt * (1.2 + sk * 2)) { const t = p.prey(1.5); if (t) { p.camYaw = Math.atan2(dx, dz); p.target = t; I.jump = true; M.cool = 1.5 + Math.random() * 2; M.wait = .05; return; } } }
+  // the net of ways, once it is woven
+  const W = T.way ||= new Way(T, g.arena); if (T.wayT !== g.t0f) { T.wayT = g.t0f; if (!W.ready) W.weave(); } if (W.ready) {
+    M.ban ||= new Map(); if (!M.lp) { M.lp = o.clone(); M.lt = 0; } if (M.lp.distanceTo(o) > .22) { M.lp.copy(o); M.lt = 0; } else M.lt += dt; M.think = (M.think || 0) - dt; if (M.lt > 1.6 && M.go && M.go.k !== 'here') { M.ban.set(M.go.i, p.t + 6); M.lt = .6; M.think = 0; M.stk = (M.stk || 0) + 1; } else if (M.lt === 0) M.stk = 0;
+    if (M.think <= 0 || !M.go) { M.think = .16 + Math.random() * .08; M.go = M.stk > 3 ? null : W.next(p, E, M.ban); } const G = M.go; if (G) { const n = G.n, gx = n.x - o.x, gz = n.z - o.z, e = Math.hypot(gx, gz), soft = P.landed && d < 2.2 ? .6 : 1;
+      if (G.k === 'here') { if (h > .9 && p.mode === 'ground' && W.walk(o, o.x + dx / h * .2, o.y, o.z + dz / h * .2)) { p.camYaw = Math.atan2(dx, dz); I.y = .5; } else { p.camYaw = Math.atan2(dx, dz); if (M.lt > 3) { M.lt = 0; const t = p.prey(1.5); if (t) { p.target = t; I.jump = true; M.wait = .05; } else M.stk = 4; } } return; }
+      if (G.k === 'leap') { if (p.coil || M.hop > 0) return; M.hop = .30 + Math.random() * .4 * (1.2 - sk); p.camYaw = Math.atan2(gx, gz); v3.set(n.x, n.y, n.z); p.target = n.b ? { kind: 'limb', b: n.b, s: n.s, d: e, p: v3.clone() } : { kind: 'deck', p: v3.clone(), d: e }; I.jump = true; M.wait = .12; M.go = null; return; }
+      if (G.k === 'walk' || G.k === 'climb') { if (e < .07) { M.think = 0; return; } p.camYaw = Math.atan2(gx, gz); I.y = Math.max(soft, G.k === 'climb' ? .9 : 0) * (e < .2 && G.k === 'walk' ? .6 : 1); return; }
+      if (G.k === 'along') { if (p.mode === 'climb') { p.camYaw = Math.atan2(-Math.cos(p.th), -Math.sin(p.th)); I.y = n.b === p.b && n.s > p.s ? 1 : -1; } else { const t = T.tan(p.b, p.s, v1), s = n.s > p.s ? 1 : -1; head(t.x * s, t.z * s); I.y = soft; if (Math.abs(p.x) > .75) I.claw = true; } return; } }
+    if (M.stk > 3) { M.stk = 0; M.since = 7; M.hop = 0; M.ban.clear(); }
+  }
   const cost = (x, y, z) => Math.hypot(E.x - x, E.z - z) + Math.abs(E.y - y) * 1.15, now = cost(o.x, o.y, o.z); if (now < (M.best ?? 99) - .25) { M.best = now; M.since = 0; } else M.since = (M.since || 0) + dt; if (M.gn !== P.n) { M.gn = P.n; M.best = 99; M.since = 0; }
   if (M.hop < 0 && !p.coil && d > .7 && (Math.abs(E.y - o.y) > .3 || (p.push2 || 0) > .05 || M.since > 2.5 || p.mode !== 'ground')) { // look for a leap
     M.hop = .35 + Math.random() * .5; const lost = M.since > 6, S = T.spots, [D, U] = span(p), c = []; for (let i = 0; i < S.length; i += 3) { const e = near(p, S[i], S[i + 1], S[i + 2], D * .94, U * .94); if (e < 0) continue; const k = lost ? Math.random() * 3 : cost(S[i], S[i + 1], S[i + 2]) + Math.random() * .3; if (lost || k < now - .3) c.push([k, S[i], S[i + 1], S[i + 2], e]); }

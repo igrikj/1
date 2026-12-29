@@ -273,7 +273,7 @@ export class Game {
 
   // ------------------------------------------------------------ time
   sub(h) {
-    this.time += h; this.levelT += h; this.windV.copy(this.wind.sample(this.time)); G.uWind.value.copy(this.windV); for (const p of this.players) { if (p.kind === 'bot') think(p, h, this); if (p.kind === 'remote') p.follow(h); else p.update(h); } this.jostle(h); const L = this.tree.loads; L.length = 0; for (const p of this.players) if (p.load.b) L.push(p.load); if (this.pigeon.mode === 'perch') L.push(this.bl ||= { b: null, s: 0, w: 3.4 }), this.bl.b = this.pigeon.b, this.bl.s = this.pigeon.s; this.tree.step(h, this.windV, this.time); this.birdStep(h);
+    this.time += h; this.levelT += h; this.t0f = (this.t0f || 0) + 1; this.windV.copy(this.wind.sample(this.time)); G.uWind.value.copy(this.windV); for (const p of this.players) { if (p.kind === 'bot') think(p, h, this); if (p.kind === 'remote') p.follow(h); else p.update(h); } this.jostle(h); const L = this.tree.loads; L.length = 0; for (const p of this.players) if (p.load.b) L.push(p.load); if (this.pigeon.mode === 'perch') L.push(this.bl ||= { b: null, s: 0, w: 3.4 }), this.bl.b = this.pigeon.b, this.bl.s = this.pigeon.s; this.tree.step(h, this.windV, this.time); this.birdStep(h);
   }
   tick(real) {
     if (!this.tree || this.phase === 'load') return; const dt = Math.min(real, .06); this.real += dt; this.slow = damp(this.slow, this.scaleT, this.scaleT < this.slow ? 14 : 3, dt); this.zoom = damp(this.zoom, this.zoomT || 0, 4, dt); if (this.phase === 'caught') { this.phaseT += dt; if (this.phaseT > 1.6 && this.views.some(v => v.p.in.jump)) this.skip = true; if (this.host && this.phaseT > (this.skip ? 0 : 6.2)) { this.phase = 'next'; this.emit('next'); } }

@@ -327,7 +327,7 @@ def tower(x,z,w,h):
 tower(-27,20,3.4,20); K.push(M((-35,-8.5,29),E(20))); K.put(box(15,11,10,.05),M((0,5.5,0)),'plaster',tint=(.95,.70,.50),**far); K.put(lathe([(5.2,11),(5.2,14),(5.35,14.2)],20),None,'stone',tint=(1.,.86,.72),**far); K.put(lathe([(5.4*math.cos(t_),14.2+5.6*math.sin(t_)) for t_ in np.linspace(0,1.5,12)],24),None,'iron',tint=(.42,.58,.52),**far); K.put(lathe([(.9,19.6),(.9,21.4),(1.1,21.5),(.5,22.6),(0,23.6)],10),None,'stone',**far); K.pop()
 K.put(sheet(np.stack(np.meshgrid(np.linspace(-150,150,9),np.linspace(-150,150,9),indexing='ij'),-1)[...,[0,1]].reshape(9,9,2)@A([[1,0,0],[0,0,1]])+V3(0,-8.5,0)),None,'floor',tint=(.30,.27,.26),**far)
 q=np.random.default_rng(3)
-for z in (-2.5,1.8,5.5,-7): bulb((-.15,-5.4+q.normal(0,.2),z),.09)                                                        # street lamps deep below
+for z in (-2.5,1.8,5.5,-7): bulb((-.15,-4.6+q.normal(0,.2),z),.09); K.lamp((-.15,-4.6,z),7.,.30,5.5,.3)                                                        # street lamps deep below
 
 K.ex['smoke']=[[CX-.15,3.16,CZ,.9],[-8.5,1.2,-9.,1.8],[10.5,.6,9.5,1.8]]
 K.ex['starts']=[[2.6,.32,-1.25,-150],[1.75,.32,-.55,160],[-2.0,1.5,1.4,90],[1.5,1.8,3.4,200]]
