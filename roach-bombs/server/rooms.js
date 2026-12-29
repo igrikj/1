@@ -2,11 +2,12 @@
 import { WebSocketServer } from 'ws';
 import { Room } from './room.js';
 
-/** origins, perIp, maxConns, rate нужны только серверу, открытому в интернет. */
-export function serveRooms(server, { path = '/ws', seed, maxRooms = 50, maxConns = Infinity, perIp = Infinity, rate = Infinity, origins = null, ipOf = (req) => req.socket.remoteAddress, hello } = {}) {
+/** sameHost: пускать только страницу с того же адреса, что и сервер. sameHost, perIp, maxConns, rate нужны только серверу, открытому в интернет. */
+export function serveRooms(server, { path = '/ws', seed, maxRooms = 50, maxConns = Infinity, perIp = Infinity, rate = Infinity, sameHost = false, ipOf = (req) => req.socket.remoteAddress, hello } = {}) {
   const rooms = new Map(), ips = new Map();
+  const own = (origin, host) => { try { return !!host && new URL(origin).host === host.toLowerCase(); } catch { return false; } };
   const verifyClient = ({ req, origin }, ok) => {
-    if (origins && !origins.includes(origin)) return ok(false, 403);
+    if (sameHost && !own(origin, req.headers.host)) return ok(false, 403);
     if (wss.clients.size >= maxConns || (ips.get(ipOf(req)) || 0) >= perIp) return ok(false, 503);
     ok(true);
   };

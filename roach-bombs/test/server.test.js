@@ -18,11 +18,11 @@ test('двое играют по сети, ввод доходит, чужая �
 });
 test('сервер отдаёт только игру', async () => { const s = await startServer(); try { const get = (u) => fetch(`http://localhost:${s.port}${u}`).then((r) => r.status); assert.equal(await get('/client/..%2fpackage.json'), 403); assert.equal(await get('/server/index.js'), 404); assert.equal(await get('/shared/map.js'), 200); assert.equal(await get('/client/assets/roach.glb'), 200); } finally { await s.close(); } });
 test('сервис для сайта: чужие страницы не пускает, лишние комнаты и поток сообщений отсекает', async () => {
-  const http = await import('node:http'), { serveRooms } = await import('../server/rooms.js'), server = http.createServer(), R = serveRooms(server, { path: '/x/ws', origins: ['https://good'], maxRooms: 1, perIp: 3, rate: 50 });
-  await new Promise((ok) => server.listen(0, ok)); const url = `ws://localhost:${server.address().port}/x/ws`;
+  const http = await import('node:http'), { serveRooms } = await import('../server/rooms.js'), server = http.createServer(), R = serveRooms(server, { path: '/x/ws', sameHost: true, maxRooms: 1, perIp: 3, rate: 50 });
+  await new Promise((ok) => server.listen(0, ok)); const url = `ws://localhost:${server.address().port}/x/ws`, good = `http://localhost:${server.address().port}`;
   const open = (origin) => new Promise((ok) => { const ws = new WebSocket(url, { origin }); ws.got = []; ws.on('message', (d) => ws.got.push(JSON.parse(d))); ws.on('open', () => ok(ws)); ws.on('error', () => ok(null)); });
   try {
-    assert.equal(await open('https://bad'), null); const a = await open('https://good'), b = await open('https://good'), c = await open('https://good'); assert.ok(a && b && c); assert.equal(await open('https://good'), null, 'больше трёх с одного адреса');
+    assert.equal(await open('https://bad'), null); const a = await open(good), b = await open(good), c = await open(good); assert.ok(a && b && c); assert.equal(await open(good), null, 'больше трёх с одного адреса');
     a.send('{"t":"join","room":"AA"}'); await until(() => a.got.some((m) => m.t === 'welcome'), 'вход'); b.send('{"t":"join","room":"BB"}'); await until(() => b.got.some((m) => m.t === 'full' && m.all), 'отказ');
     let shut = false; c.on('close', () => { shut = true; }); for (let i = 0; i < 80; i++) c.send('{}'); await until(() => shut, 'обрыв'); assert.equal(R.rooms.size, 1);
   } finally { R.stop(); await new Promise((ok) => server.close(ok)); }
