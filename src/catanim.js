@@ -208,8 +208,12 @@ export class Rig {
 export class Surface {
   constructor(tree, gy) { this.tree = tree; this.gy = gy; this.segs = []; this.solid = []; this._g = V(); this._p = V(); }
   begin(c, r = .62) { this.tree.gather(c, r, this.segs); this.solid = this.segs.filter(k => this.tree.r[k] > .032); this.c = c; }
+  /** a place with floors: the nearest bit of floor on her own level, or the wood she walks on */
+  deck(p, n) {
+    const T = this.tree, q = this._q ||= V(), m = this._m ||= V(); q.copy(p); const ok = T.foot(q, m, this.c.y), d = this.segs.length ? T.sdf(p, this.segs) : 9; if (d < 1 && (!ok || Math.abs(d) < q.distanceTo(p))) { T.project(p, this.segs, n, 3); return 1; } if (!ok) { n.set(0, 1, 0); return 0; } p.copy(q); n.copy(m); return 0;
+  }
   project(p, n, hint) { // onto bark or soil, whichever is nearer
-    const T = this.tree, dg = p.y - this.gy(p.x, p.z); let d = 9; if (this.segs.length) d = T.sdf(p, this.segs); if (d >= Math.abs(dg) || (dg < -.01 && d > 0)) { p.y -= dg; n.set(0, 1, 0); return 0; }
+    if (this.tree.site) return this.deck(p, n); const T = this.tree, dg = p.y - this.gy(p.x, p.z); let d = 9; if (this.segs.length) d = T.sdf(p, this.segs); if (d >= Math.abs(dg) || (dg < -.01 && d > 0)) { p.y -= dg; n.set(0, 1, 0); return 0; }
     if (hint && d > .02) { this._p.copy(p).addScaledVector(hint, -Math.min(d, .05)); if (T.sdf(this._p, this.segs) < d) p.copy(this._p); } T.project(p, this.segs, n, 3); const g = this.gy(p.x, p.z); if (p.y < g) p.y = g; return 1;
   }
   attach(p, n) { // remember the paw in the frame of the nearest piece of wood, so it rides the bending limb
@@ -219,5 +223,5 @@ export class Surface {
   world(a, p, n) { if (a.k < 0) { p.copy(a.p); return; } const T = this.tree; q1.fromArray(T.rot, a.k * 4); p.copy(a.p).applyQuaternion(q1).add(t4.fromArray(T.cur, a.k * 3)); n.copy(a.n).applyQuaternion(q1); }
   /** keep a body point out of trunks and limbs, ignoring twigs */
   clearOf(p, r) { const s = this.solid; if (!s.length) return; for (let i = 0; i < 3; i++) { const d = this.tree.sdf(p, s); if (d > r - .002) return; this.tree.grad(p, s, this._g); p.addScaledVector(this._g, r - d); } }
-  push(p, r) { let hit = false; if (this.segs.length) { const d = this.tree.sdf(p, this.segs); if (d < r) { this.tree.grad(p, this.segs, this._g); p.addScaledVector(this._g, r - d); hit = true; } } const g = this.gy(p.x, p.z) + r; if (p.y < g) { p.y = g; hit = true; } return hit; }
+  push(p, r) { let hit = false; if (this.segs.length) { const d = this.tree.sdf(p, this.segs); if (d < r) { this.tree.grad(p, this.segs, this._g); p.addScaledVector(this._g, r - d); hit = true; } } const g = this.gy(p.x, p.z, p.y + .07) + r; if (p.y < g) { p.y = g; hit = true; } return hit; }
 }

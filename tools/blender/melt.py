@@ -4,8 +4,20 @@ usage: python melt.py dump.json out.json [pose]   (dump: refined skin and bone m
 import sys, json, numpy as np, igl
 from scipy.ndimage import distance_transform_edt as edt, gaussian_filter, map_coordinates
 from scipy.sparse import coo_matrix, diags
+from scipy.spatial import cKDTree
 
 def ss(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
+
+LEGS = [[f'{b}{s}' for b in B] for s in 'LR' for B in (('tibia', 'mtars', 'htoe'), ('radius', 'mcarp', 'ftoe'))]; SINK = .015
+def hops(C, seed, X, lim):
+    """length of the way along the skin from the seed, up to lim"""
+    G = C.tocoo(); E = coo_matrix((np.linalg.norm(X[G.row] - X[G.col], axis=1) + 1e-7, (G.row, G.col)), shape=G.shape).tocsr(); s = np.where(seed)[0]; d = np.full(len(X), 9.); d[s] = 0
+    G = E.tocoo()
+    for _ in range(60):
+        c = d[G.col] + G.data; n = d.copy(); np.minimum.at(n, G.row, c)
+        if np.allclose(n, d): break
+        d = n
+    return np.minimum(d, 9.)
 
 def melt(D, pose, R=.030, vox=.0025, verbose=True):
     S = D['scale']; P = np.array(D['pos'], float).reshape(-1, 3) / 1e5; Nn = np.array(D['nor'], float).reshape(-1, 3); Nn /= np.maximum(np.linalg.norm(Nn, axis=1, keepdims=True), 1e-9)
@@ -31,6 +43,13 @@ def melt(D, pose, R=.030, vox=.0025, verbose=True):
         e = e * .5 + (C @ e) * .5; e *= (use[:, None] ** .3 if i % 4 == 3 else 1)
         if i in (5, 10, 13):
             q = X + e; v = smp(phi, q) - lev; gg = np.stack([smp(a, q) for a in g], 1); l = np.linalg.norm(gg, axis=1, keepdims=True) + 1e-6; e -= np.clip(v[:, None], -.004, .004) * gg / np.maximum(l, .4) * (k * use)[:, None] * .8
+    # belly and flank give way to a leg that lies against them: their coat would otherwise show through the coat of the leg in patches
+    g0 = X[(w_of('htoeL', 'htoeR') > .5), 1].min()
+    for ks in LEGS:
+        wl = w_of(*ks); I = np.where(wl > .55)[0]; far = hops(C, wl > .12, X, .075 * S); J = np.where((wl < .02) & (far > .025 * S) & (tail < .1) & (head < .1))[0]; q = X + e; dj, ij = cKDTree(q[I]).query(q[J], k=6); w = 1 / (dj + 1e-4); w /= w.sum(1, keepdims=True)
+        nl = (nx[I][ij] * w[:, :, None]).sum(1); nl /= np.maximum(np.linalg.norm(nl, axis=1, keepdims=True), 1e-6); s = (((q[J][:, None] - q[I][ij]) * nx[I][ij]).sum(2) * w).sum(1); low = (1 - ss(.055, .095, (q[J, 1] - g0) / S)) if ks[0][0] == 't' else 0.; near = 1 - ss((.012 + .012 * low) * S, (.030 + .018 * low) * S, dj[:, 0]); go = np.clip(s + (SINK + .009 * low) * S, 0, (.034 + .012 * low) * S) * near * ss(.025 * S, .060 * S, far[J]); p = np.zeros((n, 3)); p[J] = -nl * go[:, None]
+        for _ in range(3): p = p * .6 + (C @ p) * .4
+        p[wl > .10] = 0; e += p
     q = X + e; gg = np.stack([smp(a, q) for a in g], 1); gn = gg / (np.linalg.norm(gg, axis=1, keepdims=True) + 1e-9); el = np.linalg.norm(e, axis=1); m = (ss(.0008, .004, el / S) * use)[:, None]
     ok = (gn * nx).sum(1, keepdims=True) > -.2; N2 = np.where(ok, nx * (1 - m) + gn * m, nx)
     for _ in range(3): N2 = N2 * (1 - .5 * m) + (C @ N2) * .5 * m

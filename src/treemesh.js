@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { rng, noise3, clamp, lerp, smooth, TAU, patch, shader, GLSL_COMMON } from './core.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
 
-const NODE_GLSL = /* glsl */`
+export const NODE_GLSL = /* glsl */`
 uniform sampler2D uNodes;
 vec4 ntx(int i){return texelFetch(uNodes,ivec2(i%384,i/384),0);}
 void nodeXf(float ia,float ib,float w,inout vec3 p,inout vec3 n,out float piece){
@@ -13,10 +13,10 @@ void nodeXf(float ia,float ib,float w,inout vec3 p,inout vec3 n,out float piece)
 void nodeXf1(float ia,inout vec3 p,out vec4 q){int a=int(ia+.5)*3;vec4 a0=ntx(a);q=ntx(a+1);p=qrot(q,p-ntx(a+2).xyz)+a0.xyz;}
 `;
 // a window opens in whatever stands between the lens and the cat: a capsule around her body, the same size on screen at any depth
-const FADE = /* glsl */`
+export const FADE = /* glsl */`
 float fade=0.,nearFade=0.,win=0.,core=0.,gap=0.,cd=0.; { vec3 cv=vFogW-cameraPosition; cd=length(cv); if(uFade.w>0.){ vec3 cc=uFade.xyz-cameraPosition; float L2=dot(cc,cc),t=clamp(dot(cv,cc)/L2,.02,1.); vec3 o=cv/t-cc; o-=uFadeA*clamp(dot(o,uFadeA)/max(dot(uFadeA,uFadeA),1e-6),-1.,1.); gap=(1.-t)*sqrt(L2); nearFade=uFade.w>.1?smoothstep(1.10,.60,cd):smoothstep(.62,.22,cd); win=1.-smoothstep(uFade.w*.55,uFade.w,length(o)); core=(1.-smoothstep(uFade.w*.40,uFade.w*1.9,length(o)))*uOwn.z; core*=core*(3.-2.*core); fade=max(nearFade,win*smoothstep(.07,.20,gap)*.92); } else fade=nearFade=smoothstep(.75,.28,cd); }
 float prey=0.; if(uPrey.w>0.){ vec3 cv=vFogW-cameraPosition,pc=uPrey.xyz-cameraPosition; float t=dot(cv,pc)/dot(pc,pc); if(t>.04&&t<1.04) prey=smoothstep(uPrey.w,uPrey.w*.60,length(cv/t-pc)); } /* foliage parts between the lens and the bird */`;
-const FADE_A = 'if(fade>.0){ diffuseColor.a*=1.-fade; diffuseColor.a=clamp(diffuseColor.a+(ign(gl_FragCoord.xy)-.5)*.24,0.,1.); if(diffuseColor.a<.04) discard; }';
+export const FADE_A = 'if(fade>.0){ diffuseColor.a*=1.-fade; diffuseColor.a=clamp(diffuseColor.a+(ign(gl_FragCoord.xy)-.5)*.24,0.,1.); if(diffuseColor.a<.04) discard; }';
 
 export function buildTree(tree, T, qual) {
   const sp = tree.sp, R = rng(tree.seed * 31 + 5), group = new THREE.Group(); tree.group = group;

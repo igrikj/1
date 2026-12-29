@@ -22,11 +22,11 @@ export class Litter {
   }
   update(dt, wind) {
     const A = this.on; if (!A.length || dt <= 0) return; const P = this.P, Q = this.Q, C = this.C, at = this.g.attributes, drag = 1 - Math.exp(-3.4 * dt), many = A.length > 72;
-    for (let s = A.length - 1; s >= 0; s--) { const o = A[s], i = o.i, p = i * 4; o.t += dt; let x = P[p], y = P[p + 1], z = P[p + 2]; const g = this.gy(x, z) + .010 + (i % 7) * .002; C[i * 3 + 2] += (1 - C[i * 3 + 2]) * Math.min(1, dt * 6);
+    for (let s = A.length - 1; s >= 0; s--) { const o = A[s], i = o.i, p = i * 4; o.t += dt; let x = P[p], y = P[p + 1], z = P[p + 2]; const g = this.gy(x, z, y + .08) + .010 + (i % 7) * .002; C[i * 3 + 2] += (1 - C[i * 3 + 2]) * Math.min(1, dt * 6);
       if (!o.down) { // in the air: quick to lose speed, then rocking down like a leaf does
         const f = Math.sin(o.t * 6.2 + o.ph); o.vx += (wind.x * .7 + f * o.ax * .34 - o.vx) * drag; o.vz += (wind.z * .7 + f * o.az * .34 - o.vz) * drag; o.vy += (-.95 + .42 * Math.abs(f) - o.vy) * (1 - Math.exp(-(o.vy > 0 ? 3.4 : 3.0) * dt)) - (o.vy > 0 ? 1.6 * dt : 0); x += o.vx * dt; y += o.vy * dt; z += o.vz * dt;
         ax.set(o.ax, o.ay, o.az).normalize(); o.w *= Math.exp(-1.1 * dt); q1.setFromAxisAngle(ax, o.w * dt); q2.fromArray(Q, p).premultiply(q1).normalize().toArray(Q, p); if (y <= g && o.vy < 0) { y = g; o.down = 1e-4; e1.set(-Math.PI / 2 + (Math.random() - .5) * .8, (Math.random() - .5) * .8, 0); o.q = new THREE.Quaternion().setFromAxisAngle(ax.set(0, 1, 0), Math.random() * 6.283).multiply(q1.setFromEuler(e1)); if (o.q.dot(q2) < 0) o.q.set(-o.q.x, -o.q.y, -o.q.z, -o.q.w); }
-      } else { o.down += dt; const f = Math.exp(-9 * dt); o.vx *= f; o.vz *= f; x += o.vx * dt; z += o.vz * dt; y = this.gy(x, z) + .010 + (i % 7) * .002; q2.fromArray(Q, p).slerp(o.q, 1 - Math.exp(-11 * dt)).toArray(Q, p); }
+      } else { o.down += dt; const f = Math.exp(-9 * dt); o.vx *= f; o.vz *= f; x += o.vx * dt; z += o.vz * dt; y = this.gy(x, z, y + .08) + .010 + (i % 7) * .002; q2.fromArray(Q, p).slerp(o.q, 1 - Math.exp(-11 * dt)).toArray(Q, p); }
       P[p] = x; P[p + 1] = y; P[p + 2] = z; if (!many) { at.iP.addUpdateRange(p, 4); at.iQ.addUpdateRange(p, 4); at.iC.addUpdateRange(i * 3, 3); }
       if (o.down > .5 || o.t > 9) { const l = A.pop(); if (l !== o) { A[s] = l; this.slot[l.i] = s; } this.slot[i] = -1; this.put(i); } }
     if (many) for (const k of ['iP', 'iQ', 'iC']) at[k].clearUpdateRanges(); at.iP.needsUpdate = at.iQ.needsUpdate = at.iC.needsUpdate = true;

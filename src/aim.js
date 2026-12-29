@@ -1,6 +1,6 @@
 // The mouse pointer leads the cat: a point on the screen becomes a way along the wood, over the ground, or a leap.
-import * as THREE from 'three'; import { clamp, angDiff, lerp, smooth } from './core.js';
-const V = () => new THREE.Vector3(), v1 = V(), v2 = V(), v3 = V(), v4 = V(), sA = { x: 0, y: 0, w: 0 }, sB = { x: 0, y: 0, w: 0 }, sC = { x: 0, y: 0, w: 0 }, UP = new THREE.Vector3(0, 1, 0), NEAR = .16;
+import * as THREE from 'three'; import { clamp, angDiff, lerp, smooth } from './core.js'; import { under, pointed } from './deck.js';
+const V = () => new THREE.Vector3(), v1 = V(), v2 = V(), v3 = V(), v4 = V(), sA = { x: 0, y: 0, w: 0 }, sB = { x: 0, y: 0, w: 0 }, isStem = b => b.leader || !b.parent && !b.kind, sC = { x: 0, y: 0, w: 0 }, UP = new THREE.Vector3(0, 1, 0), NEAR = .16;
 
 /** the pointer as one window sees it. Screen lengths are in half heights of the picture, so they mean the same on any window. */
 export class Pointer {
@@ -20,7 +20,7 @@ function pick(p, C) {
   for (let i = 0; i < B.length; i++) if (ok[i]) for (let k = B[i].first, n = k + B[i].n; k < n; k++) { C.at(c[k * 3], c[k * 3 + 1], c[k * 3 + 2], sA); S[k * 3] = sA.x; S[k * 3 + 1] = sA.y; S[k * 3 + 2] = sA.w; }
   const me = C.at(o.x, o.y, o.z, sB).w; let best = 1e9, R = null;
   for (let i = 0; i < B.length; i++) {
-    if (!ok[i]) continue; const b = B[i], stem = !b.parent || b.leader, top = stem ? T.topOf(b) : b.len - .08;
+    if (!ok[i]) continue; const b = B[i], stem = isStem(b), top = stem ? T.topOf(b) : b.len - .08;
     for (let j = 1; j < b.n; j++) {
       const k = (b.first + j) * 3, a = k - 3, wa = S[a + 2], wb = S[k + 2]; if (T.piece[b.first + j] || wa < .08 || wb < .08 || b.cum[j - 1] > top) continue; const ex = S[k] - S[a], ey = S[k + 1] - S[a + 1], gx = C.x - S[a], gy = C.y - S[a + 1], L = ex * ex + ey * ey + 1e-9, t = clamp((gx * ex + gy * ey) / L), dx = gx - ex * t, dy = gy - ey * t, w = lerp(wa, wb, t), rad = lerp(b.rad[j - 1], b.rad[j], t), r = rad * C.f / w, q = Math.hypot(dx, dy), d = Math.max(0, q - r);
       if (d > best + .16) continue; const x = lerp(c[a], c[k], t), y = lerp(c[a + 1], c[k + 1], t), z = lerp(c[a + 2], c[k + 2], t), sc = d + .02 * Math.hypot(x - o.x, y - o.y, z - o.z) + .015 * w + (stem ? .02 : 0) + (w < me - .35 ? .05 : 0) - (b === old ? .03 : 0);
@@ -28,6 +28,8 @@ function pick(p, C) {
     }
   }
   const P = p.game.pigeon; if (P?.landed && P.b && ok[P.b.ix]) { const q = P.p, s = C.at(q.x, q.y + .09, q.z, sB), d = Math.hypot(s.x - C.x, s.y - C.y); if (s.w > .1 && d < Math.max(.05, .13 * C.f / s.w)) R = { T, b: P.b, s: Math.min(P.s, P.b.len - .1), d: 0, w: s.w, q: 0, x: q.x, y: q.y, z: q.z }; } // the bird itself: her branch, whatever else lies behind it
+  else if (P?.landed && P.b?.ghost) { const s = C.at(P.p.x, P.p.y + .09, P.p.z, sB); if (s.w > .1 && Math.hypot(s.x - C.x, s.y - C.y) < Math.max(.05, .13 * C.f / s.w)) R = null; }
+  if (R && T.site) { const h = under(p, C); if (h.t && h.t < Math.hypot(R.x - C.o.x, R.y - C.o.y, R.z - C.o.z) - .2) R = null; } // behind a wall
   return p.pk = R;
 }
 /** first step of the way from the cat's branch to the picked one: a fork to take, a place on this branch, or back down */
@@ -36,7 +38,7 @@ function way(p, K) { let x = K.b, kid = null; while (x && x !== p.b) { kid = x; 
 /** What the hand pointed at, kept in the world: the lens follows the cat, so what lies under a resting cursor changes all the time, and the goal must not. */
 function take(p, C, sgn) {
   p.pkT = -1; const K = pick(p, C), G = { T: p.tree, sgn, px: C.px, py: C.py, t: p.t, K: null, done: false }; if (p.mode === 'ground') overGround(p, C, K, G); else if (K && K.d < NEAR) G.K = K;
-  if (G.K && (!K.b.parent || K.b.leader)) { v1.set(C.o.x - K.x, 0, C.o.z - K.z).normalize(); const q = K.q, c = Math.sqrt(1 - q * q), rx = -v1.z, rz = v1.x, sg = (rx * C.r.x + rz * C.r.z > 0 ? 1 : -1) * (screenUp(p, C) ? 1 : -1); G.az = Math.atan2(v1.z * c + rz * sg * q, v1.x * c + rx * sg * q); }
+  if (G.K && isStem(K.b)) { v1.set(C.o.x - K.x, 0, C.o.z - K.z).normalize(); const q = K.q, c = Math.sqrt(1 - q * q), rx = -v1.z, rz = v1.x, sg = (rx * C.r.x + rz * C.r.z > 0 ? 1 : -1) * (screenUp(p, C) ? 1 : -1); G.az = Math.atan2(v1.z * c + rz * sg * q, v1.x * c + rx * sg * q); }
   return p.goal = G;
 }
 /** the goal in force: taken anew when the button goes down, when the hand moves the mouse or turns the lens, never by itself */
@@ -46,7 +48,7 @@ function goal(p, C, my) {
 /** a leap starts: whatever the cursor shows now is where she is going */
 export const retake = p => { if (p.goal) take(p, p.cur, p.goal.sgn); };
 /** the place of the goal for a mark on the picture, or null */
-export function goalAt(p, o) { const G = p.goal; if (!G || G.done || G.sgn < 0) return null; if (G.K) { if (G.K.b.broken) return null; p.tree.axis(G.K.b, G.K.s, o); if (G.az !== undefined) { const r = p.tree.radiusAt(G.K.b, G.K.s); o.x += Math.cos(G.az) * r; o.z += Math.sin(G.az) * r; } return o; } return G.hit ? o.set(G.x, p.game.gy(G.x, G.z) + .03, G.z) : null; }
+export function goalAt(p, o) { const G = p.goal; if (!G || G.done || G.sgn < 0) return null; if (G.K) { if (G.K.b.broken) return null; p.tree.axis(G.K.b, G.K.s, o); if (G.az !== undefined) { const r = p.tree.radiusAt(G.K.b, G.K.s); o.x += Math.cos(G.az) * r; o.z += Math.sin(G.az) * r; } return o; } return G.hit ? o.set(G.x, p.game.gy(G.x, G.z, G.y === undefined ? undefined : G.y + .1) + .03, G.z) : null; }
 
 /** Turns the keys into movement towards the pointer (forward) or away from it (back). Returns false where the keys keep their old meaning. */
 export function follow(p, mx, my) {
@@ -55,7 +57,7 @@ export function follow(p, mx, my) {
   if (p.mode === 'ground') {
     if (G.self && my < 0) return false; let y = p.yaw, k = 1;
     if (!G.self) {
-      const q = p.p; let x = G.x, z = G.z, hit = G.hit; if (K && !(K.b.parent && !K.b.leader && K.y - q.y < 1.1)) { T.axis(T.trunk, .55, v3); x = v3.x; z = v3.z; hit = false; } else if (K) { x = K.x; z = K.z; hit = true; }
+      const q = p.p; let x = G.x, z = G.z, hit = G.hit; if (K && T.site) { let r = K.b; while (r.parent) r = r.parent; if (r.leader && (K.b === r || K.y - q.y > .75)) { T.axis(r, Math.min(r.len, .55), v3); x = v3.x; z = v3.z; hit = false; } else { x = K.x; z = K.z; hit = true; } } else if (K && !(K.b.parent && !K.b.leader && K.y - q.y < 1.1)) { T.axis(T.trunk, .55, v3); x = v3.x; z = v3.z; hit = false; } else if (K) { x = K.x; z = K.z; hit = true; }
       const dx = x - q.x, dz = z - q.z, l = Math.hypot(dx, dz); y = Math.atan2(dx, dz); if (my > 0 && hit) { if (l < .28 || G.done) { G.done = true; if (!p.auto) { const N = overGround(p, C, null, {}); if (N.hit && !N.self && Math.hypot(N.x - q.x, N.z - q.z) > 1 && Math.abs(angDiff(p.yaw, Math.atan2(N.x - q.x, N.z - q.z))) < .6) { take(p, C, 1); return follow(p, mx, my); } } return stand(p); } k = clamp(l / .9, .3, 1); }
     } else if (!C.key) { G.done = true; return stand(p); }
     y += Math.atan2(-mx, my); W.set(Math.sin(y), 0, Math.cos(y)); p.want = W; p.mx = mx; p.my = my; p.mag = Math.min(1, Math.hypot(mx, my)) * k; return true;
@@ -111,7 +113,7 @@ function screenUp(p, C) { const o = p.F.p; C.at(o.x, o.y, o.z, sB); const y = sB
 
 /** On the ground: the spot under the pointer, or the wood under it. Writes x, z, hit (a real spot, not the horizon), self (the cat herself) or K into G. */
 function overGround(p, C, K, G) {
-  const q = p.p, d = C.d, far = 14, hd = Math.hypot(d.x, d.z) || 1e-6, c = p.F.p; C.at(c.x, c.y + .10, c.z, sA); G.self = sA.w > 0 && Math.hypot(C.x - sA.x, C.y - sA.y) < Math.min(.2, .075 * C.f / sA.w); let t = far / hd; G.hit = false; if (d.y < -.01) { const u = (q.y - C.o.y) / d.y; if (u > 0 && u < t) { t = u; G.hit = true; } }
+  const q = p.p, d = C.d, far = 14, hd = Math.hypot(d.x, d.z) || 1e-6, c = p.F.p; C.at(c.x, c.y + .10, c.z, sA); G.self = sA.w > 0 && Math.hypot(C.x - sA.x, C.y - sA.y) < Math.min(.2, .075 * C.f / sA.w); if (p.tree.site) { const h = under(p, C), l = h.t ? 0 : far; G.hit = !!h.t; G.x = h.t ? h.x : C.o.x + d.x / hd * far; G.z = h.t ? h.z : C.o.z + d.z / hd * far; G.y = h.t ? h.y : undefined; const P = p.game.pigeon; if (P?.landed && P.b?.ghost) { const s = C.at(P.p.x, P.p.y + .09, P.p.z, sB); if (s.w > .1 && Math.hypot(s.x - C.x, s.y - C.y) < Math.max(.05, .13 * C.f / s.w)) { G.x = P.p.x; G.y = P.p.y; G.z = P.p.z; G.hit = true; } } if (!G.self && K && K.d < (G.hit ? .02 : NEAR)) G.K = K; return G; } let t = far / hd; G.hit = false; if (d.y < -.01) { const u = (q.y - C.o.y) / d.y; if (u > 0 && u < t) { t = u; G.hit = true; } }
   G.x = C.o.x + d.x * t; G.z = C.o.z + d.z * t; if (!G.self && K && K.d < (G.hit ? .012 : NEAR) && !(G.hit && K.w > t) && (K.b.parent || K.s > .25)) G.K = K; return G;
 }
 /** flat direction to the pointer, for a leap with nowhere to land */
@@ -134,9 +136,10 @@ export function landing(p) {
     if (tr.broken || p.mode === 'climb' && tr === p.b) continue; const top = T.topOf(tr);
     for (let s = tr.parent ? .3 : .7; s < top; s += .12) { T.axis(tr, s, a); const dx = a.x - o.x, dz = a.z - o.z, h = Math.hypot(dx, dz), r = T.radiusAt(tr, s); if (Math.abs(a.y - o.y - .4) > .5 || h - r > maxD * .85 || h < .25) continue; const w = C.at(a.x, a.y, a.z, sB).w, d = Math.max(0, C.off(a) - r * C.f / Math.max(w, .1)); if (d > .10 && d > own * .9) continue; const sc = d + .03 * h + .04; if (sc < best) { best = sc; R = { b: tr, s, kind: 'trunk', th: Math.atan2(-dz, -dx), d: h, off: d }; } }
   }
+  if (T.site) R = pointed(p, C, R, best, own);
   const P = p.game.pigeon; if (P?.landed) { // on the bird, on the wood beside it, or nearer to it than to any other place
     const q = P.p, s = C.at(q.x, q.y + .1, q.z, sB), w = s.w, px = s.x - ox, py = s.y - oy, d = Math.hypot(s.x - C.x, s.y - C.y), co = (px * (C.x - ox) + py * (C.y - oy)) / (Math.hypot(px, py) * own + 1e-6), at = d < .14 || p.beside(R);
     if (w > 0 && (at || d < (R ? R.off : 9) && (d < Math.max(.28, .45 * C.f / w) || co > .77 && own > .1))) { const t = p.prey(at ? 1.8 : 1.5); if (t) { t.off = d; return t; } }
   }
-  if (R) R.p = p.spot(R, V()); return R;
+  if (R && R.kind !== 'deck') R.p = p.spot(R, V()); return R;
 }

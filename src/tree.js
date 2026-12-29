@@ -185,10 +185,10 @@ export class Tree {
     for (const p of this.pieces) this.stepPiece(p, dt);
     this.upload();
   }
-  pose() {
+  pose(skip) {
     const { th, par, cur, rot, rest } = this;
     for (let k = 1; k < this.nodes; k++) {
-      if (this.piece[k]) continue; const a = par[k], i = k * 3, ia = a * 3, x = th[i], y = th[i + 1], z = th[i + 2], A = Math.sqrt(x * x + y * y + z * z);
+      if (this.piece[k] || par[k] < 0 || skip?.[k]) continue; const a = par[k], i = k * 3, ia = a * 3, x = th[i], y = th[i + 1], z = th[i + 2], A = Math.sqrt(x * x + y * y + z * z);
       _q2.set(rot[a * 4], rot[a * 4 + 1], rot[a * 4 + 2], rot[a * 4 + 3]);
       _a.set(rest[i] - rest[ia], rest[i + 1] - rest[ia + 1], rest[i + 2] - rest[ia + 2]);
       if (A > 1e-7) { const s = Math.sin(A / 2) / A; _q.set(x * s, y * s, z * s, Math.cos(A / 2)); _q.multiply(_q2); } else _q.copy(_q2);

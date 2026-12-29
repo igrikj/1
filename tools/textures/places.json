@@ -1,0 +1,10 @@
+{
+ "car": {"qc": 80, "qd": 78, "layers": [
+  ["paint", {"from": "green_metal_rust", "grey": 0.62, "own": 0.0, "rough": 0.8}],
+  ["rust", {"from": "rust_coarse_01", "gain": 1.25}],
+  ["leather", {"from": "fabric_leather_02", "grey": 0.55, "own": 0.1}],
+  ["cloth", {"from": "rough_linen", "grey": 0.55, "own": 0.35}],
+  ["wood", {"from": "weathered_planks", "gain": 1.0}],
+  ["props", {"atlas": {"old_tyre": [0, 0, 0.5, 0.5], "rusted_wheel_rim_01": [0.5, 0, 0.5, 0.5], "Barrel_01": [0, 0.5, 0.5, 0.5], "metal_jerrycan_green": [0.5, 0.5, 0.25, 0.25], "wooden_crate_02": [0.75, 0.5, 0.25, 0.25], "metal_toolbox": [0.5, 0.75, 0.25, 0.25], "Lantern_01": [0.75, 0.75, 0.25, 0.25]}}]
+ ]}
+}

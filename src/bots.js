@@ -1,6 +1,6 @@
 // Computer cats: they plan along the tree's skeleton but walk, wobble and miss like everybody else.
 import * as THREE from 'three';
-import { clamp, angDiff } from './core.js';
+import { clamp, angDiff } from './core.js'; import { roam } from './deck.js';
 const V = () => new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), a = V(), b = V();
 const chain = b => { const c = []; for (let k = b; k; k = k.parent) c.unshift(k); return c; };
 
@@ -11,6 +11,7 @@ export function think(p, dt, g) {
   if (p.mode === 'hang') { I.y = M.t % 3 > .6 ? 1 : 0; return; }
   if (p.mode === 'air') { if (p.air?.fall && Math.random() < dt * 5 * sk) { I.claw = true; } return; }
   if (Math.random() < dt * .035) { M.wait = .8 + Math.random() * 2.2; if (Math.random() < .3) I.meow = true; return; }
+  if (T.site) return roam(p, dt, g, goal);
   if (p.mode === 'ground') { const T0 = T.axis(T.trunk, .55, a); head(T0.x - p.p.x, T0.z - p.p.z); if (p.v < .2 && (M.stuck += dt) > 2) { p.camYaw += 1.2; if (M.stuck > 3) M.stuck = 0; } else if (p.v > .3) M.stuck = 0; return; }
   const path = goal ? chain(goal.b) : null, tr = T.trunk;
   if (p.mode === 'climb') { // spiral to the azimuth of the wanted limb, then step out on it
