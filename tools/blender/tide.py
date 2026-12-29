@@ -283,6 +283,6 @@ K.ex['smoke']=[[round(float(v),3) for v in w(-2.36,WT+.74,.30)]+[.55]]
 K.ex['starts']=[[3.6,0,-1.9,-60],[-3.2,0,-1.5,60],[2.6,0,2.9,-150],[-1.9,0,2.3,110]]
 bw_=lambda *p:[round(float(v),3) for v in w(*p)]
 K.ex['ghosts']=[bw_(-1.6,WT+.165,-.1)+[.3],bw_(-1.3,WT+.15,.35)+[1.2],[a0,3.08,b0,.6],[a3,2.38,b3,2.],[PILE[4][0]+.05,1.78,PILE[4][1]+.04,1.],[PILE[6][0]+.06,1.98,PILE[6][1]-.05,2.5]]
-print('parts',len(K.P),flush=True); K.light(ground=ground,rays=128); [p.update(ao=p['ao']**.72) for p in K.P]; K.walk(6.4,5.4,ground=ground,seats=24)
+print('parts',len(K.P),flush=True); K.bounce((WX[0]-.02,wy-.06,-WZ-.02),(WX[1]+.02,WT+.05,WZ+.02),.12,INV); K.bounce((-1.7,FL-.08,-.80),(1.9,wy-.05,.80),.075,INV); K.light(ground=ground,rays=128); [p.update(ao=p['ao']**.72) for p in K.P]; K.walk(6.4,5.4,ground=ground,seats=24)
 K.clay=[(.62,.62,.60),(.48,.38,.30),(.62,.55,.42),(.40,.17,.07),(.62,.62,.60),(.5,.45,.4),(.55,.55,.55),(.4,.42,.45),(.6,.6,.6),(.6,.57,.52)]
 K.save(OUT)

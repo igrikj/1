@@ -166,7 +166,18 @@ class Kit:
     def lamp(s,p,k=.2,r=.10,reach=2.4,clear=.17):
         """a lamp whose light is baked into what stands around it. k: strength, clear: its own cage throws no shadow"""
         s.lamps.append((ap(s.at[-1],A(p,float)),k,r,reach,clear))
+    def bounce(s,lo,hi,g,inv=None):
+        """light thrown back by the walls of a lit room: a box in its own frame, strength"""
+        s.rooms=getattr(s,'rooms',[])+[(A(lo,float),A(hi,float),g,inv)]
     def lamplight(s,V,F):
+        for lo,hi,g,inv in getattr(s,'rooms',[]):
+            for p in s.P:
+                if p['chunk'] in ('far','solid','glass') or not len(p['V']): continue
+                P,n=p['V'],p['N']
+                if inv is not None: P=P@inv[:3,:3].T+inv[:3,3]; n=n@inv[:3,:3].T
+                i=np.flatnonzero(((P>lo)&(P<hi)).all(1))
+                if not len(i): continue
+                e=(lo+hi)/2-P[i]; e/=np.linalg.norm(e,axis=1)[:,None]+1e-6; w=np.clip((n[i]*e).sum(1)*1.6+.35,0,1); p['glow']=np.array(p['glow']); p['glow'][i]+=g*w*(.45+.55*p['ao'][i])
         c=V[F].mean(1)
         for q,k,r,reach,clear in s.lamps:
             d=np.linalg.norm(c-q,axis=1); f=F[(d<reach*1.5)&(d>clear)]; todo=[]

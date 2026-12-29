@@ -332,6 +332,6 @@ for z in (-2.5,1.8,5.5,-7): bulb((-.15,-4.6+q.normal(0,.2),z),.09); K.lamp((-.15
 K.ex['smoke']=[[CX-.15,3.16,CZ,.9],[-8.5,1.2,-9.,1.8],[10.5,.6,9.5,1.8]]
 K.ex['starts']=[[2.6,.32,-1.25,-150],[1.75,.32,-.55,160],[-2.0,1.5,1.4,90],[1.5,1.8,3.4,200]]
 K.ex['ghosts']=[[3.35,CY(4.55)-.10+.295+1.05+.14,4.55,1.4],[XR,YR+.12,-2.6,1.57],[XR,YR+.12,.2,1.57],[DX-.4,DT+.60,dm,0.],[BX0+.10,BY+.395,-1.7,1.57],[BX1-.10,BY+.395,-2.6,1.57],[CX,2.78,CZ+.20,.3]]
-print('parts',len(K.P),flush=True); K.light(rays=128); ci=K.L.index('clay'); [p.update(ao=p['ao']**.62) for p in K.P if len(p['a']) and p['a'][0]==ci]; K.walk(6.5,5.2,ground=lambda X,Z:np.full(X.shape,-9.),seats=24)
+print('parts',len(K.P),flush=True); K.bounce((HX0-.02,BY-.05,HZ0-.02),(HX1+.02,HT+.02,HZ1+.02),.16); K.light(rays=128); ci=K.L.index('clay'); [p.update(ao=p['ao']**.62) for p in K.P if len(p['a']) and p['a'][0]==ci]; K.walk(6.5,5.2,ground=lambda X,Z:np.full(X.shape,-9.),seats=24)
 K.clay=[(.62,.50,.40),(.50,.28,.20),(.55,.45,.40),(.55,.56,.56),(.45,.36,.28),(.62,.60,.55),(.40,.17,.07),(.62,.62,.60),(.55,.28,.18),(.4,.36,.32),(.62,.60,.58),(.6,.6,.6),(.55,.52,.48),(.6,.6,.6)]
 K.save(OUT)

@@ -242,6 +242,6 @@ for v in vines:
     for q in np.arange(.06,d[-1],.021): i=min(len(v)-1,int(np.searchsorted(d,q))); LP.append(v[i,:3]+v[i,3:]*R.uniform(.006,.03)+R.normal(0,.020,3)); LN.append(v[i,3:])
 V,F,uv,i,nn=leaves(A(LP),A(LN),.062,R); c=np.array([(.15,.26,.05),(.20,.33,.07),(.10,.19,.05),(.42,.30,.06),(.50,.13,.05)])[R.choice(5,len(LP),p=[.34,.26,.20,.10,.10])]*R.uniform(.75,1.3,(len(LP),1)); K.put((V,F,uv),mat='leather',tint=c[i],N=nn,col=False,chunk='fine',wear=1.)   # ivy
 K.ex['starts']=[[2.9,0.,-.4,-90],[-1.1,0,-2.5,20],[.6,0,-2.6,-10],[3.0,0,1.5,-130]]
-print('parts',len(K.P)); K.light(); K.walk(5.8,3.8)
+print('parts',len(K.P)); K.bounce((-1.98,.36,-.52),(-1.02,.86,.56),.06); K.light(); K.walk(5.8,3.8)
 K.clay=[(.62,.62,.60),(.40,.17,.07),(.6,.5,.45),(.6,.55,.5),(.42,.36,.30),(.6,.6,.6),(.25,.22,.20),(.6,.6,.6)]
 K.save(OUT)
