@@ -10,11 +10,11 @@ const body = html.match(/<!--BODY-->([\s\S]*)<!--\/BODY-->/)?.[1] || '';
 const js = out.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
 await mkdir('dist', { recursive: true });
 await writeFile(`dist/${name}.html`, `<!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Свои тараканы</title>
-<meta name="claude:search" content="Игра от третьего лица: вы таракан в толпе одинаковых тараканов на кухне. Среди них прячутся соперники. Нужно вычислить их, прицепить бомбу на спину и самому не выдать себя. Проба против ботов. Social deduction party game, hidden in a crowd, cockroach, WebGL, 3D.">
+<title>Just Another Roach</title>
+<meta name="claude:search" content="Third-person game: you are a roach in a crowd of identical roaches in a kitchen. Rivals hide among them. Work out who they are, stick a bomb on their back and do not give yourself away. Single player against bots. Social deduction party game, hidden in a crowd, cockroach, WebGL, 3D.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>${css}</style>
 </head>

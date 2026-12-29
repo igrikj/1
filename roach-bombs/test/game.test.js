@@ -100,7 +100,7 @@ test('кот ловит бегущего на открытом месте, а п
   for (let seed = 1; seed < 33; seed++) {
     const g = mk(3, { seed, crowd: 12 }), [a, b, c] = [1, 2, 3].map((i) => P(g, i)); for (const e of g.ents) if (!e.pl) e.mind = { wait: 999 }; g.cat = new Cat(g); g.cat.x = g.cat.x0 = 0; put(b.e, 0, 0); put(c.e, -30, 21.5); let s = 0, t = 0; const st = new Set();
     while (g.cat && t < 60) { t += CFG.DT; for (const e of g.ents) if (!e.pl) { e.mind = { wait: 9 }; } const w = Math.floor(t * 1.5) % 2 ? 100 : -100; if (!a.e.dead) { g.input(1, [[++s, w, 0, 1]]); if (Math.abs(a.e.b.x) > 24 || a.e.b.z > -15) put(a.e, 0, -19); } g.input(2, [[s, w / 3, 0, 0]]); if (underTable(b.e.b.x, b.e.b.z) === false) put(b.e, 0, 0); if (g.cat) st.add(g.cat.s); g.step(); if (g.over) g.over = null; }
-    assert.ok(!g.cat, 'кот ушёл'); assert.ok(t < 45, 'гулял ' + t); assert.ok(!b.e.dead && !c.e.dead); got += a.e.dead && a.by === 'кот';
+    assert.ok(!g.cat, 'кот ушёл'); assert.ok(t < 45, 'гулял ' + t); assert.ok(!b.e.dead && !c.e.dead); got += a.e.dead && a.by === 'cat';
   } assert.ok(got >= 12, 'поймал в ' + got + ' заходах из 32');
 });
 

@@ -27,7 +27,7 @@ export async function startServer({ port = 0, seed } = {}) {
       const data = await readFile(file);
       res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-cache' });
       res.end(data);
-    } catch { res.writeHead(404).end('Нет такого файла'); }
+    } catch { res.writeHead(404).end('No such file'); }
   });
 
   const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 16 * 1024, perMessageDeflate: { threshold: 512, zlibDeflateOptions: { level: 3 } } });
@@ -55,7 +55,7 @@ export async function startServer({ port = 0, seed } = {}) {
         if (id) room = r;
         return;
       }
-      try { room.msg(id, m); } catch (e) { console.error('Ошибка в сообщении', e); }
+      try { room.msg(id, m); } catch (e) { console.error('Message error', e); }
     });
     ws.on('close', () => { room?.leave(id); room = null; });
   });
@@ -71,7 +71,7 @@ export async function startServer({ port = 0, seed } = {}) {
     const now = performance.now(), dt = (now - last) / 1000;
     last = now;
     for (const [code, r] of rooms) {
-      try { r.tick(dt); } catch (e) { console.error('Ошибка в комнате', code, e); }
+      try { r.tick(dt); } catch (e) { console.error('Room error', code, e); }
       if (!r.conns.size && Date.now() - r.emptyAt > 60_000) { rooms.delete(code); }
     }
   }, 1000 / 60);

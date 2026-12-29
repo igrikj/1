@@ -13,17 +13,16 @@ import { Game } from '../shared/game.js';
 import { audio, sfx } from './sfx.js';
 
 const K = CFG.SIZE, $ = (id) => document.getElementById(id), show = (id, v) => { $(id).hidden = !v; }, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-const KIND_F = ['рыжая', 'чёрная', 'полосатая', 'мраморная'];
 const DELAY = 0.13; // чужих показываем чуть в прошлом, зато плавно
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
-const plural = (n, a, b, c) => (n % 10 === 1 && n % 100 !== 11 ? a : n % 10 > 1 && n % 10 < 5 && (n % 100 < 10 || n % 100 > 20) ? b : c);
+const plural = (n, one, many) => (n === 1 ? one : many);
 
 export async function startApp({ connect, solo = false }) {
   const S = { phase: 'load', id: 0, lobby: null, me: null, i: -1, snaps: [], ents: [], who: null, dead: false, watch: 0, pend: [], seq: 0, body: null, prev: null, off: new THREE.Vector3(), acc: 0, cam: { yaw: 0, pitch: 0.2, d: 3.7 }, shake: 0, lock: false, fin: null, target: -1, lan: '', tk: 0 };
   let net = null, r; const low = !matchMedia('(any-pointer: fine)').matches; // телефон или планшет: картинка легче
-  try { r = new THREE.WebGLRenderer({ canvas: $('c'), antialias: false, powerPreference: 'high-performance' }); } catch { $('load').firstChild.textContent = 'Браузер не показывает 3D. Включи аппаратное ускорение или открой игру в Chrome.'; return; }
+  try { r = new THREE.WebGLRenderer({ canvas: $('c'), antialias: false, powerPreference: 'high-performance' }); } catch { $('load').firstChild.textContent = 'Your browser can’t show 3D. Turn on hardware acceleration or open the game in Chrome.'; return; }
   const cap = Math.min(devicePixelRatio, 2, Math.sqrt((low ? 0.9e6 : 2.6e6) / (innerWidth * innerHeight)) + 0.12); let pr = cap, full = low ? 2 : 4; r.toneMapping = THREE.NoToneMapping; r.outputColorSpace = THREE.LinearSRGBColorSpace; r.info.autoReset = false; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
-  await document.fonts?.load('900 40px Rubik', 'Хрум').catch(() => {});
+  await document.fonts?.load('900 40px Rubik', 'Crunch').catch(() => {});
   let world, crowd, catBin; try { const [light, load, catB] = await Promise.all([file('light.bin'), import('./crowd.js'), file('cat.bin')]), bake = readBake(light); catBin = catB; installLight(bake); world = makeWorld(bake); world.reflect(r); crowd = await load.loadCrowd(); } catch (e) { $('load').firstChild.textContent = e.message; throw e; }
   const { scene, sun, dir } = world, cam = new THREE.PerspectiveCamera(50, 1, 0.1, 300), fx = new Fx(scene, world.flash, world.loose, low), post = new Post(r, low), cat = new CatView(scene, catBin); scene.add(crowd.obj); if (low) sun.shadow.mapSize.set(1536, 1536);
   const mark = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.38, 4), new THREE.MeshBasicMaterial({ color: '#ffc62e', depthTest: false, transparent: true })); mark.scale.setScalar(K); mark.renderOrder = 40; mark.rotation.x = Math.PI; mark.visible = false; scene.add(mark);
@@ -49,13 +48,13 @@ export async function startApp({ connect, solo = false }) {
   function onMsg(m) {
     if (m.t === 'welcome') { S.id = m.id; if (!solo) { try { history.replaceState(null, '', '#' + m.room); } catch { /* в рамке нельзя */ } } }
     if (m.t === 'lan') { S.lan = m.url; lobby(); }
-    if (m.t === 'full') say('Комната полная');
+    if (m.t === 'full') say('The room is full');
     if (m.t === 'lobby') { S.lobby = m; if (m.phase === 'lobby' && S.phase !== 'lobby') toLobby(); lobby(); if (solo && !S.solo1) { S.solo1 = true; net ? net.send({ t: 'start' }) : setTimeout(() => net.send({ t: 'start' })); } }
     if (m.t === 'begin') begin(m);
     if (m.t === 's' && S.phase === 'play') snap(m); else if (m.t === 's' && S.phase === 'final' && S.snaps.length) { S.snaps.push({ at: performance.now() / 1000, e: m.e, p: move(m.p), c: m.c, l: m.l }); if (S.snaps.length > 12) S.snaps.shift(); }
     if (m.t === 'final') final(m);
   }
-  const onClose = () => { S.phase = 'lost'; show('load', true); $('load').firstChild.textContent = 'Связь потеряна. Обнови страницу, чтобы вернуться.'; document.exitPointerLock?.(); };
+  const onClose = () => { S.phase = 'lost'; show('load', true); $('load').firstChild.textContent = 'Connection lost. Refresh the page to come back.'; document.exitPointerLock?.(); };
 
   // --- предметы: где стоят сейчас (для столкновений) и что нарисовано
   function still() { S.poses = HOME; S.solids = [...FLOOR0]; S.foods = FOODS.map((f) => ({ ...f })); S.shown = []; world.loose.reset(); }
@@ -75,7 +74,7 @@ export async function startApp({ connect, solo = false }) {
   function begin(m) {
     still();
     Object.assign(S, { phase: 'play', i: m.i ?? -1, snaps: [], who: null, dead: !!m.watch, spect: !!m.watch, me: null, body: null, pend: [], seq: 0, fin: null, watch: 0, acc: 0, target: -1, marks: new Set(), growls: [], outs: [], light: 0, lightT: 0, trace: null, tgn: null }); S.ents = Array.from({ length: m.n }, (_, i) => ({ ...mkEnt(), kind: m.k[i] })); move(m.p); fx.clear(); $('feed').replaceChildren(); $('tags').replaceChildren(); document.activeElement?.blur();
-    show('lobby', false); show('final', false); show('hud', true); show('alarm', false); sfx.start(); say(m.watch ? 'Раунд идёт, ты зритель' : m.round > 1 ? `Раунд ${m.round}` : 'Найди свою цель');
+    show('lobby', false); show('final', false); show('hud', true); show('alarm', false); sfx.start(); say(m.watch ? 'Round in progress, you are watching' : m.round > 1 ? `Round ${m.round}` : 'Find your target');
   }
   const crew = () => ({ list: S.ents, me: S.ents[S.i], r: girth(S.ents[S.i]?.kind) }); // остальные там, где их видно на экране
   function snap(m) {
@@ -91,25 +90,25 @@ export async function startApp({ connect, solo = false }) {
   }
   const at = (i) => { const e = S.ents[i]; return e ? vol(e.x, e.z) : 0; }, vol = (x, z) => 1 / (1 + (Math.hypot(x - eye.x, z - eye.z) / 11) ** 2), eye = new THREE.Vector3();
   function event(v) {
-    if (v.k === 'boom') { const k = vol(v.x, v.z); shock(v.x, v.z, k); world.loose.blast(v.x, v.z, CFG.WAVE + 2); fx.boom(v.x, v.z, spill(v.x, v.z), S.ents[v.i]?.kind); sfx.boom(Math.min(1, k * 1.4)); S.shake = Math.max(S.shake, k * 1.5); setTimeout(() => k > 0.15 && sfx.crash(k), 420); if (S.ents[v.i]) S.ents[v.i].gone = S.ents[v.i].dead = true; if (S.phase === 'play') feed(v.who ? `Взорвали игрока: ${v.who}` : 'Погиб невиновный таракан'); }
-    if (v.k === 'thud') setTimeout(() => { const k = vol(v.x, v.z); fx.thud(v.x, v.z, v.v); world.loose.blast(v.x, v.z, 5 + 3 * v.v); sfx.thud(Math.min(1, 0.25 + k)); S.shake = Math.max(S.shake, 0.12 + k * 0.7 * v.v); if (v.v === 1) { sfx.meow(0.7); if (S.phase === 'play') say('На кухне кот!'); } }, DELAY * 1000);
-    if (v.k === 'splat') { const e = S.ents[v.i]; if (e) { e.gone = e.dead = true; fx.thud(v.x, v.z, 0.6, e.kind); } if (S.phase === 'play') feed(`Взрывной волной убило игрока: ${v.who}`); }
-    if (v.k === 'hurt') { sfx.dead(); S.pain = 1; say(v.hp < 35 ? 'Ты еле жив! Съешь своё, это лечит' : 'Тебя задело взрывом'); }
+    if (v.k === 'boom') { const k = vol(v.x, v.z); shock(v.x, v.z, k); world.loose.blast(v.x, v.z, CFG.WAVE + 2); fx.boom(v.x, v.z, spill(v.x, v.z), S.ents[v.i]?.kind); sfx.boom(Math.min(1, k * 1.4)); S.shake = Math.max(S.shake, k * 1.5); setTimeout(() => k > 0.15 && sfx.crash(k), 420); if (S.ents[v.i]) S.ents[v.i].gone = S.ents[v.i].dead = true; if (S.phase === 'play') feed(v.who ? `Player blown up: ${v.who}` : 'An innocent roach died'); }
+    if (v.k === 'thud') setTimeout(() => { const k = vol(v.x, v.z); fx.thud(v.x, v.z, v.v); world.loose.blast(v.x, v.z, 5 + 3 * v.v); sfx.thud(Math.min(1, 0.25 + k)); S.shake = Math.max(S.shake, 0.12 + k * 0.7 * v.v); if (v.v === 1) { sfx.meow(0.7); if (S.phase === 'play') say('There’s a cat in the kitchen!'); } }, DELAY * 1000);
+    if (v.k === 'splat') { const e = S.ents[v.i]; if (e) { e.gone = e.dead = true; fx.thud(v.x, v.z, 0.6, e.kind); } if (S.phase === 'play') feed(`Player killed by the blast: ${v.who}`); }
+    if (v.k === 'hurt') { sfx.dead(); S.pain = 1; say(v.hp < 35 ? 'You’re barely alive! Eat from your list to heal' : 'The blast caught you'); }
     if (v.k === 'pounce') sfx.hiss(0.2 + vol(v.x, v.z) * 0.8);
-    if (v.k === 'cateye') { sfx.onme(); say('Кот смотрит на тебя! Беги вбок или под стол'); }
-    if (v.k === 'eaten') setTimeout(() => { const e = S.ents[v.i]; if (e) { e.gone = e.dead = true; fx.thud(v.x, v.z, 0.6, e.kind); } if (S.phase === 'play') feed(v.who ? `Кот поймал игрока: ${v.who}` : 'Кот поймал таракана'); }, DELAY * 1000);
-    if (v.k === 'caught') { S.outs.push([v.i, S.t]); if (v.i === S.i) { sfx.miss(); say('Ты дёрнулся на свету: тебя все видели'); } else { sfx.trace(); feed('Кто-то пошевелился на свету'); } }
+    if (v.k === 'cateye') { sfx.onme(); say('The cat is looking at you! Dodge sideways or get under the table'); }
+    if (v.k === 'eaten') setTimeout(() => { const e = S.ents[v.i]; if (e) { e.gone = e.dead = true; fx.thud(v.x, v.z, 0.6, e.kind); } if (S.phase === 'play') feed(v.who ? `The cat caught a player: ${v.who}` : 'The cat caught a roach'); }, DELAY * 1000);
+    if (v.k === 'caught') { S.outs.push([v.i, S.t]); if (v.i === S.i) { sfx.miss(); say('You moved in the light: everyone saw you'); } else { sfx.trace(); feed('Someone moved in the light'); } }
     if (v.k === 'pass' && (v.i === S.i || at(v.i) > 0.3)) sfx.pass();
-    if (v.k === 'planted') { sfx.plant(); say('Бомба на месте. Уходи'); }
-    if (v.k === 'busy') { sfx.no(); say('На нём уже есть бомба'); }
+    if (v.k === 'planted') { sfx.plant(); say('Bomb planted. Walk away'); }
+    if (v.k === 'busy') { sfx.no(); say('That one already has a bomb'); }
     if (v.k === 'onme') sfx.onme();
-    if (v.k === 'ate') { sfx.ate(v.all); say(v.all ? `Список съеден: +${CFG.PTS.food + CFG.PTS.list}. Вот новый` : `${FOODS[v.f].name}: +${CFG.PTS.food}${v.heal ? '. Тебе легче' : ''}`); }
-    if (v.k === 'kill') { sfx.kill(); say(v.hit ? `Цель взорвана: ${v.name}. +${CFG.PTS.target}` : `Это ${v.name}, хоть и не твоя цель. +${CFG.PTS.kill}`); }
-    if (v.k === 'trace') { sfx.trace(); S.trace = { f: v.f, at: S.t }; say(`Цель поела: ${FOODS[v.f].name.toLowerCase()}. Кто там был?`); }
-    if (v.k === 'growl') { S.growls.push([v.i, S.t]); sfx.growl(v.i === S.i ? 0.8 : 0.15 + at(v.i) * 0.7); if (v.i === S.i) say('Твой живот урчит на всю кухню. Съешь своё'); }
-    if (v.k === 'sniff') { sfx.sniff(); say(v.tg ? (v.n > 1 ? `Пахнет игроками: ${v.n}. Цель среди них, она ${KIND_F[v.kind]}` : `Цель совсем рядом. Вид: ${KINDS[v.kind]}`) : v.n ? `Рядом ${v.n} ${plural(v.n, 'игрок', 'игрока', 'игроков')}, но цели нет` : 'Рядом только обычные тараканы'); }
-    if (v.k === 'miss') { sfx.miss(); say(`Это был обычный таракан: ${CFG.PTS.bot}`.replace('-', '−')); }
-    if (v.k === 'dead') { sfx.dead(); say(v.by === 'кот' ? 'Тебя поймал кот. Смотри, кто остался' : v.by === 'волна' ? 'Тебя убило взрывной волной. Смотри, кто остался' : 'Тебя взорвали. Смотри, кто остался'); }
+    if (v.k === 'ate') { sfx.ate(v.all); say(v.all ? `List finished: +${CFG.PTS.food + CFG.PTS.list}. Here’s a new one` : `${FOODS[v.f].name}: +${CFG.PTS.food}${v.heal ? '. You feel better' : ''}`); }
+    if (v.k === 'kill') { sfx.kill(); say(v.hit ? `Target blown up: ${v.name}. +${CFG.PTS.target}` : `That was ${v.name}, not your target, but still +${CFG.PTS.kill}`); }
+    if (v.k === 'trace') { sfx.trace(); S.trace = { f: v.f, at: S.t }; say(`Your target ate: ${FOODS[v.f].name.toLowerCase()}. Who was there?`); }
+    if (v.k === 'growl') { S.growls.push([v.i, S.t]); sfx.growl(v.i === S.i ? 0.8 : 0.15 + at(v.i) * 0.7); if (v.i === S.i) say('The whole kitchen can hear your stomach. Eat from your list'); }
+    if (v.k === 'sniff') { sfx.sniff(); say(v.tg ? (v.n > 1 ? `You smell ${v.n} players. Your target is one of them, a ${KINDS[v.kind]} roach` : `Your target is very close. It’s a ${KINDS[v.kind]} roach`) : v.n ? `${v.n} ${plural(v.n, 'player', 'players')} nearby, but not your target` : 'Only ordinary roaches nearby'); }
+    if (v.k === 'miss') { sfx.miss(); say(`That was an ordinary roach: ${CFG.PTS.bot}`.replace('-', '−')); }
+    if (v.k === 'dead') { sfx.dead(); say(v.by === 'cat' ? 'The cat caught you. Watch who’s left' : v.by === 'blast' ? 'The blast killed you. Watch who’s left' : 'You got blown up. Watch who’s left'); }
   }
 
   // --- интерфейс
@@ -119,33 +118,33 @@ export async function startApp({ connect, solo = false }) {
   function lobby() {
     const L = S.lobby; if (!L) return; const host = L.host === S.id, n = L.players.length;
     show('join', false); show('room', true); show('link', !solo); $('link').firstElementChild.textContent = link();
-    $('who').replaceChildren(...L.players.map((p) => el('li', p.name + (p.id === L.host && n > 1 ? ' (хозяин)' : '')))); $('fn').textContent = L.fakes; $('fm').disabled = $('fp').disabled = !host;
-    const ok = n + L.fakes >= 2; show('go', host); $('go').disabled = !ok; $('wait').textContent = !host ? 'Раунд начнёт хозяин комнаты.' : ok ? '' : 'Нужен хотя бы ещё один игрок. Позови друга или добавь подсадного.';
-    show('next', host); show('back', host); $('next').disabled = !ok; $('fwait').textContent = host ? '' : 'Следующий раунд начнёт хозяин комнаты.';
+    $('who').replaceChildren(...L.players.map((p) => el('li', p.name + (p.id === L.host && n > 1 ? ' (host)' : '')))); $('fn').textContent = L.fakes; $('fm').disabled = $('fp').disabled = !host;
+    const ok = n + L.fakes >= 2; show('go', host); $('go').disabled = !ok; $('wait').textContent = !host ? 'The host will start the round.' : ok ? '' : 'You need at least one more player. Invite a friend or add a bot.';
+    show('next', host); show('back', host); $('next').disabled = !ok; $('fwait').textContent = host ? '' : 'The host will start the next round.';
   }
   function toLobby() { S.phase = 'lobby'; show('hud', false); show('final', false); show('lobby', true); show('load', false); $('tags').replaceChildren(); $('sig').replaceChildren(); attract(); }
   function hud() {
-    const s = S.s, me = S.me; $('time').textContent = `${Math.floor(s.left / 60)}:${String(s.left % 60).padStart(2, '0')}`; $('time').className = s.left <= 20 ? 'hot' : ''; $('men').textContent = `Живых игроков: ${s.men} из ${s.all}`;
-    { const L = s.l, T = ['', 'Свет мигает: сейчас станет темно', 'Темно. Беги, пока никто не видит', 'Замри!'][L] || (s.c && s.c[4] !== 6 ? 'Кот на кухне. Не бегай, под столом безопасно' : ''); if ($('evt').textContent !== T) $('evt').textContent = T; $('evt').className = L === 3 ? 'big' : ''; }
+    const s = S.s, me = S.me; $('time').textContent = `${Math.floor(s.left / 60)}:${String(s.left % 60).padStart(2, '0')}`; $('time').className = s.left <= 20 ? 'hot' : ''; $('men').textContent = `Players alive: ${s.men} of ${s.all}`;
+    { const L = s.l, T = ['', 'The light is flickering: it’s about to go dark', 'It’s dark. Run while nobody can see', 'Freeze!'][L] || (s.c && s.c[4] !== 6 ? 'Cat in the kitchen. Don’t run, it’s safe under the table' : ''); if ($('evt').textContent !== T) $('evt').textContent = T; $('evt').className = L === 3 ? 'big' : ''; }
     const on = !!me && !S.dead; for (const k of ['list', 'bomb', 'pts', 'order', 'nose', 'dot']) show(k, on); if (!on) { show('seen', false); show('alarm', false); return; }
     const b = S.body, ul = $('list').querySelector('ul'), items = [...me.done.map((k) => [k, 'ok']), ...me.list.map((k) => [k, near(S.foods[k], b.x, b.z) ? 'near' : ''])], key = JSON.stringify(items); if (ul.dataset.k !== key) { ul.dataset.k = key; ul.replaceChildren(...items.map(([k, c]) => el('li', FOODS[k].name, c))); }
-    $('eat').className = me.eat > 0 ? 'on' : ''; $('eat').firstChild.style.width = me.eat * 100 + '%'; S.cdMax = me.cd > (S.cdWas ?? 0) + 0.3 ? me.cd : S.cdMax || CFG.CD; S.cdWas = me.cd; $('ring').style.strokeDashoffset = me.cd / S.cdMax * 100; $('bomb').classList.toggle('wait', me.cd > 0); $('bs').textContent = me.cd > 0 ? Math.ceil(me.cd) + ' с' : 'Готова'; $('pts').textContent = `${me.pts} ${plural(Math.abs(me.pts), 'очко', 'очка', 'очков')}`.replace('-', '−');
-    const tg = me.tg, O = $('order'), ok = JSON.stringify([tg, S.trace?.f]); if (tg && tg.name !== S.tgn) { if (S.tgn) { feed(`Новая цель: ${tg.name}`); S.trace = null; } S.tgn = tg.name; }
-    if (O.dataset.k !== ok) { O.dataset.k = ok; show('order', !!tg); if (tg) { O.children[1].textContent = tg.name; O.children[0].textContent = tg.kind >= 0 ? `Твоя цель, вид: ${KINDS[tg.kind]}` : 'Твоя цель'; O.children[2].replaceChildren(...[...tg.done.map((k) => [k, 'ok']), ...tg.list.map((k) => [k, ''])].map(([k, c]) => el('li', FOODS[k].name, c))); } } const ago = S.trace ? Math.round(S.t - S.trace.at) : 0; O.children[3].textContent = S.trace ? `${FOODS[S.trace.f].name}: ${ago < 2 ? 'только что' : ago + ' с назад'}` : 'Сигнала пока не было';
+    $('eat').className = me.eat > 0 ? 'on' : ''; $('eat').firstChild.style.width = me.eat * 100 + '%'; S.cdMax = me.cd > (S.cdWas ?? 0) + 0.3 ? me.cd : S.cdMax || CFG.CD; S.cdWas = me.cd; $('ring').style.strokeDashoffset = me.cd / S.cdMax * 100; $('bomb').classList.toggle('wait', me.cd > 0); $('bs').textContent = me.cd > 0 ? Math.ceil(me.cd) + ' s' : 'Ready'; $('pts').textContent = `${me.pts} ${plural(Math.abs(me.pts), 'point', 'points')}`.replace('-', '−');
+    const tg = me.tg, O = $('order'), ok = JSON.stringify([tg, S.trace?.f]); if (tg && tg.name !== S.tgn) { if (S.tgn) { feed(`New target: ${tg.name}`); S.trace = null; } S.tgn = tg.name; }
+    if (O.dataset.k !== ok) { O.dataset.k = ok; show('order', !!tg); if (tg) { O.children[1].textContent = tg.name; O.children[0].textContent = tg.kind >= 0 ? `Your target, a ${KINDS[tg.kind]} roach` : 'Your target'; O.children[2].replaceChildren(...[...tg.done.map((k) => [k, 'ok']), ...tg.list.map((k) => [k, ''])].map(([k, c]) => el('li', FOODS[k].name, c))); } } const ago = S.trace ? Math.round(S.t - S.trace.at) : 0; O.children[3].textContent = S.trace ? `${FOODS[S.trace.f].name}: ${ago < 2 ? 'just now' : ago + ' s ago'}` : 'No signal yet';
     $('hp').style.width = me.hp / CFG.HP * 100 + '%'; $('fed').style.width = 100 - me.slow * 92 + '%'; $('vit').classList.toggle('low', me.hp < 35); $('vit').classList.toggle('weak', me.slow > 0.35);
-    $('hun').textContent = me.hun > 0 && me.hun < 16 ? `Живот заурчит через ${Math.ceil(me.hun)} с` : me.slow > 0.35 ? 'Голод: бегаешь медленнее' : ''; $('nose').className = me.nose > 0 ? 'wait' : ''; $('nose').lastElementChild.textContent = me.nose > 0 ? `нюх через ${Math.ceil(me.nose)} с` : 'понюхать'; show('seen', !me.lock && !(me.fuse > 0) && s.l !== 2 && (b.fly || b.y > 0.3 || Math.hypot(b.vx, b.vz) > CFG.WALK * 1.35));
-    show('alarm', me.fuse > 0); if (me.fuse > 0) { $('alarm').children[0].textContent = me.fuse.toFixed(1).replace('.', ','); $('alarm').children[1].textContent = T.on ? 'Бомба на тебе! Подбеги к другому и нажми на бомбу' : 'Бомба на тебе! Подбеги к другому и кликни'; }
+    $('hun').textContent = me.hun > 0 && me.hun < 16 ? `Your stomach will growl in ${Math.ceil(me.hun)} s` : me.slow > 0.35 ? 'Hungry: you run slower' : ''; $('nose').className = me.nose > 0 ? 'wait' : ''; $('nose').lastElementChild.textContent = me.nose > 0 ? `sniff in ${Math.ceil(me.nose)} s` : 'sniff'; show('seen', !me.lock && !(me.fuse > 0) && s.l !== 2 && (b.fly || b.y > 0.3 || Math.hypot(b.vx, b.vz) > CFG.WALK * 1.35));
+    show('alarm', me.fuse > 0); if (me.fuse > 0) { $('alarm').children[0].textContent = me.fuse.toFixed(1); $('alarm').children[1].textContent = T.on ? 'There’s a bomb on you! Run up to someone and press the bomb' : 'There’s a bomb on you! Run up to someone and click'; }
   }
   function hint() {
     const h = $('hint'), me = S.me; let k = '', t = '';
-    if (S.phase === 'play') { if (S.spect) { k = T.on ? 'тап' : 'клик'; t = 'следить за другим игроком'; } else if (me && S.body) { const f = S.foods.findIndex((q) => near(q, S.body.x, S.body.z)); if (S.target >= 0 && me.fuse > 0) { k = T.on ? 'бомба' : 'клик'; t = T.on ? 'передать' : 'передать бомбу'; } else if (S.target >= 0 && me.cd <= 0) { k = T.on ? 'бомба' : 'клик'; t = T.on ? 'прицепить' : 'прицепить бомбу'; } else if (f >= 0) { k = T.on ? 'есть' : 'E'; t = me.list.includes(f) ? (T.on ? 'это из твоего списка' : 'держи, чтобы съесть') : 'притвориться, что ешь'; } if (T.eat && f < 0) T.eat = false; T.food = f; } }
+    if (S.phase === 'play') { if (S.spect) { k = T.on ? 'tap' : 'click'; t = 'watch another player'; } else if (me && S.body) { const f = S.foods.findIndex((q) => near(q, S.body.x, S.body.z)); if (S.target >= 0 && me.fuse > 0) { k = T.on ? 'bomb' : 'click'; t = T.on ? 'pass it on' : 'pass the bomb on'; } else if (S.target >= 0 && me.cd <= 0) { k = T.on ? 'bomb' : 'click'; t = T.on ? 'plant' : 'plant the bomb'; } else if (f >= 0) { k = T.on ? 'eat' : 'E'; t = me.list.includes(f) ? (T.on ? 'this is on your list' : 'hold to eat') : 'pretend to eat'; } if (T.eat && f < 0) T.eat = false; T.food = f; } }
     if (h.dataset.k === k + t) return; h.dataset.k = k + t; h.replaceChildren(...(t ? [el('kbd', k), ' ' + t] : []));
   }
   function final(m) {
     S.fin = m; S.who = m.rows.map((q) => [q.i, q.name]); S.phase = 'final'; mark.visible = false; for (const k of ['list', 'bomb', 'pts', 'order', 'nose', 'dot', 'seen']) show(k, false); $('sig').replaceChildren(); $('hint').replaceChildren(); $('hint').dataset.k = ''; show('alarm', false);
     const alive = m.rows.filter((q) => q.alive), top = m.rows[0], tb = $('final').querySelector('tbody');
-    $('final').querySelector('h2').textContent = m.rows.length > 1 && m.rows[1].pts === top.pts ? 'Раунд вничью' : `Раунд за тараканом по имени ${top.name}`; $('fw').textContent = alive.length === 1 ? `Выживает только ${alive[0].name}: +${CFG.PTS.alive}` : alive.length ? `Выжили: ${alive.map((q) => q.name).join(', ')}. Каждому +${CFG.PTS.alive}` : 'Не выжил никто';
-    tb.replaceChildren(...m.rows.map((q) => { const tr = el('tr'), td = el('td', q.name); if (q.by) td.append(el('small', q.by === 'кот' ? 'поймал кот' : 'взорвал таракан ' + q.by)); else if (!q.alive) td.append(el('small', 'подорвался на своей бомбе')); tr.append(td, ...[q.kills, q.bots, q.ate, q.pts, q.total].map((v) => el('td', String(v).replace('-', '−')))); return tr; }));
+    $('final').querySelector('h2').textContent = m.rows.length > 1 && m.rows[1].pts === top.pts ? 'The round is a draw' : `${top.name} wins the round`; $('fw').textContent = alive.length === 1 ? `${alive[0].name} is the only survivor: +${CFG.PTS.alive}` : alive.length ? `Survivors: ${alive.map((q) => q.name).join(', ')}. Each gets +${CFG.PTS.alive}` : 'Nobody survived';
+    tb.replaceChildren(...m.rows.map((q) => { const tr = el('tr'), td = el('td', q.name); if (q.by) td.append(el('small', q.by === 'cat' ? 'caught by the cat' : 'blown up by ' + q.by)); else if (!q.alive) td.append(el('small', 'blown up by their own bomb')); tr.append(td, ...[q.kills, q.bots, q.ate, q.pts, q.total].map((v) => el('td', String(v).replace('-', '−')))); return tr; }));
     clearTimeout(S.ft); if (!S.snaps.length) { show('final', true); show('lobby', false); return; }
     $('say').textContent = ''; S.ft = setTimeout(() => { if (S.phase === 'final') { document.exitPointerLock?.(); show('hud', false); show('final', true); } }, CFG.REVEAL * 1000);
   }
@@ -176,7 +175,7 @@ export async function startApp({ connect, solo = false }) {
   const press = (id, f) => $(id).addEventListener('pointerdown', (e) => { if (!T.on && e.pointerType !== 'touch') return; e.preventDefault(); audio.init(); if (S.phase === 'play' && (S.me || S.spect)) f(); });
   press('bomb', act); press('tj', () => { T.eat = false; jumpQ.v = true; }); press('te', () => { T.eat = !T.eat && T.food >= 0; if (!T.eat && !(T.food >= 0)) sfx.no(); }); press('tn', sniff); press('td', () => net.send({ t: 'emo', k: 'dance' })); press('tl', () => net.send({ t: 'emo', k: 'peek' })); press('ts', () => { audio.mute(audio.on); $('ts').classList.toggle('off', !audio.on); });
   const cls = (id, k, v) => $(id).classList.toggle(k, !!v);
-  function pad() { if (!T.on || !S.me || S.phase !== 'play') return; const m = S.me; cls('pad', 'spect', S.spect); cls('bomb', 'go2', S.target >= 0 && (m.cd <= 0 || m.fuse > 0)); cls('te', 'hot', T.food >= 0 && !T.eat); cls('te', 'now', T.eat); cls('tn', 'wait', m.nose > 0); const t = m.nose > 0 ? `${Math.ceil(m.nose)} с` : 'Нюхать'; if ($('tn').textContent !== t) $('tn').textContent = t; }
+  function pad() { if (!T.on || !S.me || S.phase !== 'play') return; const m = S.me; cls('pad', 'spect', S.spect); cls('bomb', 'go2', S.target >= 0 && (m.cd <= 0 || m.fuse > 0)); cls('te', 'hot', T.food >= 0 && !T.eat); cls('te', 'now', T.eat); cls('tn', 'wait', m.nose > 0); const t = m.nose > 0 ? `${Math.ceil(m.nose)} s` : 'Sniff'; if ($('tn').textContent !== t) $('tn').textContent = t; }
   addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') touch(false); }, true); addEventListener('gesturestart', (e) => e.preventDefault()); document.addEventListener('visibilitychange', () => { if (document.hidden) free2(); });
   addEventListener('pointermove', (e) => { S.ptr = { x: e.clientX / innerWidth * 2 - 1, y: e.clientY / innerHeight * 2 - 1, on: e.target === $('c') }; });
   addEventListener('mousemove', (e) => { if (S.phase !== 'play' && S.phase !== 'final') return; if (locked) turn(Math.max(-250, Math.min(250, e.movementX)), Math.max(-250, Math.min(250, e.movementY))); else if (drag) { turn((e.clientX - drag.x) * 1.8, (e.clientY - drag.y) * 1.8); drag.d += Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y); drag.x = e.clientX; drag.y = e.clientY; } });
@@ -201,7 +200,7 @@ export async function startApp({ connect, solo = false }) {
   }
 
   $('join').addEventListener('submit', async (e) => { e.preventDefault(); audio.init(); if (solo) grab(); const name = $('name').value.trim(); try { localStorage.setItem('roach-name', name); } catch { /* нет хранилища */ } const b = $('join').querySelector('button'); b.disabled = true; try { net = await connect(onMsg, onClose); net.send({ t: 'join', name, room: decodeURIComponent(location.hash.slice(1)) }); } catch (x) { b.disabled = false; b.textContent = x.message; } });
-  $('copy').onclick = async () => { if (T.on && navigator.share) { navigator.share({ title: 'Свои тараканы', url: link() }).catch(() => {}); return; } let ok = true; try { await navigator.clipboard.writeText(link()); } catch { const t = el('textarea', link()); document.body.append(t); t.select(); ok = document.execCommand('copy'); t.remove(); } $('copy').textContent = ok ? 'Скопировано' : 'Скопируй адрес вручную'; setTimeout(() => { $('copy').textContent = 'Скопировать ссылку'; }, 1800); };
+  $('copy').onclick = async () => { if (T.on && navigator.share) { navigator.share({ title: 'Just Another Roach', url: link() }).catch(() => {}); return; } let ok = true; try { await navigator.clipboard.writeText(link()); } catch { const t = el('textarea', link()); document.body.append(t); t.select(); ok = document.execCommand('copy'); t.remove(); } $('copy').textContent = ok ? 'Copied' : 'Copy the address by hand'; setTimeout(() => { $('copy').textContent = 'Copy link'; }, 1800); };
   $('fm').onclick = () => net.send({ t: 'fakes', n: S.lobby.fakes - 1 }); $('fp').onclick = () => net.send({ t: 'fakes', n: S.lobby.fakes + 1 });
   for (const b of ['go', 'next']) $(b).onclick = () => { grab(); net.send({ t: 'start' }); }; $('back').onclick = () => net.send({ t: 'lobby' });
   try { $('name').value = localStorage.getItem('roach-name') || ''; } catch { /* нет хранилища */ }
@@ -233,12 +232,12 @@ export async function startApp({ connect, solo = false }) {
   function suspect(at = -1) { const i = S.spect ? -1 : at >= 0 ? at : aimed(); if (i < 0) { sfx.no(); return; } if (S.marks.has(i)) S.marks.delete(i); else { if (S.marks.size >= 6) S.marks.delete(S.marks.values().next().value); S.marks.add(i); } sfx.mark(S.marks.has(i)); }
   function signs() {
     const box = $('sig'), L = []; if (S.phase === 'play' && S.me) {
-      S.growls = S.growls.filter(([, t]) => S.t - t < 3); for (const [i] of S.growls) { const e = S.ents[i]; if (e && !e.gone) L.push(['gr', 'уррр', e.x, e.y + 4.4 * K, e.z]); }
-      S.outs = S.outs.filter(([, t]) => S.t - t < 6); for (const [i] of S.outs) { const e = S.ents[i]; if (e && !e.gone && i !== S.i) L.push(['out', 'игрок!', e.x, e.y + 4.4 * K, e.z]); }
+      S.growls = S.growls.filter(([, t]) => S.t - t < 3); for (const [i] of S.growls) { const e = S.ents[i]; if (e && !e.gone) L.push(['gr', 'grrrowl', e.x, e.y + 4.4 * K, e.z]); }
+      S.outs = S.outs.filter(([, t]) => S.t - t < 6); for (const [i] of S.outs) { const e = S.ents[i]; if (e && !e.gone && i !== S.i) L.push(['out', 'player!', e.x, e.y + 4.4 * K, e.z]); }
       if (!S.spect) {
-        for (const [i, t] of S.me.mine) { const e = S.ents[i]; if (e && !e.gone) L.push(['mine', `бомба ${Math.ceil(t)}`, e.x, e.y + 4.6 * K, e.z]); }
+        for (const [i, t] of S.me.mine) { const e = S.ents[i]; if (e && !e.gone) L.push(['mine', `bomb ${Math.ceil(t)}`, e.x, e.y + 4.6 * K, e.z]); }
         for (const i of S.marks) { const e = S.ents[i]; if (!e || e.gone) S.marks.delete(i); else L.push(['sus', '?', e.x, e.y + 4.1 * K, e.z]); } const a = aimed(); if (a >= 0 && !S.marks.has(a) && a !== S.target) { const e = S.ents[a]; L.push(['aim', '', e.x, e.y + 3.6 * K, e.z]); }
-        const tl = S.me.tg?.list || []; S.foods.forEach((f, k) => { const hot = S.trace?.f === k && S.t - S.trace.at < 9, tg = tl.includes(k), own = S.me.list.includes(k); if (hot || tg || own) L.push([hot ? 'hot' : tg ? 'tg' : 'own', (hot ? 'Цель ела здесь' : (tg ? 'цель: ' : '') + (own && !tg ? 'твоё: ' : '') + f.name.toLowerCase() + (tg && own ? ' (и твоё)' : '')), f.x, 3.6, f.z, 1]); });
+        const tl = S.me.tg?.list || []; S.foods.forEach((f, k) => { const hot = S.trace?.f === k && S.t - S.trace.at < 9, tg = tl.includes(k), own = S.me.list.includes(k); if (hot || tg || own) L.push([hot ? 'hot' : tg ? 'tg' : 'own', (hot ? 'Your target ate here' : (tg ? 'target: ' : '') + (own && !tg ? 'yours: ' : '') + f.name.toLowerCase() + (tg && own ? ' (yours too)' : '')), f.x, 3.6, f.z, 1]); });
       }
     }
     while (box.children.length < L.length) box.append(el('span')); while (box.children.length > L.length) box.lastChild.remove(); const put = [];
@@ -291,7 +290,7 @@ export async function startApp({ connect, solo = false }) {
     const run = S.phase === 'play' && !S.dead && !S.me?.lock && S.halt < 0.8 && S.t - (S.dashAt ?? -9) < 0.3 ? 1 : Math.max(0, Math.min(1, (sp - CFG.WALK) / (CFG.RUN - CFG.WALK))), v = w ? 84 : 94 + run * 21 * (1 - 0.6 * (S.me?.slow || 0)); /* чем быстрее бежит, тем шире видит вокруг */ post.u.uBar.value = 0.5; S.fov += (v - S.fov) * (1 - Math.exp(-dt * (v > S.fov ? 4.5 : 3))); const side = w && innerWidth > 900 ? -0.17 : 0; cam.fov = S.fov + S.punch * 9; if (side) cam.setViewOffset(innerWidth, innerHeight, innerWidth * side, 0, innerWidth, innerHeight); else if (cam.view?.enabled) cam.clearViewOffset(); cam.updateProjectionMatrix();
     shk.t += sdt; tmp.copy(shk.p).project(cam); post.u.uShock.value.set(tmp.x * 0.5 + 0.5, tmp.y * 0.5 + 0.5, shk.t * 1.5, tmp.z < 1 ? shk.k * Math.max(0, 1 - shk.t / 0.55) : 0); S.pain = (S.pain || 0) * Math.exp(-dt * 1.8); const live = S.phase === 'play' && S.me && !S.dead; post.u.uHit.value += (Math.max(live && S.me.fuse > 0 ? 0.35 + 0.25 * Math.sin(S.t * 14) : 0, live && S.me.hp < 35 ? 0.22 + 0.06 * Math.sin(S.t * 5) : 0, S.pain * 0.8) - post.u.uHit.value) * (1 - Math.exp(-dt * 10));
   }
-  let mt = 0, mn = 0; function meter(raw) { mt += raw; mn++; if (mt < 0.5) return; S.fps = mn / mt; mt = mn = 0; if (!$('fps').hidden) $('fps').textContent = `${S.fps.toFixed(0)} кадр/с, ${post.w}×${post.h}, ${r.info.render.calls} вызовов, ${(r.info.render.triangles / 1e6).toFixed(2)} млн треуг.`; }
+  let mt = 0, mn = 0; function meter(raw) { mt += raw; mn++; if (mt < 0.5) return; S.fps = mn / mt; mt = mn = 0; if (!$('fps').hidden) $('fps').textContent = `${S.fps.toFixed(0)} fps, ${post.w}×${post.h}, ${r.info.render.calls} draw calls, ${(r.info.render.triangles / 1e6).toFixed(2)} M triangles`; }
   function tags() {
     const box = $('tags'), l = S.who && (S.spect || S.phase === 'final') && S.phase !== 'lobby' && $('final').hidden ? S.who.filter(([i]) => S.ents[i] && !S.ents[i].gone) : []; while (box.children.length < l.length) box.append(el('span')); while (box.children.length > l.length) box.lastChild.remove();
     l.forEach(([i, n], k) => { const e = S.ents[i], s = box.children[k]; if (!s) return; post.bend(tmp.set(e.x, e.y + 3.8 * K, e.z).project(cam)); s.textContent = n; s.style.opacity = tmp.z < 1 ? 1 : 0; s.style.transform = `translate(${(tmp.x * 0.5 + 0.5) * innerWidth}px,${(0.5 - tmp.y * 0.5) * innerHeight}px) translate(-50%,-50%)`; });
@@ -324,7 +323,7 @@ export async function startApp({ connect, solo = false }) {
   }
   globalThis.__app = { S, cat, world, fx, post, arm, keys, act, T, crowd, r, get net() { return net; }, cam };
   if (low) touch(true); T.food = -1;
-  toLobby(); show('room', false); if (solo) { $('join').querySelector('button').textContent = 'Играть'; } 
+  toLobby(); show('room', false); if (solo) { $('join').querySelector('button').textContent = 'Play'; } 
   // прогрев: один кадр со всем, что бывает на экране, чтобы первый взрыв не дёргал картинку
   const hid = [...fx.bombs, ...fx.marks.slice(0, 1), fx.rings[0]]; for (const q of hid) q.visible = true; crowd.begin(); for (const l of [0, 1, 2]) crowd.add(S.ents[l], l); crowd.end(cam, dir, sun); r.compile(scene, cam); for (const q of hid) q.visible = false; last = performance.now();
   frame();

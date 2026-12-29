@@ -111,11 +111,11 @@ export class Game {
   /** Взрыв рядом ранит игроков, может и убить. Толпу волна только сбивает с ног. tg – чья голова была заказана хозяину бомбы. */
   hurt(o, own, tg, d) {
     const p = o.pl; if (!p || d >= CFG.HURT_R) return; p.hp = Math.max(0, Math.round(p.hp - CFG.HURT * (1 - d / CFG.HURT_R))); if (p.hp > 0) { p.ev.push({ k: 'hurt', hp: p.hp }); return; }
-    o.bomb = null; o.dead = true; p.by = own === p ? null : own.name; p.ev.push({ k: 'dead', by: 'волна' }); this.ev.push({ k: 'splat', i: o.i, x: r2(o.b.x), z: r2(o.b.z), who: p.name });
+    o.bomb = null; o.dead = true; p.by = own === p ? null : own.name; p.ev.push({ k: 'dead', by: 'blast' }); this.ev.push({ k: 'splat', i: o.i, x: r2(o.b.x), z: r2(o.b.z), who: p.name });
     if (own !== p) { own.pts += tg === p ? CFG.PTS.target : CFG.PTS.kill; own.kills++; own.ev.push({ k: 'kill', name: p.name, hit: tg === p }); }
   }
   /** Попался коту. */
-  caught(e) { const p = e.pl; e.bomb = null; e.dead = true; if (p) { p.by = 'кот'; p.ev.push({ k: 'dead', by: 'кот' }); } this.ev.push({ k: 'eaten', i: e.i, x: r2(e.b.x), z: r2(e.b.z), who: p ? p.name : null }); }
+  caught(e) { const p = e.pl; e.bomb = null; e.dead = true; if (p) { p.by = 'cat'; p.ev.push({ k: 'dead', by: 'cat' }); } this.ev.push({ k: 'eaten', i: e.i, x: r2(e.b.x), z: r2(e.b.z), who: p ? p.name : null }); }
   /** Отбросить от точки; k – сила от 0 до 1. */
   throwOff(o, x, z, k) { const d = Math.hypot(o.b.x - x, o.b.z - z) || 1, vy = 2.6 + 8.4 * k; o.stun = 2 * vy / CFG.GRAV + CFG.STUN * (0.5 + k); o.emo = null; o.b.fly = 1; o.b.vy = vy; o.b.vx = (o.b.x - x) / d * (4 + 15 * k); o.b.vz = (o.b.z - z) / d * (4 + 15 * k); }
   scare(o, x, z, R) { if (Math.hypot(o.b.x - x, o.b.z - z) > R) return; o.fright = 2.4; if ((!o.pl || o.pl.fake) && this.rnd() < 0.75) { const a = Math.atan2(o.b.x - x, o.b.z - z) + (this.rnd() - 0.5) * 1.4; Object.assign(o.mind, { flee: 0.6 + this.rnd() * 1.6, fx: Math.sin(a), fz: Math.cos(a), wait: 0 }); } }
@@ -123,7 +123,7 @@ export class Game {
   boom(e) {
     const b = e.bomb, own = b.own, tg = this.target(own), hit = e.pl && tg === e.pl; e.bomb = null; e.dead = true;
     if (e.pl) {
-      const p = e.pl; p.by = own === p ? null : own.name; p.ev.push({ k: 'dead', by: own === p ? 'своя же бомба' : '' });
+      const p = e.pl; p.by = own === p ? null : own.name; p.ev.push({ k: 'dead', by: own === p ? 'own bomb' : '' });
       if (own !== p) { own.pts += hit ? CFG.PTS.target : CFG.PTS.kill; own.kills++; own.ev.push({ k: 'kill', name: p.name, hit }); }
       this.ev.push({ k: 'boom', i: e.i, x: r2(e.b.x), z: r2(e.b.z), who: p.name });
     } else {

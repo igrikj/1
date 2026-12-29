@@ -2,7 +2,7 @@
 export async function file(name) {
   const own = globalThis.__FILES?.[name];
   if (own) return own;
-  const r = await fetch('/client/assets/' + name);
-  if (!r.ok) throw new Error('Не загрузился файл ' + name);
+  const r = await fetch((globalThis.__ASSETS || '/client/assets/') + name);
+  if (!r.ok) throw new Error('Could not load the file ' + name);
   return new Uint8Array(await r.arrayBuffer());
 }

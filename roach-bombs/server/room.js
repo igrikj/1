@@ -2,13 +2,13 @@
 import { Game } from '../shared/game.js';
 import { CFG } from '../shared/config.js';
 export const MAX = 10;
-const FAKES = ['Геннадий', 'Зинаида', 'Аркадий', 'Лариса', 'Валера', 'Тамара'];
+const FAKES = ['Gary', 'Zelda', 'Archie', 'Larissa', 'Vinnie', 'Tammy'];
 
 export class Room {
   constructor(code, { seed, fakes = 0 } = {}) { Object.assign(this, { code, seed, fakes, conns: new Map(), nextId: 1, phase: 'lobby', game: null, acc: 0, snap: 0, round: 0, total: new Map(), emptyAt: Date.now() }); }
   join(conn, name) {
     if (this.conns.size >= MAX) { conn.send(JSON.stringify({ t: 'full' })); return null; }
-    const id = this.nextId++; name = String(name || '').replace(/[<>&]/g, '').trim().slice(0, 14) || 'Таракан ' + id;
+    const id = this.nextId++; name = String(name || '').replace(/[<>&]/g, '').trim().slice(0, 14) || 'Roach ' + id;
     while ([...this.conns.values()].some((c) => c.name === name)) name = name.slice(0, 11) + ' ' + id;
     this.conns.set(id, { conn, name }); if (!this.conns.has(this.host)) this.host = id;
     this.to(id, { t: 'welcome', id, room: this.code });

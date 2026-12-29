@@ -4,14 +4,14 @@ const c = (kind, x, z, r, h, o = {}) => ({ kind, x, z, r, h, ...o });
 const b = (kind, x, z, hx, hz, h, o = {}) => ({ kind, x, z, hx, hz, h, ...o });
 // lt – насколько легко взрыв уносит предмет; box – полуразмеры, если еда не круглая; yaw – начальный поворот
 export const FOODS = [
-  { id: 'pizza', name: 'Пицца', x: -23, z: -12, r: 2.3, h: 0.7, lt: 1.1 },
-  { id: 'cheese', name: 'Сыр', x: -4, z: -15, r: 1.9, h: 1.9, box: [1.95, 1.5] },
-  { id: 'melon', name: 'Арбуз', x: 13.5, z: -15.5, r: 2.3, h: 2.7, box: [2.6, 0.55], yaw: 0.4 },
-  { id: 'cookie', name: 'Печенье', x: 28, z: -3, r: 1.9, h: 0.8, lt: 1.2 },
-  { id: 'donut', name: 'Пончик', x: 21, z: 15, r: 2.1, h: 1.55 },
-  { id: 'egg', name: 'Яичница', x: 3, z: 17, r: 2.4, h: 0.6 },
-  { id: 'sausage', name: 'Сосиска', x: -17, z: 16, r: 1.6, h: 1.25, box: [1.95, 0.62], yaw: 0.5 },
-  { id: 'sugar', name: 'Сахар', x: -28, z: 5, r: 1.5, h: 2.2, box: [1.1, 1.1], yaw: 0.3 },
+  { id: 'pizza', name: 'Pizza', x: -23, z: -12, r: 2.3, h: 0.7, lt: 1.1 },
+  { id: 'cheese', name: 'Cheese', x: -4, z: -15, r: 1.9, h: 1.9, box: [1.95, 1.5] },
+  { id: 'melon', name: 'Watermelon', x: 13.5, z: -15.5, r: 2.3, h: 2.7, box: [2.6, 0.55], yaw: 0.4 },
+  { id: 'cookie', name: 'Cookie', x: 28, z: -3, r: 1.9, h: 0.8, lt: 1.2 },
+  { id: 'donut', name: 'Donut', x: 21, z: 15, r: 2.1, h: 1.55 },
+  { id: 'egg', name: 'Fried egg', x: 3, z: 17, r: 2.4, h: 0.6 },
+  { id: 'sausage', name: 'Sausage', x: -17, z: 16, r: 1.6, h: 1.25, box: [1.95, 0.62], yaw: 0.5 },
+  { id: 'sugar', name: 'Sugar', x: -28, z: 5, r: 1.5, h: 2.2, box: [1.1, 1.1], yaw: 0.3 },
 ];
 export const SOLID = [
   c('leg', -12, -5, 1.5, 60), c('leg', 12, -5, 1.5, 60), c('leg', -12, 8, 1.5, 60), c('leg', 12, 8, 1.5, 60),

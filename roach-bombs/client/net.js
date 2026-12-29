@@ -4,6 +4,6 @@ export function connectWs(onMsg, onClose) {
     let open = false;
     ws.onopen = () => { open = true; ok({ send: (m) => ws.readyState === 1 && ws.send(JSON.stringify(m)) }); };
     ws.onmessage = (e) => onMsg(JSON.parse(e.data));
-    ws.onclose = () => (open ? onClose() : no(new Error('Сервер не отвечает.')));
+    ws.onclose = () => (open ? onClose() : no(new Error('The server is not responding.')));
   });
 }

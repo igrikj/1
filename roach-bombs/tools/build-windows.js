@@ -21,20 +21,20 @@ chcp 65001 >nul
 title Roaches
 cd /d "%~dp0"
 if exist app\\node.exe app\\node.exe app\\server\\start.js --open
-if not exist app\\node.exe echo Сначала распакуйте весь архив в обычную папку, потом запустите PLAY.bat оттуда.
+if not exist app\\node.exe echo Unpack the whole archive into a normal folder first, then run PLAY.bat from there.
 pause
 `));
-await writeFile(out + '/README.txt', '\ufeff' + crlf(`СВОИ ТАРАКАНЫ – прототип
+await writeFile(out + '/README.txt', '\ufeff' + crlf(`JUST ANOTHER ROACH (prototype)
 
-1. Распакуйте весь архив в обычную папку.
-2. Дважды щёлкните PLAY.bat. Запускает только один человек, хозяин.
-3. Windows спросит про доступ к сети для Node.js: разрешите для ЧАСТНЫХ сетей, иначе друзья не подключатся.
-4. Откроется браузер. Впишите имя, нажмите «Скопировать ссылку» и отправьте её друзьям. Им ничего устанавливать не нужно.
+1. Unpack the whole archive into a normal folder.
+2. Double-click PLAY.bat. Only one person, the host, needs to do this.
+3. Windows will ask about network access for Node.js: allow it for PRIVATE networks, otherwise friends cannot join.
+4. The browser opens. Enter your name, press "Copy link" and send the link to your friends. They do not need to install anything.
 
-Друзья должны быть в той же сети Wi-Fi и открывать ссылку на компьютере, лучше в Chrome или Edge.
-Чёрное окно не закрывайте, пока играете.
+Friends must be on the same Wi-Fi network and open the link on a computer, preferably in Chrome or Edge.
+Keep the black window open while you play.
 
-Если страница у друзей не открывается: проверьте, что сеть у всех одна и не «гостевая», а в Windows у неё тип «Частная».
-В чёрном окне могут быть ещё адреса, попробуйте их.
+If the page does not open for your friends: check that everyone is on the same network, that it is not a guest network, and that Windows lists it as Private.
+The black window may show more addresses, try those too.
 `));
 console.log(out, 'готова');

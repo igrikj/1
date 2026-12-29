@@ -21,7 +21,7 @@ vec3 probeE(vec3 w, vec3 n){ vec3 p = w + n * 0.5; vec3 c = vec3((p.x - (${f(VOL
 `;
 /** Меняет общие куски шейдеров three.js; вызывать до первого кадра. */
 export function installLight(bake) {
-  const C = THREE.ShaderChunk, sub = (k, a, b) => { if (!C[k].includes(a)) throw new Error('Не найдено место в шейдере ' + k); C[k] = C[k].replace(a, b); };
+  const C = THREE.ShaderChunk, sub = (k, a, b) => { if (!C[k].includes(a)) throw new Error('Shader anchor not found in ' + k); C[k] = C[k].replace(a, b); };
   C.envmap_common_pars_fragment = GOBO + '\nfloat gobo = 1.0; vec3 worldP = vec3(0.0);\n' + C.envmap_common_pars_fragment;
   C.lights_fragment_begin = 'worldP = cameraPosition - transpose(mat3(viewMatrix)) * vViewPosition; gobo = goboAt(worldP);\n' + C.lights_fragment_begin;
   sub('lights_fragment_begin', 'getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight ); directLight.color *= gobo;');

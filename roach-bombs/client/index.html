@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Свои тараканы</title>
+<title>Just Another Roach</title>
 <link rel="stylesheet" href="/client/style.css">
 <script type="importmap">{"imports":{"three":"/vendor/three/three.module.js","three/addons/":"/vendor/addons/","cannon-es":"/vendor/cannon/cannon-es.js"}}</script>
 </head>
@@ -14,39 +14,39 @@
 <div id="hud" hidden>
   <div id="top"><b id="time">3:00</b><span id="men"></span><b id="evt"></b></div>
   <div id="feed" aria-live="polite"></div>
-  <div id="order"><h3>Твоя цель</h3><b></b><ul></ul><p></p></div>
+  <div id="order"><h3>Your target</h3><b></b><ul></ul><p></p></div>
   <i id="dot"></i>
-  <div id="seen" hidden>Тебя видно: толпа не бегает и не прыгает</div>
-  <div id="list"><div id="vit"><span>Жизнь</span><i><b id="hp"></b></i><span>Сытость</span><i><b id="fed"></b></i></div><h3>Съешь по списку</h3><ul></ul><div id="eat"><i></i></div><p id="hun"></p></div>
+  <div id="seen" hidden>You stand out: the crowd never runs or jumps</div>
+  <div id="list"><div id="vit"><span>Health</span><i><b id="hp"></b></i><span>Food</span><i><b id="fed"></b></i></div><h3>Eat from your list</h3><ul></ul><div id="eat"><i></i></div><p id="hun"></p></div>
   <div id="nose"><kbd>Q</kbd> <span></span></div>
   <div id="bomb"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="43"/><circle id="ring" cx="50" cy="50" r="43" pathLength="100"/><g><circle cx="48" cy="55" r="19"/><path d="M58 38l7-8M65 30c4-5 9-3 11 1"/></g></svg><span id="bs"></span></div>
   <b id="pts"></b>
   <div id="hint"></div>
   <div id="alarm" hidden><b></b><span></span></div>
   <div id="say"></div>
-  <div id="pad"><div id="stick"><i></i><b></b><span>бег</span></div><button type="button" id="tj">Прыжок</button><button type="button" id="te">Есть</button><button type="button" id="tn">Нюхать</button><button type="button" id="td">Танец</button><button type="button" id="tl">Глядеть</button><button type="button" id="ts" aria-label="Звук"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/></svg></button></div>
+  <div id="pad"><div id="stick"><i></i><b></b><span>run</span></div><button type="button" id="tj">Jump</button><button type="button" id="te">Eat</button><button type="button" id="tn">Sniff</button><button type="button" id="td">Dance</button><button type="button" id="tl">Look</button><button type="button" id="ts" aria-label="Sound"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/></svg></button></div>
 </div>
 <div id="lobby" hidden>
   <div class="card">
-    <h1>Свои <br>тараканы</h1>
-    <p class="lead">Один из толпы – твоя цель. Вычисли, что это за таракан, и подорви. Кто-то так же ищет тебя.</p>
-    <form id="join"><label for="name">Как тебя зовут</label><div class="row"><input id="name" maxlength="14" autocomplete="off"><button class="go">Войти</button></div></form>
+    <h1>Just another <br>roach</h1>
+    <p class="lead">Someone in this crowd is your target. Work out which roach it is and blow it up. Someone is hunting you the same way.</p>
+    <form id="join"><label for="name">Your name</label><div class="row"><input id="name" maxlength="14" autocomplete="off"><button class="go">Join</button></div></form>
     <div id="room" hidden>
-      <div class="row" id="link"><span></span><button id="copy" type="button">Скопировать ссылку</button></div>
+      <div class="row" id="link"><span></span><button id="copy" type="button">Copy link</button></div>
       <ul id="who"></ul>
-      <div class="row" id="fk"><span>Подсадные игроки</span><button type="button" id="fm" aria-label="Меньше">−</button><b id="fn">0</b><button type="button" id="fp" aria-label="Больше">+</button></div>
-      <button class="go" id="go">Начать раунд</button><p id="wait"></p>
+      <div class="row" id="fk"><span>Bot players</span><button type="button" id="fm" aria-label="Fewer">−</button><b id="fn">0</b><button type="button" id="fp" aria-label="More">+</button></div>
+      <button class="go" id="go">Start round</button><p id="wait"></p>
     </div>
-    <ol><li>Ты знаешь имя цели и три её блюда. Когда она поест, придёт сигнал: смотри, кто был у этого блюда.</li><li>Помечай подозреваемых. Кто второй раз оказался у нужной еды, тот и цель.</li><li>Обычные тараканы только ходят. Побежал или прыгнул – значит, игрок.</li><li>Погас свет – беги, никто не видит. Вспыхнул – замри, как вся толпа.</li><li>Ешь своё: голодный таракан бегает всё медленнее. Еда ещё и лечит, если задело взрывом.</li><li>Пришёл кот – не бегай или прячься под стол.</li></ol>
-    <dl class="tc"><dt>Слева</dt><dd>веди пальцем, чтобы идти; дальше за круг – бежать</dd><dt>Справа</dt><dd>веди пальцем, чтобы смотреть</dd><dt>Тап по таракану</dt><dd>пометить подозреваемого</dd><dt>Бомба</dt><dd>прицепить или передать вплотную</dd><dt>Есть</dt><dd>нажми у еды, шагни, чтобы перестать</dd></dl>
-    <dl class="kb"><dt>WASD, Shift, пробел</dt><dd>идти, бежать, запрыгивать</dd><dt>Левая кнопка</dt><dd>прицепить бомбу вплотную</dd><dt>Правая кнопка</dt><dd>пометить подозреваемого</dd><dt>Q</dt><dd>понюхать, есть ли рядом цель</dd><dt>E</dt><dd>есть (держать у еды)</dd><dt>1, 2, M</dt><dd>танец, озираться, звук</dd></dl>
+    <ol><li>You know your target’s name and three foods on its list. When it eats one, you get a signal: check who was at that food.</li><li>Mark your suspects. Whoever turns up at the right food twice is your target.</li><li>Ordinary roaches only walk. If one runs or jumps, it’s a player.</li><li>Lights out: run, nobody can see you. Lights on: freeze like the whole crowd.</li><li>Eat the food on your list. A hungry roach gets slower and slower. Food also heals blast damage.</li><li>When the cat comes, don’t run, or hide under the table.</li></ol>
+    <dl class="tc"><dt>Left side</dt><dd>drag to walk, drag past the circle to run</dd><dt>Right side</dt><dd>drag to look around</dd><dt>Tap a roach</dt><dd>mark a suspect</dd><dt>Bomb</dt><dd>plant it or pass it on, up close</dd><dt>Eat</dt><dd>press it near food, walk to stop</dd></dl>
+    <dl class="kb"><dt>WASD, Shift, Space</dt><dd>walk, run, jump onto things</dd><dt>Left click</dt><dd>plant a bomb, up close</dd><dt>Right click</dt><dd>mark a suspect</dd><dt>Q</dt><dd>sniff for your target nearby</dd><dt>E</dt><dd>eat (hold near food)</dd><dt>1, 2, M</dt><dd>dance, look around, sound</dd></dl>
   </div>
 </div>
-<div id="final" hidden><div class="card"><h2></h2><p id="fw"></p><table><thead><tr><th>Игрок</th><th>Подрывы</th><th>Невиновные</th><th>Еда</th><th>Раунд</th><th>Всего</th></tr></thead><tbody></tbody></table><div class="row"><button class="go" id="next">Ещё раунд</button><button id="back">В лобби</button></div><p id="fwait"></p></div></div>
-<div id="toy">Кликни по любому таракану</div>
+<div id="final" hidden><div class="card"><h2></h2><p id="fw"></p><table><thead><tr><th>Player</th><th>Kills</th><th>Innocents</th><th>Food</th><th>Round</th><th>Total</th></tr></thead><tbody></tbody></table><div class="row"><button class="go" id="next">Next round</button><button id="back">Back to lobby</button></div><p id="fwait"></p></div></div>
+<div id="toy">Click any roach</div>
 <div id="fps" hidden></div>
-<div id="resume" hidden>Кликни, чтобы вернуться в игру</div>
-<div id="load"><b>Тараканы сбегаются…</b></div>
+<div id="resume" hidden>Click to get back in the game</div>
+<div id="load"><b>The roaches are gathering…</b></div>
 <!--/BODY--><script type="module" src="/client/online.js"></script>
 </body>
 </html>
