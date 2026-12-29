@@ -19,7 +19,7 @@ await writeFile(out + '/index.html', `<!DOCTYPE html>
 <meta name="description" content="${about}">
 <meta property="og:title" content="${title}">
 <meta property="og:description" content="${about}">
-<meta property="og:image" content="https://labs.lustrafx.com/img/roach-og.jpg">
+<meta property="og:image" content="https://gollander.space/img/roach-og.jpg">
 <link rel="icon" href="../img/logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css?v=${v(css)}">
 </head>

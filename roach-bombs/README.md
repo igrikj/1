@@ -44,7 +44,7 @@ npm start
 
 Сервер напечатает адрес для вас и адрес для друзей в той же сети. Для игры через интернет нужен хостинг с Node.js и WebSocket или общая виртуальная сеть.
 
-Другие сборки: `npm run build:windows` (папка с `PLAY.bat`, без установки), `npm run build:solo` (один HTML-файл против ботов), `npm run build:site` (папка для labs.lustrafx.com/just-another-roach; против ботов или с друзьями), `npm run build:online` (сервис комнат для сайта, один файл; `/just-another-roach/ws`, порт 4312).
+Другие сборки: `npm run build:windows` (папка с `PLAY.bat`, без установки), `npm run build:solo` (один HTML-файл против ботов), `npm run build:site` (папка для gollander.space/just-another-roach; против ботов или с друзьями), `npm run build:online` (сервис комнат для сайта, один файл; `/just-another-roach/ws`, порт 4312).
 
 ## Устройство
 
