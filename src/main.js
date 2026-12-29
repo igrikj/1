@@ -15,7 +15,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // ---------------------------------------------------------------- what the player chose, kept between visits
 const S = { cat: 'silver', mode: 'solo', bots: 1, hard: 'easy', name: '', code: '', quality: 'auto', volume: 80, sens: 100, best: 0, seats: [{ key: 'ginger', dev: 'kbm' }, { key: 'siamese', dev: 'kb2' }], seen: {} };
-try { Object.assign(S, JSON.parse(localStorage.getItem('cats') || '{}')); } catch { }
+try { Object.assign(S, JSON.parse(localStorage.getItem('cats') || '{}')); S.code = ''; /* last visit's room is over */ } catch { }
 const tidy = () => {
   if (!CATS[S.cat]) S.cat = 'silver'; if (!['solo', 'split', 'net'].includes(S.mode)) S.mode = 'solo'; S.bots = clamp(S.bots | 0, 0, 3); S.name = cleanName(S.name); S.code = cleanCode(S.code);
   if (!Array.isArray(S.seats) || S.seats.length < 2) S.seats = [{ key: 'ginger', dev: 'kbm' }, { key: 'siamese', dev: 'kb2' }]; S.seats = S.seats.slice(0, 4).map(s => ({ key: CATS[s?.key] ? s.key : 'ginger', dev: String(s?.dev || 'kbm') })); if (!S.seen || typeof S.seen !== 'object') S.seen = {}; S.best = Math.max(0, Math.min(1e6, +S.best || 0));
@@ -94,7 +94,7 @@ async function understudies() {
 }
 for (const [id, l] of [['cats', CAT_KEYS], ['coats', [...CAT_KEYS.slice(1), CAT_KEYS[0]]]]) $(id).append(...l.map(k => { const b = el('button', '', { type: 'button', title: `${CATS[k].name}, ${CATS[k].breed}` }); b.dataset.v = k; b.setAttribute('role', 'radio'); b.setAttribute('aria-label', CATS[k].name); face(b, k); return b; }));
 $('prev').onclick = () => turn(-1); $('next').onclick = () => turn(1);
-$('name').oninput = e => { S.name = cleanName(e.target.value); save(); }; $('code').oninput = e => { S.code = cleanCode(e.target.value); save(); }; $('code').onkeydown = e => { if (e.key === 'Enter') $('join').click(); };
+$('name').oninput = e => { S.name = cleanName(e.target.value); save(); }; $('code').oninput = e => { S.code = cleanCode(e.target.value); save(); }; $('code').onfocus = $('code').onclick = e => e.target.select(); $('code').onkeydown = e => { if (e.key === 'Enter') $('join').click(); };
 $('join').onclick = () => { if (S.code.length < 3) return note('Type the code your friend sent you.', true); start({ mode: 'net', code: S.code, join: true }); };
 $('play').onclick = () => start({ mode: S.mode, code: S.mode === 'net' ? makeCode() : '' });
 const note = (t, bad) => { $('net-note').textContent = t; $('net-note').classList.toggle('bad', !!bad); };
