@@ -136,7 +136,7 @@ $('room-tag').onclick = async () => { const t = run?.code || '', link = window.c
 let building = Promise.resolve();
 function level(n, seed) { // one tree after another, behind a short blackout
   return building = building.catch(() => { }).then(async () => {
-    document.body.classList.add('dark'); await wait(game.phase === 'none' ? 0 : 420); if ($('result').open) $('result').close(); const s = await game.build(n, seed); if (state !== 'play') return; layout(); for (const v of game.views) v.intro = calm ? 0 : 1; pace.t = pace.n = 0; pace.up = 1; await wait(80); document.body.classList.remove('dark'); banner(s.name, `Level ${n} · ${s.tree}`); tag();
+    document.body.classList.add('dark'); await wait(game.phase === 'none' ? 0 : 420); if ($('result').open) $('result').close(); const s = await game.build(n, seed); if (state !== 'play') return; layout(); for (const v of game.views) v.intro = calm ? 0 : 1; pace.t = pace.n = 0; pace.up = 1; await wait(80); document.body.classList.remove('dark'); banner(s.name, `Level ${n} · ${s.tree}`); tag(); clearTimeout(level.t); level.t = setTimeout(() => { if (state === 'play' && game.level === n) game.ahead(); }, 5000);
   });
 }
 function banner(a, b) { const e = $('banner'); e.hidden = true; void e.offsetWidth; e.children[0].textContent = a; e.children[1].textContent = b; e.hidden = false; clearTimeout(banner.t); banner.t = setTimeout(() => { e.hidden = true; }, 4200); }
