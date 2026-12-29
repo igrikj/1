@@ -31,9 +31,15 @@ export class Rig {
     this.legs = [new Leg(0, 1, false), new Leg(1, 1, true), new Leg(2, -1, false), new Leg(3, -1, true)];
     for (const l of this.legs) { const s = l.side > 0 ? 'L' : 'R', nm = l.front ? ['humer', 'radius', 'mcarp', 'ftoe'] : ['femur', 'tibia', 'mtars', 'htoe']; l.b = nm.map(k => id[k + s]); if (l.front) l.sc = id['scap' + s]; const [a, b, c, e] = l.b, ha = this.h[a], hb = this.h[b], hc = this.h[c], he = this.h[e]; l.l1 = ha.distanceTo(hb); l.l2 = hb.distanceTo(hc); l.d1 = hb.clone().sub(ha).normalize(); l.d2 = hc.clone().sub(hb).normalize(); l.pn = l.d1.clone().cross(l.d2).normalize(); l.i1 = this.basis(l.d1, l.pn, Q()).invert(); l.i2 = this.basis(l.d2, l.pn, Q()).invert(); l.ank = hc.clone().sub(he); l.sole = he.y; l.rootH = l.front ? H('humerL').y : H('femurL').y; }
     this.spine = ['spine1', 'spine2', 'spine3'].map(k => id[k]); this.tail = [...Array(10).keys()].map(i => id['tail' + i]); this.tp = [...Array(11)].map(() => V()); this.tv = [...Array(11)].map(() => V()); this.tl = this.tail.map(i => this.h[i].distanceTo(this.t[i]));
+    this.wake();
+  }
+  /** Everything that carries over from one frame to the next, as on the first day. A cat put down somewhere else must not remember which limb of the last tree her paws were holding: that limb is gone. */
+  wake() {
     this.F = { p: V(), n: V(0, 1, 0), t: V(0, 0, 1) }; this.H = { p: V(), n: V(0, 1, 0), t: V(0, 0, 1) }; this.phase = Math.random(); this.g = { ...GAITS.walk, off: [...GAITS.walk.off] }; this.gname = 'walk';
     this.gaze = V(0, 0, 1); this.gazeT = V(0, 0, 1); this.gv = V(); this.saccT = 0; this.sacc = V(0, 0, 1); this.blinkT = 1 + Math.random() * 3; this.blink = 0; this.lid = 1; this.pup = .3; this.ear = [{ y: 0, p: 0, f: 0 }, { y: 0, p: 0, f: 0 }]; this.jaw = 0; this.jawT = 0; this.br = Math.random() * 6;
     this.mid = V(); this.duck = V(); this.drop = V(); this.dropR = V(); this.squash = 0; this.sqV = 0; this.sh = 0; this.shV = 0; this.coilW = 0; this.acS = 0; this.jog = 0; this.jgV = 0; this.chatT = 0; this.crouch = 0; this.sit = 0; this.sitP = 0; this.sitC = 0; this.gapH = 0; this.stretch = 0; this.lean = 0; this.leanV = 0; this.claw = 0; this.hangW = 0; this.airW = 0; this.t0 = Math.random() * 100; this.idle = { k: 'look', t: 0, d: 3 }; this.still = 0; this.speedS = 0; this.turn = 0; this.pend = V(); this.pv = V(); this.first = true; this.steps = []; this.wig = 0; this.puff = 0; this.kick = 0; this.meow = 0; this.shake = 0; this.headP = V(); this.nosePos = V(); this.righted = 1; this.rollA = 0; this.groomW = 0; this.pitchA = 0;
+    for (const l of this.legs) { l.att = l.ov = l.rt = null; l.swing = false; l.u = 1; l.dur = .2; l.roll = l.free = l.slip = l.stepT = l.sw = l.over = l.phase = 0; l.load = 1; }
+    this.stp = this.proudW = this.yawnW = this.lick = 0; this.late = null; this.v0 = undefined;
   }
   basis(d, n, o) { t1.copy(d).normalize(); t2.copy(n).addScaledVector(t1, -n.dot(t1)).normalize(); t3.crossVectors(t1, t2); m4.makeBasis(t1, t2, t3); return o.setFromRotationMatrix(m4); }
   land(v) { this.sqV -= clamp(v * .46, .18, 2.0); this.late = { t: .060, v: clamp(v * .50, .18, 2.2) }; for (const e of this.ear) e.f = -.8; }
@@ -94,6 +100,7 @@ export class Rig {
       l.home.copy(A.p).addScaledVector(lat, l.side * w).addScaledVector(A.t, reach);
       if (hang && fr) { const hg = st.hang; l.home.copy(F.p).addScaledVector(hg.t, l.side * hg.sg * .036 * S); }
       const grounded = surf || (hang && fr) || (hang && (st.hang.up || 0) > .45);
+      if (this.first) { l.pos.copy(l.home); l.n.copy(A.n); if (surf) { env.project(l.pos, l.n, A.n); l.att = env.attach(l.pos, l.n); } }
       if (!grounded) { l.swing = false; l.att = null; l.free += dt; continue; }
       if (l.free > 0) { l.free = 0; this.startStep(l, env, .075, 0, v, A, true); }
       const p0 = l.phase; l.phase = (this.phase - g.off[l.i] + 2) % 1; const lift = freq > 0 && !l.swing && (v >= 0 ? p0 <= g.duty && l.phase > g.duty : p0 >= g.duty && l.phase < g.duty && p0 - l.phase < .5 && false || (v < 0 && p0 > 1 - (1 - g.duty) && l.phase <= g.duty));

@@ -104,7 +104,7 @@ export class Cat {
   /** hidden from a lens that would otherwise sit inside the fur */
   show(v) { if (v !== this.shown) { this.shown = v; for (const m of this.meshes) m.visible = v; } }
   upload(dt) { // lagged copy: hair trails behind the body
-    const a = this.bt, b = this.bl, k = this._first ? 1 - Math.exp(-dt * 17) : 1; this._first = true; for (let i = 0; i < a.length; i++) b[i] += (a[i] - b[i]) * k; this.texB.needsUpdate = this.texL.needsUpdate = true;
+    const a = this.bt, b = this.bl, k = 1 - Math.exp(-dt * 17); if (!this._first) { b.set(a); this._first = true; } else for (let i = 0; i < a.length; i++) b[i] += (a[i] - b[i]) * k; this.texB.needsUpdate = this.texL.needsUpdate = true;
   }
   visible(v) { for (const m of this.meshes) m.visible = v; }
   dispose() { for (const m of this.meshes) { this.scene.remove(m); m.material.dispose(); m.customDepthMaterial?.dispose(); } this.texB.dispose(); this.texL.dispose(); this.shellGeo?.dispose(); }

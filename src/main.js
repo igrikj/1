@@ -191,7 +191,7 @@ const tip = { k: null, t: 0, gap: 0 };
 function tips(dt) {
   const e = $('tip'), v = game.views.length === 1 && state === 'play' && game.phase === 'play' ? game.views[0] : null; if (!v) { e.hidden = true; tip.k = null; return; } const p = v.p; tip.gap -= dt; { const slow = tip.k?.[0] === 'save' && p.mode === 'limb'; if (slow !== !!tip.slow) { tip.slow = slow; $('b-claw').classList.toggle('pulse', slow); if (!sync && game.phase === 'play') game.scaleT = slow ? .32 : 1; } }
   e.classList.toggle('up', p.mode === 'limb' || p.mode === 'hang'); if (tip.k) { tip.t += dt; const [k, on, , done] = tip.k; if (done(p, tip.t)) { S.seen[k] = 1; save(); } if (S.seen[k] ? tip.t > .6 : !on(p) && tip.t > 1.5) { tip.k = null; e.hidden = true; tip.gap = .8; } return; }
-  if (tip.gap > 0 && !(Math.abs(p.x) > .66 && !S.seen.save)) return; tip.k = TIPS.find(([k, on]) => !S.seen[k] && on(p)) || null; if (tip.k) { tip.t = 0; e.textContent = tip.k[2](); e.hidden = false; }
+  if (tip.gap > 0 && !(Math.abs(p.x) > .66 && !S.seen.save)) return; tip.k = TIPS.find(([k, on]) => !S.seen[k] && on(p)) || null; if (tip.k && tip.k[0] !== 'save' && !$('banner').hidden) tip.k = null; /* one text at a time: the name of the place first */ if (tip.k) { tip.t = 0; e.textContent = tip.k[2](); e.hidden = false; }
 }
 
 // ---------------------------------------------------------------- touch
@@ -199,13 +199,13 @@ const pads = () => { const on = touch.on && state === 'play' && game.views.lengt
 addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && !touch.on) { touch.on = true; pads(); } }, true); addEventListener('keydown', () => { if (touch.on && state === 'play' && matchMedia('(any-pointer: fine)').matches) { touch.on = false; pads(); } });
 
 // ---------------------------------------------------------------- frame loop
-let last = 0, shown = 0, curs = '';
+let last = 0, shown = 0, faults = 0, curs = '';
 /** the cursor is a paw: plain = come here, ringed = a leap lands there (on the pigeon: it may work), orange = leap now, she gets it. No cursor: the keys follow the picture */
 function pointer(plain) { const v = !plain && game?.views.find(v => v.dev === 'all' || v.dev === 'kbm'), p = v && (v.live || mouse.on()) && v.p, t = p && p.mode !== 'air' && p.cur ? p.target : null, c = plain ? '' : !p ? 'off' : t?.prey ? p.odds > .6 ? 'prey' : p.odds > .3 ? 'leap' : 'go' : t && t.off < .12 ? 'leap' : 'go'; if (c !== curs) canvas.dataset.cur = curs = c; }
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(.1, (now - last) / 1000 || 0); adapt((now - last) / 1000 || 0); last = now; if (!game?.tree) return;
   if (state === 'play' && hit('Escape')) pause(); const hold = state === 'play' && (paused() || $('result').open); pointer(state !== 'play' || hold || touch.on); if (hold && !sync) { flush(); return; }
-  game.frozen = hold; if (game.phase !== 'load') game.tick(dt); flush(); if (sync) sync.tick(dt); if (run) run.t += dt; if (game.phase === 'load' || !game.views.length) return;
+  game.frozen = hold; if (game.phase !== 'load') try { game.tick(dt); } catch (e) { if (faults++ < 5) (self.reportError || console.error)(e); } /* the picture goes on */ flush(); if (sync) sync.tick(dt); if (run) run.t += dt; if (game.phase === 'load' || !game.views.length) return;
   game.render(renderer.domElement.width, renderer.domElement.height); shown++; if (state === 'play') { hud.draw(game, dt); tips(dt); }
 }
 

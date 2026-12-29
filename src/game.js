@@ -30,7 +30,7 @@ export const levelSpec = n => { const [place, sp] = ORDER[(n - 1) % ORDER.length
 const limb = (T, n) => { const b = T.branches[T.brOf[n]]; return b.level > 0 && !b.leader; }; // wood that may turn see-through
 export class View {
   constructor(game, player, dev) { this.g = game; this.p = player; this.dev = dev; this.cam = new THREE.PerspectiveCamera(52, 1, .03, 200); this.hint = new Hint(game.scene); this.yaw = 0; this.offT = 0; this.offET = 0; this.tick = 0; this.el = .26; this.vy = this.ve = this.wy = this.we = 0; this.dist = 1.55; this.zm = 1; this.push = 0; this.piv = V(); this.lead = V(); this.idle = 9; this.roll = 0; this.kick = 0; this.first = true; this.rect = { x: 0, y: 0, w: 1, h: 1 }; this.segs = []; this.big = []; }
-  reset() { this.ay = this.ae = 0; this.yaw = this.p.yaw; this.offT = this.offET = 0; this.el = .24; this.wy = this.we = 0; this.first = true; this.idle = 9; this.intro = 0; this.hurry = false; this.fov = 0; }
+  reset() { this.ay = this.ae = this.roof = this.steep = this.cut = this.cutT = this.roll = this.kick = this.push = this.held = 0; this.bm = this.aim = undefined; this.dist = 1.55; this.yaw = this.p.yaw; this.offT = this.offET = 0; this.el = .24; this.wy = this.we = 0; this.first = true; this.idle = 9; this.intro = 0; this.hurry = false; this.fov = 0; }
   /** portrait of a cat on its branch: slow drift, subject shifted aside to leave room for the page */
   portrait(dt) {
     const p = this.p, m = this.shot, T0 = this.g.real, h = p.rig.P[p.rig.id.head], c = p.rig.P[p.rig.id.spine3], cam = this.cam, a = this.rect.w / this.rect.h; t1.copy(h).lerp(c, m.body ?? .42); if (this.first) this.piv.copy(t1); else this.piv.lerp(t1, 1 - Math.exp(-2.2 * dt)); this.first = false;
@@ -182,7 +182,9 @@ export class Game {
     }
     this.poseScore = best; if (best < -1e8) return false; p.mode = 'limb'; p.v = p.x = p.xv = 0; p.anchors(1); p.rig.first = true; p.cat._first = false; return true;
   }
-  seat(p) { p.surf.tree = this.tree; p.reset(p.slot ?? this.players.indexOf(p)); p.rig.first = true; p.cat._first = false; }
+  seat(p) { p.surf.tree = this.tree; p.reset(p.slot ?? this.players.indexOf(p)); p.rig.wake(); p.cat._first = false; }
+  /** whatever goes wrong in one frame ends with that frame: a cat that has lost a number is put together anew */
+  sound(p) { const r = p.rig; let s = 0; for (const v of r.P) s += v.x + v.y + v.z; for (const l of r.legs) s += l.roll; if (isFinite(s)) return; r.wake(); p.cat._first = false; r.update(0, p.st, p.surf); }
   clearCast() { for (const v of this.views) v.hint.dispose(); this.views = []; for (const p of [...this.players]) this.removePlayer(p); }
 
   // ------------------------------------------------------------ world
@@ -281,9 +283,9 @@ export class Game {
     if (!this.tree || this.phase === 'load') return; const dt = Math.min(real, .06); this.real += dt; this.slow = damp(this.slow, this.scaleT, this.scaleT < this.slow ? 14 : 3, dt); this.zoom = damp(this.zoom, this.zoomT || 0, 4, dt); if (this.phase === 'caught') { this.phaseT += dt; if (this.phaseT > 1.6 && this.views.some(v => v.p.in.jump)) this.skip = true; if (this.host && this.phaseT > (this.skip ? 0 : 6.2)) { this.phase = 'next'; this.emit('next'); } }
     for (const v of this.views) { if (v.dev === 'none') continue; const o = read(v.dev, v.p.in, this.sens); v.look(o.lx, o.ly, o.w); v.point(dt); if (this.frozen) Object.assign(v.p.in, { x: 0, y: 0, jump: false, claw: false }); }
     const d = dt * this.slow, n = Math.max(1, Math.ceil(d * 60 - .25)); for (let i = 0; i < n; i++) this.sub(d / n);
-    for (const p of this.players) { p.surf.begin(p.F.p); p.rig.update(d, p.st, p.surf); this.footfalls(p); p.cat.upload(d); } const P = this.pigeon; if (P.mode !== 'gone' && P.mode !== 'away') this.bird.update(d, { pos: P.p, fwd: P.fwd, up: P.up, fold: P.fold, flap: P.flap, freq: P.freq, flare: P.flare, alert: P.alert, tuck: P.tuck, bank: P.bank });
+    for (const p of this.players) { p.surf.begin(p.F.p); p.rig.update(d, p.st, p.surf); this.sound(p); this.footfalls(p); p.cat.upload(d); } const P = this.pigeon; if (P.mode !== 'gone' && P.mode !== 'away') this.bird.update(d, { pos: P.p, fwd: P.fwd, up: P.up, fold: P.fold, flap: P.flap, freq: P.freq, flare: P.flare, alert: P.alert, tuck: P.tuck, bank: P.bank });
     this.env.leaves?.update(d, this.windV); for (let i = 0; i < 4; i++) { const p = this.players[i], A = G.uCats.value; if (!p) { A[i * 2].y = A[i * 2 + 1].y = -99; continue; } const a = p.rig.P[p.rig.id.chest], b = p.rig.P[p.rig.id.hips], y = p.F.p.y; A[i * 2].set(a.x, y, a.z, .19 + .02 * clamp(p.v, 0, 3)); A[i * 2 + 1].set(b.x, y, b.z, .19 + .02 * clamp(p.v, 0, 3)); }
-    const gy = (x, z, y) => this.gy(x, z, y); this.leaves.update(d, this.windV, this.wind.gust, this.tree, gy); this.dust.update(d, this.windV); this.plumes.update(d, this.windV, gy); for (const v of this.views) v.update(dt); G.uTime.value = this.time; const v0 = this.views[0]; if (v0) { audio.listener(v0.cam.position, v0.cam.getWorldDirection(t1)); audio.ambience(this.wind.power, this.place.snow ? 1 : 0, v0.p.mode === 'limb' && v0.p.v < .05 && this.menu || v0.p.proud ? 1 : 0); this.birdsong(dt, v0.cam.position); }
+    const gy = (x, z, y) => this.gy(x, z, y); this.leaves.update(d, this.windV, this.wind.gust, this.tree, gy); this.dust.update(d, this.windV); this.plumes.update(d, this.windV, gy); for (const v of this.views) { v.update(dt); if (!isFinite(v.cam.position.x + v.cam.position.y + v.cam.position.z + v.cam.quaternion.x)) { v.reset(); v.update(dt); } } G.uTime.value = this.time; const v0 = this.views[0]; if (v0) { audio.listener(v0.cam.position, v0.cam.getWorldDirection(t1)); audio.ambience(this.wind.power, this.place.snow ? 1 : 0, v0.p.mode === 'limb' && v0.p.v < .05 && this.menu || v0.p.proud ? 1 : 0); this.birdsong(dt, v0.cam.position); }
   }
   render(W, H, layout) {
     const n = this.views.length; if (!n || !this.tree) return; const L = this.env.light, r = this.r; this.frame++; if (!L.shadow.map) { r.shadowMap.needsUpdate = true; r.setRenderTarget(null); r.render(this.scene, this.views[0].cam); } else if (this.frame % this.q.every === 0 || this.frame < 5) r.shadowMap.needsUpdate = true; G.uShadow.value = L.shadow.map.depthTexture; G.uShadowM.value = L.shadow.matrix; G.uShadowOn.value = 1;

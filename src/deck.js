@@ -57,6 +57,7 @@ export function roam(p, dt, g, goal) {
       if (G.k === 'here') { if (h > .9 && p.mode === 'ground' && W.walk(o, o.x + dx / h * .2, o.y, o.z + dz / h * .2)) { p.camYaw = Math.atan2(dx, dz); I.y = .5; } else { p.camYaw = Math.atan2(dx, dz); if (M.lt > 3) { M.lt = 0; const t = p.prey(1.5); if (t) { p.target = t; I.jump = true; M.wait = .05; } else M.stk = 4; } } return; }
       if (G.k === 'leap') { if (p.coil || M.hop > 0) return; M.hop = .30 + Math.random() * .4 * (1.2 - sk); p.camYaw = Math.atan2(gx, gz); v3.set(n.x, n.y, n.z); p.target = n.b ? { kind: 'limb', b: n.b, s: n.s, d: e, p: v3.clone() } : { kind: 'deck', p: v3.clone(), d: e }; I.jump = true; M.wait = .12; M.go = null; return; }
       if (G.k === 'walk' || G.k === 'climb') { if (e < .07) { M.think = 0; return; } p.camYaw = Math.atan2(gx, gz); I.y = Math.max(soft, G.k === 'climb' ? .9 : 0) * (e < .2 && G.k === 'walk' ? .6 : 1); return; }
+      if (G.k === 'along' && !p.b) { M.go = null; M.think = 0; return; } /* she has just come off that limb */
       if (G.k === 'along') { if (p.mode === 'climb') { p.camYaw = Math.atan2(-Math.cos(p.th), -Math.sin(p.th)); I.y = n.b === p.b && n.s > p.s ? 1 : -1; } else { const t = T.tan(p.b, p.s, v1), s = n.s > p.s ? 1 : -1; head(t.x * s, t.z * s); I.y = soft; if (Math.abs(p.x) > .75) I.claw = true; } return; } }
     if (M.stk > 3) { M.stk = 0; M.since = 7; M.hop = 0; M.ban.clear(); }
   }
