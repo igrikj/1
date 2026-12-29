@@ -59,6 +59,14 @@ def sheet(G,th=0.):
     if not th: return V,F,uv
     N=vnormals(V,F); k=len(V); rim=np.r_[np.arange(m),np.arange(1,n)*m+m-1,(n-1)*m+np.arange(m-2,-1,-1),np.arange(n-2,-1,-1)*m]; a,b=rim[:-1],rim[1:]; q=2*k; VV=np.r_[V+N*th/2,V-N*th/2]; R=np.r_[VV[a],VV[b],VV[a+k],VV[b+k]]; l=len(a); j=np.arange(l)+q
     return np.r_[VV,R],np.r_[F,F[:,::-1]+k,np.c_[j,j+l,j+2*l],np.c_[j+l,j+3*l,j+2*l]],np.r_[uv,uv,uv[a],uv[b],uv[a]+.01,uv[b]+.01]
+def many(g,Ms):
+    """copies of one shape: V, F, uv and the number of the copy for every point"""
+    V,F,uv=(list(g)+[None])[:3]; Ms=A(Ms); k,n=len(Ms),len(V); W=np.einsum('kij,nj->kni',Ms[:,:3,:3],V)+Ms[:,None,:3,3]; f=(F[None]+np.arange(k)[:,None,None]*n).reshape(-1,3); return W.reshape(-1,3),f,None if uv is None else np.tile(uv,(k,1)),np.repeat(np.arange(k),n)
+IVY=[(0,-.42),(.26,-.50),(.30,-.22),(.55,-.05),(.26,.06),(.0,.56),(-.26,.06),(-.55,-.05),(-.30,-.22),(-.26,-.50)]; OVAL=[(0,-.5),(.22,-.30),(.30,.0),(.20,.30),(0,.55),(-.20,.30),(-.30,.0),(-.22,-.30)]
+def leaves(P,N,size,R,shape=IVY,cup=.18,droop=.5,down=(0,-1,0)):
+    """small leaves with a fold along the middle, seen from both sides: V, F, uv, number of the leaf"""
+    s=A(shape,float); k=len(s); q=np.r_[s,[[0,-.05]]]; z=np.abs(q[:,0])*cup; n=len(P); j=np.arange(k); f=np.c_[j,(j+1)%k,np.full(k,k)]; N=nrm(A(N,float)+R.normal(0,.35,(n,3))); d=nrm(A(down,float)*droop+R.normal(0,.6,(n,3))); y=nrm(d-N*(d*N).sum(1,keepdims=True)); x=np.cross(y,N); sz=A(size)*R.uniform(.6,1.25,n)
+    V=(P[:,None]+(x[:,None]*q[None,:,:1]+y[:,None]*(q[None,:,1:]+.45)+N[:,None]*z[None,:,None])*sz[:,None,None]).reshape(-1,3); F=(f[None]+np.arange(n)[:,None,None]*(k+1)).reshape(-1,3); m=len(V); idx=np.repeat(np.arange(n),k+1); uv=np.tile(q*.08,(n,1)); nn=np.repeat(N,k+1,0); return np.r_[V,V],np.r_[F,F[:,::-1]+m],np.r_[uv,uv],np.r_[idx,idx],np.r_[nn,nn]
 def vnormals(V,F):
     t=V[F]; n=np.cross(t[:,1]-t[:,0],t[:,2]-t[:,0]); N=np.zeros_like(V); [np.add.at(N,F[:,k],n) for k in range(3)]; return nrm(N)
 def poly(pts,th,b=.0,n=1):
@@ -106,7 +114,7 @@ def scan(name,tris,root,only=None,skip=()):
     c=np.concatenate([a for a,_ in out]); F=np.concatenate([b for _,b in out]); sw=lambda q:np.c_[q[:,0],q[:,2],-q[:,1]]; r=_scan[k]=(sw(c[:,:3]),F,sw(c[:,3:6]),np.c_[c[:,6],1-c[:,7]]); return r
 
 class Kit:
-    def __init__(s,name,layers,tile,seed=1): s.name=name; s.L=layers; s.tile=tile; s.P=[]; s.beams=[]; s.ex={}; s.R=np.random.default_rng(seed); s.at=[np.eye(4)]; s.reg={}
+    def __init__(s,name,layers,tile,seed=1): s.name=name; s.L=layers; s.tile=tile; s.P=[]; s.beams=[]; s.ex={}; s.R=np.random.default_rng(seed); s.at=[np.eye(4)]; s.reg={}; s.turn={'wood'}
     # nested frames: everything put while a frame is open moves with it
     def push(s,m): s.at.append(s.at[-1]@m)
     def pop(s): s.at.pop()
@@ -128,9 +136,11 @@ class Kit:
             uvo=np.c_[u,-oth]/tl+s.R.random(2)//.001*.001
         elif mat in s.reg or uv is not None and scale==0: uvo=A(uvm,float)[vi]
         else: uvo=A(uvm,float)[vi]/tl+(s.R.random(2) if soft==0 else 0)
+        if mat in s.turn: uvo=uvo[:,::-1]                                            # boards run down the picture
         if mat in s.reg: x0,y0,w,h,lay=s.reg[mat]; q=np.clip(uvo,0,1) if uvo.min()>=-.01 and uvo.max()<=1.01 else uvo%1.; uvo=np.c_[x0+.002+q[:,0]*(w-.004),y0+.002+q[:,1]*(h-.004)]; mat=lay
-        n=len(P); W=wear(P) if callable(wear) else np.broadcast_to(A(wear,float),(n,)); tn=tint(P) if callable(tint) else np.broadcast_to(A(tint,float),(n,3)); tn=tn*(1+vary*(s.R.random(3)*.35+s.R.random()*.65-.5)*2) if vary else tn
-        gl=glow(P) if callable(glow) else np.broadcast_to(A(glow,float),(n,))
+        own=lambda a,k:isinstance(a,np.ndarray) and a.shape==((len(V),3) if k==3 else (len(V),))
+        n=len(P); W=wear[vi] if own(wear,1) else wear(P) if callable(wear) else np.broadcast_to(A(wear,float),(n,)); tn=tint[vi] if own(tint,3) else tint(P) if callable(tint) else np.broadcast_to(A(tint,float),(n,3)); tn=tn*(1+vary*(s.R.random(3)*.35+s.R.random()*.65-.5)*2) if vary else tn
+        gl=glow[vi] if own(glow,1) else glow(P) if callable(glow) else np.broadcast_to(A(glow,float),(n,))
         nd=np.full((n,3),-1.) if node is None else node(ap(T,P)); R=T[:3,:3]; Nw=nrm(Nn@np.linalg.inv(R)); s.P.append(dict(V=ap(T,P),F=F if np.linalg.det(R)>0 else F[:,::-1],N=Nw,uv=uvo,tint=tn,a=np.full(n,s.L.index(mat)),b=np.full(n,s.L.index(to or mat)),wear=np.clip(W,0,1),glow=gl,node=nd,col=col,chunk=chunk,ao=np.full(n,float(ao)),look=look_only)); return s.P[-1]
     def scan(s,name,m,tris,root,tint=(1,1,1),only=None,skip=(),col=True,sc=1.,**k): V,F,N,uv=scan(name,tris,root,only,skip); return s.put((V*sc,F,uv),m,name,N=N,tint=tint,col=col,**k)
     def beam(s,kind,P,r,name='',a=None,b=None,own=True,**k):
@@ -151,13 +161,13 @@ class Kit:
 
     # ------------------------------------------------------------ light and walkable map
     def light(s,ground=None,rays=160,floor=.05,far=None):
-        ps=[p for p in s.P if p['chunk'] not in ('glass','far') and not p['look']]; Q=s.merge(ps); V,F=Q['V'],Q['F']
+        ps=[p for p in s.P if p['chunk'] not in ('glass','far','solid') and not p['look']]; Q=s.merge(ps); V,F=Q['V'],Q['F']
         if ground is not None: g=np.linspace(-14,14,57); X,Z=np.meshgrid(g,g,indexing='ij'); G=sheet(np.stack([X,ground(X,Z),Z],-1)); F=np.r_[F,G[1]+len(V)]; V=np.r_[V,G[0]]
         ei=emb.EmbreeIntersector(); ei.init(A(V,np.float32),A(F,np.int32)) if hasattr(ei,'init') else None
         for p in s.P:
-            if p['chunk']=='far': continue
+            if p['chunk'] in ('far','solid'): continue
             o=1-A(emb.ambient_occlusion(A(V,float,order='C'),A(F,np.int64,order='C'),A(p['V']+p['N']*.004,float,order='C'),A(p['N'],float,order='C'),rays)).ravel(); p['ao']=p['ao']*(floor+(1-floor)*np.clip(o*1.04,0,1)**.9)
-    def walk(s,half,top,ground=None,h=.05,skip=(),keep=None):
+    def walk(s,half,top,ground=None,h=.05,seats=26):
         """which space is solid, where paws can stand: from the finished mesh. half: half size of the square, top: height"""
         from scipy import ndimage as nd
         ps=[p for p in s.P if p['col'] and p['chunk']!='far']; Q=s.merge(ps); V,F=Q['V'],Q['F']; y0=-1.; n=int(round(2*half/h)); ny=int(round((top-y0)/h)); t=V[F]; ar=np.linalg.norm(np.cross(t[:,1]-t[:,0],t[:,2]-t[:,0]),axis=1)/2; k=np.maximum(1,np.ceil(ar/(.016**2))).astype(int); r=np.random.default_rng(3); fi=np.repeat(np.arange(len(F)),k); u=r.random((len(fi),2)); u=np.where(u.sum(1)[:,None]>1,1-u,u); pts=np.r_[t[fi,0]+(t[fi,1]-t[fi,0])*u[:,:1]+(t[fi,2]-t[fi,0])*u[:,1:],V]
@@ -180,7 +190,20 @@ class Kit:
         for (a,b,lo,hi),y in zip(ix,exact):
             if a%4!=2 or b%4!=2 or hi>=ny-5 or not free(a,b,hi) or y<gy[a,b]+.10: continue
             sp.append((c[a],y,c[b]))
-        s.spots=A(sp) if sp else np.zeros((0,3)); print(s.name,'cells',n,'spans',len(ix),'spots',len(sp),flush=True)
+        s.spots=A(sp) if sp else np.zeros((0,3)); hid={(a,b,hi):1 for a,b,lo,hi in ix}; g=[]; own=[list(q) for q in s.ex.get('ghosts',[])]
+        for (a,b,lo,hi),y in zip(ix,exact): # seats for the bird: level, dry and with room for the wings
+            if a%3 or b%3 or y<gy[a,b]+.22 or a<2 or b<2 or a>n-3 or b>n-3 or np.hypot(c[a],c[b])>half-.55: continue
+            top=min(ny,hi+8); 
+            if S2[a-1:a+2,hi+1:top,b-1:b+2].any(): continue
+            if not all(S2[a+i,max(0,hi-2):hi+1,b+j].any() for i in (-1,0,1) for j in (-1,0,1)): continue
+            g.append((c[a],y,c[b]))
+        g=A(g) if g else np.zeros((0,3)); pick=[q[:3] for q in own]; w=np.full(len(g),9.)
+        for q in pick: w=np.minimum(w,np.linalg.norm(g-q,axis=1)) if len(g) else w
+        while len(g) and len(pick)<seats+len(own):
+            k=int((np.minimum(w,2.2)*(1+.25*np.clip(g[:,1],0,3))).argmax())
+            if w[k]<.55: break
+            pick.append(g[k]); w=np.minimum(w,np.linalg.norm(g-g[k],axis=1))
+        s.ex['ghosts']=own+[[round(float(v),3) for v in q]+[round(float(s.R.uniform(0,6.28)),2)] for q in pick[len(own):]]; print(s.name,'cells',n,'spans',len(ix),'spots',len(sp),'seats',len(s.ex['ghosts']),flush=True)
     def down(s,V,F,O):
         """height of the first face below each point"""
         import trimesh; m=trimesh.Trimesh(V,F,process=False); ei=emb.EmbreeIntersector(); out=np.full(len(O),-1e9)
@@ -197,7 +220,7 @@ class Kit:
         def split(a,bits=16): # low bytes, then high bytes: packs far better
             a=A(a).astype(np.uint16); by.append((a&255).astype(np.uint8).tobytes()); bits>8 and by.append((a>>8).astype(np.uint8).tobytes())
         def zz(a): b=np.where(a<0,-2*a-1,2*a); assert b.max()<65536,'too far apart'; return b
-        for ch in dict.fromkeys(p['chunk'] for p in s.P):
+        for ch in dict.fromkeys(p['chunk'] for p in s.P if p['chunk']!='solid'):
             Q=s.merge([p for p in s.P if p['chunk']==ch]); F=Q['F']; _,first=np.unique(F.ravel(),return_index=True); seen=F.ravel()[np.sort(first)]; mp=np.full(len(Q['V']),-1); mp[seen]=np.arange(len(seen)); F=mp[F]; Q={k:(v[seen] if k!='F' else F) for k,v in Q.items()}; n=len(seen); sc=max(1e-4,np.abs(Q['V']).max()/16000)   # differences between neighbours have to fit into 16 bits
             q=np.round(Q['V']/sc).astype(int); split(zz(np.diff(q,axis=0,prepend=0)).T); N=np.round(Q['N']*127).astype(np.int8); at(N.T.copy()); us=2048 if np.abs(Q['uv']).max()<7.8 else 16000/np.abs(Q['uv']).max(); u=np.round(Q['uv']*us).astype(int); split(zz(np.diff(u,axis=0,prepend=0)).T); u8=lambda a:np.clip(np.round(a),0,255).astype(np.uint8); at(u8(np.clip(Q['tint'],0,1.6)/1.6*255).T.copy()); at(u8(Q['ao']*255)); at(u8(Q['a'])); at(u8(Q['b'])); at(u8(Q['wear']*255)); at(u8(np.clip(Q['glow'],0,4)/4*255))
             dyn=bool((Q['node'][:,0]>=0).any())
@@ -205,5 +228,5 @@ class Kit:
             f=F.ravel(); hi=np.maximum.accumulate(np.r_[-1,f])[:-1]+1; r=hi-f; split(r&0xffff); by.append((r>>16).astype(np.uint8).tobytes()); d['chunks'].append(dict(name=ch,n=n,t=len(F),sc=sc,us=us,dyn=dyn)); print(s.name,ch,'verts',n,'tris',len(F),flush=True)
         if hasattr(s,'vox'): v=s.vox; d['vox']={k:v[k] for k in ('n','h','half','y0','ny')}|{'m':len(v['lo'])}; at(v['cnt']); at(v['lo']); at(v['hi']); split(v['top']); d['spots']=len(s.spots); split(np.round((s.spots+[v['half'],-v['y0'],v['half']])*2500).astype(int).T)
         if os.environ.get('CLAY'): # colours for a quick look outside the game
-            Q=s.merge([p for p in s.P if p['chunk']!='glass']); C=A(s.clay)[Q['a']]; C2=A(s.clay)[Q['b']]; w=Q['wear'][:,None]; np.savez(os.environ['CLAY'],V=Q['V'],F=Q['F'],N=Q['N'],col=(C*(1-w)+C2*w)*np.clip(Q['tint'],0,2)*Q['ao'][:,None]**.3,**({'void':1} if s.ex.get('void') else {}))
+            Q=s.merge([p for p in s.P if p['chunk'] not in ('glass','solid')]); C=A(s.clay)[Q['a']]; C2=A(s.clay)[Q['b']]; w=Q['wear'][:,None]; np.savez(os.environ['CLAY'],V=Q['V'],F=Q['F'],N=Q['N'],col=(C*(1-w)+C2*w)*np.clip(Q['tint'],0,2)*Q['ao'][:,None]**.3,**({'void':1} if s.ex.get('void') else {}))
         raw=b''.join(by); z=zlib.compress(raw,9); d['z']=base64.b64encode(z).decode(); json.dump(d,open(path,'w'),separators=(',',':')); print(s.name,'raw',len(raw)//1024,'KB packed',os.path.getsize(path)//1024,'KB',flush=True)
