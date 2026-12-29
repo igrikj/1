@@ -54,7 +54,7 @@ export class Sync {
   /** guests follow the host's word on level, score and pigeon */
   obey(m) {
     const g = this.game, P = g.pigeon, seed = num(m.s, 1, 4e9), level = num(m.l, 1, 999) | 0; if (!seed || !level) return; g.easy = !!m.e; g.goal = num(m.g, 1, 99, 5); this.joined = true;
-    if (seed !== g.seed && !this.loading) { this.loading = true; this.birdN = -1; Promise.resolve(this.on.level(level, seed)).finally(() => { this.loading = false; }); return; }
+    if ((seed !== g.seed || level !== g.level) && !this.loading) { this.loading = true; this.birdN = -1; Promise.resolve(this.on.level(level, seed)).finally(() => { this.loading = false; }); return; }
     if (this.loading || g.phase === 'load' || seed !== g.seed) return;
     for (const p of g.players) p.feathers = num(m.f?.[p.id], 0, 99);
     const [n, id, s] = Array.isArray(m.p) ? m.p : []; const b = g.tree.branches[num(id, -1, 9999, -1) | 0];
