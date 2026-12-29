@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Tree Top Trouble</title>
-<meta name="claude:search" content="A 3D third-person cat game in the browser. Pick one of seven cats, climb a tree with your claws, keep your balance on swaying branches and catch the pigeon that moves from perch to perch. Explore the woods, a wrecked car, the rooftops of an old town and a fishing boat at low tide. Up to four players: online with a room code, split screen, or against computer cats. Cat climbing game, platformer, cat simulator, multiplayer.">
+<meta name="claude:search" content="A 3D third-person cat game in the browser. Pick one of eight cats, climb a tree with your claws, keep your balance on swaying branches and catch the pigeon that moves from perch to perch. Explore the woods, a wrecked car, the rooftops of an old town and a fishing boat at low tide. Up to four players: online with a room code, split screen, or against computer cats. Cat climbing game, platformer, cat simulator, multiplayer.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#15110a">
 <link rel="preload" href="./assets/fonts/nunito-italic.woff2" as="font" type="font/woff2" crossorigin>
@@ -111,6 +111,15 @@
   <button id="again" class="big" type="button">Play again</button>
   <button id="r-leave" class="quiet" type="button">Leave to menu</button>
 </dialog>
+
+<section id="hold" aria-label="Loading">
+  <img id="hold-pic" alt="A cat in mid-air, both paws stretched out towards a pigeon" draggable="false">
+  <div id="hold-in">
+    <div id="hold-top"><p id="hold-lv"></p><h2 id="hold-name"></h2><p id="hold-sub"></p></div>
+    <div id="hold-keys"></div>
+    <div id="hold-foot"><p id="hold-tip"></p><div id="hold-bar" aria-hidden="true"><b><i></i></b></div><p id="hold-text" role="status"></p></div>
+  </div>
+</section>
 
 <div id="load"><div class="logo"><svg viewBox="0 0 470 270" role="img" aria-label="Tree Top Trouble">
       <defs><linearGradient id="h-w" x1="0" y1="0" x2="0" y2="1"><stop offset=".35" stop-color="#fffdf6"/><stop offset="1" stop-color="#d9d2c2"/></linearGradient><linearGradient id="h-y" x1="0" y1="0" x2="0" y2="1"><stop offset=".25" stop-color="#ffe93a"/><stop offset="1" stop-color="#ffb800"/></linearGradient></defs>

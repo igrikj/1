@@ -31,6 +31,7 @@ def torso(F,B,J):
      [-.188,.216,.202,.005],[-.181,.230,.176,.022],[-.163,.2395,.156,.0385],[-.132,.2445,.150,.0480],[-.095,.2465,.142,.0512],[-.055,.2455,.130,.0528],[-.010,.2430,.121,.0540],
      [.030,.2425,.1160,.0532],[.064,.2455,.1140,.0498],[.088,.2440,.1200,.0430],[.105,.2360,.1310,.0360],[.117,.2230,.1500,.0245],[.124,.2050,.1760,.0060]])
     if B.get('one'): T[:,2]+=(.006+.009*np.clip((T[:,0]+.03)/.06,0,1))*(T[:,0]<.11)*(T[:,0]>-.17)
+    if B.get('lean'): T[:,2]+=np.interp(T[:,0],[-.16,-.12,-.085,-.045,-.01,.03,.08,.11],[.004,.024,.040,.036,.027,.022,.024,.016]); T[:,1]-=np.interp(T[:,0],[-.13,-.08,-.03,.03,.07],[0,.003,.004,.004,0])
     z=T[:,0]*bl;g=np.exp(-((T[:,0]+.02)/.07)**2)*(be-1)*.05;yt=PchipInterpolator(z,T[:,1]+up);yb=PchipInterpolator(z,T[:,2]+up-g);hw=PchipInterpolator(z,T[:,3]*w)
     sl,X,Y,Z=F.box(V(0,.2+up,z[0]),V(0,.2+up,z[-1]),.130)
     zz=np.clip(Z,z[0],z[-1]);a=hw(zz);t,b=yt(zz),yb(zz);yc=b+(t-b)*.46;h=np.where(Y>yc,t-yc,yc-b);y=Y-yc
@@ -53,13 +54,13 @@ def limbs(F,B,J):
 def limbs1(F,B,J):
     """one-piece cat: every leg grows out of the body, the skin runs over the joint in one long curve"""
     t=B['legT'];w=B['bodyW'];s,e,wr,ft=J['shoulder'],J['elbow'],J['wrist'],J['ftoe']
-    F.ell((J['scap']+s)/2+V(-.004,-.006,-.004),(.0200*w,.052,.036),.050,rot('x',-24))
-    F.chain([s+V(-.012,.012,-.016),(s+e)/2+V(-.005,.006,-.004),e+V(-.0010,.002,.0),e*.5+wr*.5+V(0,0,.001),wr+V(0,.001,0),ft+V(0,.005,-.006)],np.array([.0360,.0325,.0262,.0214,.0176,.0164])*t,.052)
+    g=.72 if B.get('lean') else 1.; F.ell((J['scap']+s)/2+V(-.004,-.006*g,-.004),(.0200*w*g,.052*g,.036*g),.050*g,rot('x',-24))
+    F.chain([s+V(-.012,.012,-.016),(s+e)/2+V(-.005,.006,-.004),e+V(-.0010,.002,.0),e*.5+wr*.5+V(0,0,.001),wr+V(0,.001,0),ft+V(0,.005,-.006)],np.array([.0360*g,.0325*g,.0262*g**.5,.0214,.0176,.0164])*t,.052*g)
     paw1(F,ft,t,1.0)
     hi,k,h,ht=J['hip'],J['knee'],J['hock'],J['htoe']
-    F.chain([hi+V(-.008,.006,-.002),(hi+k)/2+V(-.002,.004,.001),k+V(-.004,.006,-.006)],np.array([.0450,.0450,.0360])*t**.6,.056,flat=.74*w**.5)
-    F.ell((hi+k)/2+V(-.006,-.008,-.026),(.0250*w**.5,.052,.040),.050,rot('x',-22))
-    F.chain([k+V(-.004,.010,-.012),k*.55+h*.45+V(0,.002,.001),h+V(0,.002,.002),(h+ht)/2+V(0,.001,.001),ht+V(0,.005,-.008)],np.array([.0350,.0262,.0176,.0158,.0158])*t,.044)
+    F.chain([hi+V(-.008,.006,-.002),(hi+k)/2+V(-.002,.004,.001),k+V(-.004,.006,-.006)],np.array([.0450,.0450*g**.7,.0360*g])*t**.6*g**.5,.056*g,flat=.74*w**.5)
+    F.ell((hi+k)/2+V(-.006,-.008+.004*(g<1),-.026),(.0250*w**.5*g,.052*g**.6,.040*g**.6),.050*g,rot('x',-22))
+    F.chain([k+V(-.004,.010,-.012),k*.55+h*.45+V(0,.002,.001),h+V(0,.002,.002),(h+ht)/2+V(0,.001,.001),ht+V(0,.005,-.008)],np.array([.0350*g,.0262,.0176,.0158,.0158])*t,.044*g)
     paw1(F,ht,t,.96)
 def paw1(F,c,t,s):
     F.ell(c+V(0,.0030,-.004),(.0186*t*s,.0132,.0200),.012)
@@ -177,9 +178,20 @@ def build(F,B,J):
     head(F,B,J)
 
 def build1(F,B,J):
-    F.mg=.060; torso(F,B,J); F.chain([J['hips']+V(0,-.004,.02),J['spine1']+V(0,.000,0),J['spine2']+V(0,.000,0),J['spine3']+V(0,-.004,0)],np.array([.045,.047,.047,.046]),.050); F.cone(J['spine1']+V(.013,-.014,0),J['spine3']+V(.010,-.014,0),.047,.044,.050); limbs1(F,B,J); neck1(F,B,J); tail(F,B,J)
+    th=.74 if B.get('lean') else 1.; lo=(1-th)*.030
+    F.mg=.060; torso(F,B,J); F.chain([J['hips']+V(0,-.004+lo,.02),J['spine1']+V(0,lo,0),J['spine2']+V(0,lo,0),J['spine3']+V(0,-.004+lo*.6,0)],np.array([.045,.047*th**.6,.047*th**.6,.046])*th**.5,.050*th); F.cone(J['spine1']+V(.013*th,-.014+lo,0),J['spine3']+V(.010*th,-.014,0),.047*th**1.3,.044*th,.050*th); limbs1(F,B,J); neck1(F,B,J); tail(F,B,J)
     y=F.ax[1][None,:,None]; sm=lambda r:(lambda h:np.concatenate([h[3:0:-1],h],0))(gaussian_filter(F.d[3:],r/F.h,mode=('mirror','nearest','nearest'))); a=sm(.0034); b=sm(.0085); ss=lambda lo,hi,x:np.clip((x-lo)/(hi-lo),0,1); w=ss(.030,.046,y); v=ss(.062,.115,y); Z=F.ax[2][None,None,:]; v=v*ss(J['tail1'][2]-.01,J['tail0'][2]+.02,Z)
-    F.d=(F.d*(1-w)+(a*(1-v)+b*v)*w).astype(np.float32); F.ks=B['headS']/1.80; head(F,B,J); F.ks=1.
+    F.d=(F.d*(1-w)+(a*(1-v)+b*v)*w).astype(np.float32); lean(F,B,J) if B.get('lean') else None; F.ks=B['headS']/1.80; head(F,B,J); F.ks=1.
+
+def lean(F,B,J):
+    """a cat that has missed too many dinners: hollow flanks, hip bones and shoulder blades under the skin, a spine one can count"""
+    w=B['bodyW'];bl=B['bodyLen'];up=(B['leg']-1)*.150;b=lambda x,y,z:V(x,y+up,z*bl); mg,F.mg=F.mg,.010
+    F.ell(b(.078*w,.186,-.074),(.0230,.034,.026),.050,rot('x',-14),sub=True)                             # the flank falls in between the last rib and the thigh
+    F.ell(b(.052*w,.212,.092),(.0110,.026,.012),.022,sub=True)                                           # behind the collar
+    F.cone(b(.018*w,.2420,-.116),b(.040*w,.2310,-.110),.0080,.0080,.010)                                 # hip bone
+    F.cone(b(.017*w,.2480,.050),b(.036*w,.2260,.068),.0075,.0090,.010)                                   # top of the shoulder blade
+    F.chain([b(0,.2385,-.150),b(0,.2420,-.095),b(0,.2415,-.040),b(0,.2385,.015),b(0,.2395,.060)],[.0060,.0072,.0074,.0074,.0060],.012)      # spine
+    F.mg=mg
 
 # ---- skin: a leg pulls only what lies close to its own bone, the belly and the flank hang on the spine
 REACH=dict(scap=(.030,.056),humer=(.024,.044),radius=(.019,.032),mcarp=(.018,.030),ftoe=(.022,.035),femur=(.046,.078),tibia=(.024,.042),mtars=(.017,.029),htoe=(.022,.035))
@@ -232,6 +244,7 @@ COATS={ # millimetres
  'plush': dict(body=14,belly=16,chest=17,leg=7.0,breech=12,paw=2.6,nose=2.3,face=6.2,crown=7.5,cheek=16,ear=2.0,tail=12,lay=.62),
  'teddy': dict(body=17,belly=19,chest=21,leg=8.5,breech=15,paw=3.0,nose=2.0,face=6.6,crown=8.5,cheek=18,ear=2.4,tail=19,lay=.58),
  'velvet':dict(body=13,belly=15,chest=16,leg=7.0,breech=12,paw=2.6,nose=2.2,face=5.8,crown=7.0,cheek=14.5,ear=2.0,tail=12,lay=.66),
+ 'scruff':dict(body=9,belly=9,chest=10,leg=5.4,breech=9,paw=2.4,nose=1.9,face=4.4,crown=6.0,cheek=12.5,ear=1.5,tail=8.5,lay=.74),
  'satin': dict(body=9.5,belly=11.5,chest=12.5,leg=6.2,breech=9.5,paw=2.8,nose=2.0,face=4.4,crown=5.4,cheek=9.0,ear=1.9,tail=11,lay=.84),
  'semi':  dict(body=27,belly=38,chest=44,ruff=38,leg=11,breech=42,paw=5.0,nose=2.3,face=6.4,crown=9.0,cheek=26,ear=3.0,tail=40,lay=.76,tl=.42),
  'long':  dict(body=34,belly=50,chest=56,ruff=46,leg=14,breech=52,paw=6.5,nose=2.4,face=7.0,crown=11,cheek=32,ear=3.4,tail=58,lay=.78)}

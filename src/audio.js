@@ -3,7 +3,7 @@ import { clamp, lerp, noise1 } from './core.js';
 let C = null, out, verb, NB, BB, windG, windF, leafG, leafF, purrG, vol = .8, lp = { x: 0, y: 0, z: 0, fx: 0, fz: 1 };
 export const ready = () => !!C;
 export function start() {
-  if (C) { C.resume?.(); return; } const A = window.AudioContext || window.webkitAudioContext; if (!A) return; C = new A(); out = C.createDynamicsCompressor(); out.threshold.value = -14; out.ratio.value = 4; const m = C.createGain(); m.gain.value = vol; start.m = m; out.connect(m); m.connect(C.destination);
+  if (C) { C.resume?.(); return; } const A = window.AudioContext || window.webkitAudioContext; if (!A) return; C = new A(); out = C.createDynamicsCompressor(); out.threshold.value = -14; out.ratio.value = 4; const m = C.createGain(); m.gain.value = level(vol); start.m = m; out.connect(m); m.connect(C.destination);
   const buf = (s, f) => { const b = C.createBuffer(1, C.sampleRate * s, C.sampleRate), d = b.getChannelData(0); f(d); return b; }; NB = buf(3, d => { for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }); BB = buf(5, d => { let l = 0; for (let i = 0; i < d.length; i++) { l = (l + .02 * (Math.random() * 2 - 1)) / 1.02; d[i] = l * 3.4; } const n = 2000; for (let i = 0; i < n; i++) d[i] = lerp(d[d.length - n + i], d[i], i / n); });
   verb = C.createConvolver(); verb.buffer = buf(1.3, d => { for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3.4) * .5; }); const vg = C.createGain(); vg.gain.value = .22; verb.connect(vg); vg.connect(out);
   const loop = (b, type, fr, q, r = 1) => { const s = C.createBufferSource(); s.buffer = b; s.loop = true; s.playbackRate.value = r; const f = C.createBiquadFilter(); f.type = type; f.frequency.value = fr; f.Q.value = q; const g = C.createGain(); g.gain.value = 0; s.connect(f); f.connect(g); g.connect(out); s.start(); return [g, f]; };
@@ -11,7 +11,9 @@ export function start() {
   const ps = C.createBufferSource(); ps.buffer = BB; ps.loop = true; const pf = C.createBiquadFilter(); pf.type = 'lowpass'; pf.frequency.value = 260; const am = C.createGain(); am.gain.value = .5; const lfo = C.createOscillator(); lfo.type = 'sawtooth'; lfo.frequency.value = 25; const la = C.createGain(); la.gain.value = .5; lfo.connect(la); la.connect(am.gain); purrG = C.createGain(); purrG.gain.value = 0; ps.connect(pf); pf.connect(am); am.connect(purrG); purrG.connect(out); ps.start(); lfo.start();
 }
 export function sleep(on) { if (!C) return; on ? C.suspend?.() : C.resume?.(); }
-export function volume(v) { vol = v; if (C) start.m.gain.setTargetAtTime(v, C.currentTime, .05); }
+/** the slider follows the ear: an even step is an even change in loudness, and the usual 80 is a quiet room */
+const level = v => .42 * v * v;
+export function volume(v) { vol = v; if (C) start.m.gain.setTargetAtTime(level(v), C.currentTime, .05); }
 export function listener(p, f) { lp.x = p.x; lp.y = p.y; lp.z = p.z; lp.fx = f.x; lp.fz = f.z; }
 export function ambience(power, bare, purr) { if (!C) return; const t = C.currentTime; windG.gain.setTargetAtTime(.05 + clamp(power, 0, 1.6) * .34, t, .25); windF.frequency.setTargetAtTime(220 + power * 420, t, .3); leafG.gain.setTargetAtTime((bare ? .15 : 1) * clamp(power - .12, 0, 1.4) * .075, t, .2); leafF.frequency.setTargetAtTime(3200 + power * 1700, t, .2); purrG.gain.setTargetAtTime(purr * .5, t, .3); }
 function chan(p, g, wet = .3) { const G = C.createGain(); let pan = 0, a = g; if (p) { const dx = p.x - lp.x, dy = p.y - lp.y, dz = p.z - lp.z, d = Math.hypot(dx, dy, dz); a = g / (1 + d * d * .16); pan = clamp((-dx * lp.fz + dz * lp.fx) / (d + .4), -1, 1) * .8; } G.gain.value = a; const P = C.createStereoPanner?.(); if (P) { P.pan.value = pan; G.connect(P); P.connect(out); if (wet) { const w = C.createGain(); w.gain.value = wet; P.connect(w); w.connect(verb); } } else G.connect(out); return G; }

@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { stats, clamp } from './core.js';
 import * as A from './assets.js';
-import { Game, TIERS, MENU } from './game.js';
+import { Game, TIERS, MENU, levelSpec } from './game.js';
+import { PLACES } from './env.js';
 import { CATS, CAT_KEYS } from './cat.js';
 import { Hud, TINT } from './hud.js';
 import { Sync } from './sync.js';
@@ -69,7 +70,7 @@ function paint() {
   radio($('cats'), key, pick); radio($('coats'), key, pick); radio($('mode'), S.mode, v => { S.mode = v; paint(); if (sitter) choose(shownCat(), true); }); radio($('bots'), S.bots, v => { S.bots = +v; paint(); }); radio($('hard'), S.hard, v => { S.hard = v; paint(); }); for (const m of ['solo', 'split', 'net']) $('p-' + m).hidden = S.mode !== m; $('card').hidden = S.mode === 'split'; $('menu').dataset.mode = S.mode; centre();
   const go = $('play'), t = busy ? 'Wait…' : S.mode === 'net' ? 'Create room' : 'Climb'; go.lastElementChild.textContent = t; go.classList.toggle('long', t.length > 6); go.disabled = busy; $('name').placeholder = c.name; if (document.activeElement !== $('name')) $('name').value = S.name; if (document.activeElement !== $('code')) $('code').value = S.code; if (!$('net-note').textContent) note(NET_NOTE); seats(); save();
 }
-/** the row of portraits shows five of seven: keep the chosen one in the middle */
+/** the row of portraits shows five of eight: keep the chosen one in the middle */
 function centre() { const box = $('cats'), b = box.querySelector('[aria-checked=true]'); if (b && box.clientWidth) box.scrollTo({ left: b.offsetLeft - box.offsetLeft - (box.clientWidth - b.offsetWidth) / 2, behavior: calm || state !== 'menu' ? 'auto' : 'smooth' }); }
 function seats() {
   const opt = (v, t, on) => el('option', '', { value: v, textContent: t, selected: on });
@@ -105,9 +106,36 @@ const note = (t, bad) => { $('net-note').textContent = t; $('net-note').classLis
 async function toMenu() {
   state = 'menu'; awake(false); sync?.close(); sync = null; run = null; for (const d of document.querySelectorAll('dialog[open]')) d.close(); hideAll(); if (location.hash.startsWith('#room-')) history.replaceState(null, '', location.pathname + location.search);
   document.body.classList.add('dark'); await wait(stats.done && !document.body.classList.contains('loading') ? 420 : 0); game.menu = true; game.host = true; game.frozen = false; game.scaleT = game.slow = 1; game.zoomT = 0; game.clearCast(); await game.build(1, menuSeed, MENU); step(.82, 'Brushing the cats…');
-  const first = want = shownCat(); sitter = await game.addPlayer({ key: first, kind: 'menu', name: CATS[first].name, id: 'menu' }); await game.warm(sitter.cat.meshes); game.pose(sitter); game.addView(sitter, 'none'); layout(); $('menu').hidden = false; paint(); await wait(60); document.body.classList.remove('dark'); understudies();
+  const first = want = shownCat(); sitter = await game.addPlayer({ key: first, kind: 'menu', name: CATS[first].name, id: 'menu' }); await game.warm(sitter.cat.meshes); game.pose(sitter); game.addView(sitter, 'none'); layout(); $('menu').hidden = false; paint(); await wait(60); hold.drop(); document.body.classList.remove('dark'); understudies(); PICS.forEach((_, i) => fetchPic(i));
 }
 const hideAll = () => { $('menu').hidden = $('pads').hidden = $('corner').hidden = $('banner').hidden = $('tip').hidden = true; hud?.clear(); };
+
+// ---------------------------------------------------------------- the picture shown while a place is being built: a leap, the controls, a bar
+const KEYS = {
+  mouse: [[['W', '~mouse-l'], 'Walk and climb towards the cursor'], [['Space'], 'Jump to the cursor', 1], [['A', 'D'], 'Keep your balance'], [['Shift'], 'Sneak up on the pigeon'], [['E'], 'Claws: grab on when you slip'], [['~mouse-r'], 'Hold to look around'], [['Q'], 'Meow']],
+  kbm: [[['W', '~mouse-l'], 'Walk and climb'], [['Space'], 'Jump', 1], [['A', 'D'], 'Balance'], [['Shift'], 'Sneak'], [['E'], 'Claws'], [['Q'], 'Meow']],
+  kb2: [[['↑', '↓'], 'Walk and climb'], [['Enter'], 'Jump', 1], [['←', '→'], 'Balance'], [['R Shift'], 'Sneak'], [['/'], 'Claws'], [['.'], 'Meow']],
+  pad: [[['~stick'], 'Walk, climb, balance'], [['A'], 'Jump', 1], [['B'], 'Sneak'], [['X'], 'Claws'], [['Y'], 'Meow']],
+  touch: [[['~stick'], 'Left stick: walk, climb, keep your balance'], [['Jump'], 'Leap to the bright mark', 1], [['Sneak'], 'Creep up on the pigeon'], [['Claws'], 'Grab on when you slip'], [['~swipe'], 'Swipe on the right to look around'], [['Meow'], 'Just because']],
+};
+const GLYPH = { 'mouse-l': '<rect x="6" y="2.500" width="12" height="19" rx="6"/><path d="M12 2.500v7.500M6 10h12"/><path class="hot" d="M11 3.700C8.600 4.100 7.200 6 7.200 8.900H11z"/>', 'mouse-r': '<rect x="6" y="2.500" width="12" height="19" rx="6"/><path d="M12 2.500v7.500M6 10h12"/><path class="hot" d="M13 3.700c2.400.4 3.800 2.300 3.800 5.200H13z"/>', stick: '<circle cx="12" cy="12" r="9.500"/><circle class="hot" cx="14.200" cy="9.800" r="4.300"/>', swipe: '<path d="M2.500 12h19M6 8.500 2.500 12 6 15.500M18 8.500l3.500 3.500-3.500 3.500"/><circle class="hot" cx="12" cy="12" r="4"/>' };
+const ADVICE = ['The pigeon hears footsteps. Sneak for the last few steps, then jump.', 'On a thin branch watch the arc at the bottom and lean against the tilt.', 'Slipped? Claws in time and your cat hangs on. Jump pulls it back up.', 'Dry grey branches without leaves break first.', 'A gust of wind hides your steps, and rocks you harder.', 'You can take the pigeon from the next branch too, if it is within reach of a leap.', 'A tired pigeon reacts later. Keep chasing it.'];
+const PICS = [1, 2].map(i => `./assets/ui/leap-${i}.webp`), pics = {}; const fetchPic = i => pics[i] ||= Object.assign(new Image(), { src: PICS[i] });
+const hold = {
+  on: false, at: 0, n: 0,
+  /** what the players of this match hold in their hands */
+  hands() { const seats = run?.mode === 'split' ? S.seats.map(s => [s.dev.startsWith('pad') ? 'pad' : s.dev, CATS[s.key].name, TINT[s.key]]) : [[touch.on ? 'touch' : 'mouse']]; if (run?.mode !== 'split' && !touch.on && padCount() > 0) return [['kbm', 'Keyboard and mouse'], ['pad', 'Gamepad']]; return seats; },
+  show(level, spec) {
+    const n = level - 1, first = !this.on; if (first) { this.on = true; this.at = performance.now(); this.n++; const i = n % PICS.length, e = $('hold-pic'), im = fetchPic(i); e.dataset.i = i; e.classList.remove('in'); const put = () => { e.src = im.src; e.classList.add('in'); }; im.complete && im.naturalWidth ? put() : im.addEventListener('load', put, { once: true }); this.v = 0; this.go(0, 0); void $('hold-bar').offsetWidth; $('hold-tip').textContent = ADVICE[(n + this.n - 1) % ADVICE.length];
+      const H = this.hands(), box = $('hold-keys'); $('hold').dataset.n = H.length; box.replaceChildren(...H.map(([k, name, tint]) => { const s = document.createElement('section'); if (H.length > 1 && name) { const h = document.createElement('h3'); h.textContent = name; if (tint) h.style.setProperty('--c', tint); s.append(h); } const u = document.createElement('ul'); for (const [caps, text, main] of H.length > 2 ? KEYS[k].slice(0, -1) : KEYS[k]) { const li = document.createElement('li'), c = document.createElement('span'); if (main) li.className = 'main'; c.className = 'caps'; for (const x of caps) { const b = document.createElement('kbd'); if (x[0] === '~') { b.className = 'pic'; b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${GLYPH[x.slice(1)]}</svg>`; } else { b.textContent = x; if (k === 'touch') b.className = 'round'; } c.append(b); } const t = document.createElement('span'); t.textContent = text; li.append(c, t); u.append(li); } s.append(u); return s; })); }
+    $('hold-lv').textContent = `Level ${level}`; $('hold-name').textContent = spec?.name || ''; $('hold-sub').textContent = spec?.tree && !spec.name.toLowerCase().includes(spec.tree.toLowerCase()) ? spec.tree : ''; document.body.classList.add('hold');
+  },
+  /** the bar creeps to v within sec seconds; the browser moves it by itself while the page is busy building */
+  go(v, sec = .5, text) { if (!this.on || v < this.v) return; this.v = v; const i = $('hold-bar').querySelector('i'); i.style.transitionDuration = sec + 's'; i.style.transform = `translateX(${Math.round(-1000 * (1 - v)) / 10}%)`; if (text) $('hold-text').textContent = text; },
+  /** long enough to read a line or two, never longer than that on purpose */
+  async hide() { if (!this.on) return; this.go(1, .3, 'Go!'); await wait(clamp((this.n < 2 ? 2600 : 1300) - (performance.now() - this.at), 260, 2600)); this.on = false; document.body.classList.remove('hold'); },
+  drop() { this.on = false; document.body.classList.remove('hold'); }
+};
 
 // ---------------------------------------------------------------- a match
 const seedNow = () => 1 + Math.floor(Math.random() * 2e9);
@@ -118,14 +146,14 @@ async function start(o) {
   try {
     if (o.mode === 'split' && S.seats.some(s => !devOK(s.dev))) { S.mode = 'split'; return; }
     if (o.mode === 'net') { link = await connect(o.code); if (link === 'full') return note('This room already has four cats.', true); if (!link) return note('Could not connect. If this page was not opened from Claude, start the server from the server folder.', true); note(link.local ? 'No network: only tabs of this browser will see each other.' : NET_NOTE, link.local); }
-    await swapping; document.body.classList.add('dark'); await wait(420); state = 'play'; hideAll(); sitter = null; game.menu = false; game.clearCast(); game.seed = 0; game.phase = 'none'; game.easy = S.hard !== 'hard'; game.goal = 5; game.host = o.mode !== 'net'; run = { ...o, t: 0 };
+    await swapping; run = { ...o, t: 0 }; hold.show(o.level || 1, levelSpec(o.level || 1)); hold.go(.10, .6, 'Waking the cats…'); await wait(420); state = 'play'; hideAll(); sitter = null; game.menu = false; game.clearCast(); game.seed = 0; game.phase = 'none'; game.easy = S.hard !== 'hard'; game.goal = 5; game.host = o.mode !== 'net'; const crew = o.mode === 'net' ? 1 : o.mode === 'split' ? S.seats.length : 1 + S.bots; let inn = 0; const cast = async a => { const i = inn++, p = await game.addPlayer(a, k => hold.go(.10 + .30 * (i + k) / crew, .25, 'Waking the cats…')); hold.go(.10 + .30 * (i + 1) / crew, .25); return p; };
     if (o.mode === 'net') {
-      S.code = o.code; S.mode = 'net'; const me = { key: S.cat, name: S.name || CATS[S.cat].name }; me.player = await game.addPlayer({ key: me.key, name: me.name, kind: 'local', id: link.id, slot: Math.random() * 6 | 0 }); game.addView(me.player, 'all');
+      S.code = o.code; S.mode = 'net'; const me = { key: S.cat, name: S.name || CATS[S.cat].name }; me.player = await cast({ key: me.key, name: me.name, kind: 'local', id: link.id, slot: Math.random() * 6 | 0 }); game.addView(me.player, 'all'); if (o.join) hold.go(.45, 6, 'Looking for your friends…');
       sync = new Sync(game, link, me, { level: (l, s) => level(l, s || seedNow()), over: () => results(), full: () => { toMenu(); note('This room already has four cats.', true); }, lost: () => toast('Connection lost. You are playing alone'), people: (p, on) => { toast(on ? `${p.name} joined` : `${p.name} left`); tag(); } });
       try { history.replaceState(null, '', '#room-' + o.code); } catch { } $('room-tag').hidden = false; tag();
     } else {
-      $('room-tag').hidden = true; if (o.mode === 'solo') { const p = await game.addPlayer({ key: S.cat, name: S.name || CATS[S.cat].name, kind: 'local', id: 'p0', slot: 0 }); game.addView(p, 'all'); const rest = o.pals?.length ? o.pals : CAT_KEYS.filter(k => k !== S.cat).map(k => [Math.random(), k]).sort((a, b) => a[0] - b[0]).map(x => x[1]).slice(0, 3); if (run) run.pals = rest; for (let i = 0; i < S.bots; i++) await game.addPlayer({ key: rest[i], name: CATS[rest[i]].name, kind: 'bot', id: 'b' + i, slot: i + 1, skill: game.easy ? .45 + .1 * i : .85 + .05 * i }); }
-      else for (const [i, s] of S.seats.entries()) { const twin = S.seats.filter((q, j) => j < i && q.key === s.key).length, p = await game.addPlayer({ key: s.key, name: CATS[s.key].name + (twin ? ' ' + (twin + 1) : ''), kind: 'local', id: 'p' + i, slot: i }); game.addView(p, s.dev); }
+      $('room-tag').hidden = true; if (o.mode === 'solo') { const p = await cast({ key: S.cat, name: S.name || CATS[S.cat].name, kind: 'local', id: 'p0', slot: 0 }); game.addView(p, 'all'); const rest = o.pals?.length ? o.pals : CAT_KEYS.filter(k => k !== S.cat).map(k => [Math.random(), k]).sort((a, b) => a[0] - b[0]).map(x => x[1]).slice(0, 3); if (run) run.pals = rest; for (let i = 0; i < S.bots; i++) await cast({ key: rest[i], name: CATS[rest[i]].name, kind: 'bot', id: 'b' + i, slot: i + 1, skill: game.easy ? .45 + .1 * i : .85 + .05 * i }); }
+      else for (const [i, s] of S.seats.entries()) { const twin = S.seats.filter((q, j) => j < i && q.key === s.key).length, p = await cast({ key: s.key, name: CATS[s.key].name + (twin ? ' ' + (twin + 1) : ''), kind: 'local', id: 'p' + i, slot: i }); game.addView(p, s.dev); }
       if (o.f) for (const p of game.players) p.feathers = o.f[p.id] || 0; await level(o.level || 1, o.seed || seedNow());
     } game.strike();
     mouse.off(); $('corner').hidden = false; pads(); if (o.mode === 'net') { if (link.local) toast('No network: only tabs of this browser are visible'); else if (o.join) setTimeout(() => { if (sync && game.players.length < 2) toast('Nobody here yet. Check the code or wait for your friend'); }, 7000); }
@@ -134,9 +162,9 @@ async function start(o) {
 const tag = () => { const b = $('room-tag'); if (run?.mode === 'net') b.textContent = `Code ${run.code} · ${game.players.length} of 4`; };
 $('room-tag').onclick = async () => { const t = run?.code || '', link = window.claude ? t : location.href; try { await navigator.clipboard.writeText(link); toast(window.claude ? 'Code copied: ' + t : 'Link copied'); } catch { toast('Room code: ' + t); } };
 let building = Promise.resolve();
-function level(n, seed) { // one tree after another, behind a short blackout
+function level(n, seed) { // one tree after another, behind the picture of a leap
   return building = building.catch(() => { }).then(async () => {
-    document.body.classList.add('dark'); await wait(game.phase === 'none' ? 0 : 420); if ($('result').open) $('result').close(); const s = await game.build(n, seed); if (state !== 'play') return; layout(); for (const v of game.views) v.intro = calm ? 0 : 1; pace.t = pace.n = 0; pace.up = 1; await wait(80); document.body.classList.remove('dark'); banner(s.name, `Level ${n} · ${s.tree}`); tag(); clearTimeout(level.t); level.t = setTimeout(() => { if (state === 'play' && game.level === n) game.ahead(); }, 5000);
+    const spec = levelSpec(n), was = hold.on; hold.show(n, spec); if (!was) await wait(420); if ($('result').open) $('result').close(); const b = hold.v, slow = k => clamp(pace.load * k, .5, 9), t0 = performance.now(); game.tell = k => [() => hold.go(b + (1 - b) * .25, 4, 'Looking for the place…'), () => hold.go(b + (1 - b) * .70, slow(.6), PLACES[spec.place].site ? 'Setting the scene…' : 'Growing the tree…'), () => hold.go(b + (1 - b) * .95, slow(.8), 'Calling the pigeon…')][k](); let s; try { s = await game.build(n, seed); } finally { game.tell = null; } pace.load = clamp((performance.now() - t0) / 1000, .5, 12); if (state !== 'play') return hold.drop(); layout(); for (const v of game.views) v.intro = calm ? 0 : 1; pace.t = pace.n = 0; pace.up = 1; await wait(80); await hold.hide(); if (state !== 'play') return; banner(s.name, `Level ${n} · ${s.tree}`); tag(); clearTimeout(level.t); level.t = setTimeout(() => { if (state === 'play' && game.level === n) game.ahead(); }, 5000);
   });
 }
 function banner(a, b) { const e = $('banner'); e.hidden = true; void e.offsetWidth; e.children[0].textContent = a; e.children[1].textContent = b; e.hidden = false; clearTimeout(banner.t); banner.t = setTimeout(() => { e.hidden = true; }, 4200); }
@@ -160,7 +188,7 @@ $('r-leave').onclick = $('leave').onclick = () => toMenu();
 
 // ---------------------------------------------------------------- pause, settings, help
 const paused = () => $('pause').open || $('settings').open || $('help').open;
-function pause() { if (state !== 'play' || paused() || $('result').open || document.body.classList.contains('dark')) return; $('pause').showModal(); }
+function pause() { if (state !== 'play' || paused() || $('result').open || hold.on || document.body.classList.contains('dark')) return; $('pause').showModal(); }
 $('menu-btn').onclick = pause; $('resume').onclick = () => $('pause').close();
 document.addEventListener('visibilitychange', () => { audio.sleep(document.hidden); if (!document.hidden && state === 'play') awake(true); if (document.hidden && !sync) pause(); }); document.addEventListener('click', e => { const b = e.target.closest?.('button'); if (b && !b.disabled && !b.closest('#pads')) audio.play(b.matches('[aria-pressed],[role=radio],.cat') ? 'pick' : 'tick'); }); addEventListener('gamepadconnected', () => state === 'menu' && paint()); addEventListener('gamepaddisconnected', () => state === 'menu' && paint());
 $('open-set').onclick = $('p-set').onclick = () => { $('quality').value = S.quality; $('volume').value = S.volume; $('sens').value = S.sens; setNote(); $('settings').showModal(); };
@@ -223,6 +251,6 @@ async function boot(old) {
     if (old?.run) { if (old.run.mode === 'net') await start({ mode: 'net', code: cleanCode(old.run.code) }); else { S.mode = old.run.mode; await start(old.run); pause(); } }
   } catch (e) { console.error(e); document.body.classList.add('loading'); $('load-text').textContent = /webgl/i.test(e.message || '') ? 'This browser has no WebGL 2. Update it or turn on hardware acceleration.' : 'Could not load: ' + (e.message || e) + '. Reload the page.'; }
 }
-if (/[?&]debug\b/.test(location.search)) window.__cats = { get game() { return game; }, get sync() { return sync; }, get state() { return state; }, S, start, level, toMenu, pace };
+if (/[?&]debug\b/.test(location.search)) window.__cats = { get game() { return game; }, get sync() { return sync; }, get state() { return state; }, S, start, level, toMenu, pace, hold };
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({ S, run: run && state === 'play' ? { mode: run.mode, code: run.code, level: game.level, seed: game.seed, f: Object.fromEntries(game.players.map(p => [p.id, p.feathers])) } : null }));
 if (hot?.ready) hot.ready(boot); else boot(hot?.data);

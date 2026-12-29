@@ -13,6 +13,7 @@ BREEDS = {
  'british': dict(one=1,coat='plush',drop=.74,scale=1.04,smile=(.10,-.09),bodyW=1.04,bodyLen=.94,belly=1.36,leg=.92,legT=1.02,headS=1.84,headW=1.07,cheek=1.32,muzzle=.40,muzW=1.18,ear=.92,earOut=.44,earW=1.06,tail=.90,tailT=1.12,neck=1.26,neckL=.6,eye=.90,top=.74,brow=-.06),
  'exotic':  dict(one=1,coat='teddy',flat=1,low=-.024,drop=.46,scale=.98,smile=(.36,-.40),half=.46,earP=.60,bodyW=1.06,bodyLen=.88,belly=1.42,leg=.82,legT=1.14,headS=1.92,headW=1.10,cheek=1.30,muzzle=.14,muzW=1.18,ear=.72,earX=1.13,earOut=.28,earF=.35,earW=1.0,tail=.74,tailT=1.25,neck=1.32,neckL=.5,eye=.80,eyeY=-.30,top=.74,brow=-.04),
  'bobtail': dict(one=1,coat='semi',drop=1.02,scale=1.07,smile=(.18,.12),bridge=.74,chin=.76,bodyW=1.02,bodyLen=.99,belly=1.25,leg=1.0,legT=1.10,headS=1.74,headW=1.02,cheek=1.16,muzzle=.56,muzW=1.03,ear=1.10,earOut=.10,earW=.98,tail=.23,tailT=1.15,neck=1.12,neckL=1.05,eyeX=.79,eye=.76,top=.74,brow=.08),
+ 'alley':   dict(one=1,lean=1,coat='scruff',drop=.92,scale=1.0,smile=(.15,.17),bodyW=.50,bodyLen=1.05,belly=.70,leg=1.16,legT=.74,headS=1.74,headW=.94,cheek=.80,muzzle=.70,muzW=.94,ear=1.18,earX=1.04,earOut=.40,earW=1.10,tail=1.04,tailT=.74,neck=.70,neckL=1.45,eyeX=1.0,eye=.93,top=.74,brow=.03),
  'silver':  dict(one=1,coat='satin',drop=.70,scale=1.02,smile=(.13,.06),earP=.50,bodyW=.905,bodyLen=.98,belly=.92,leg=1.09,legT=1.02,headS=1.86,headW=1.03,cheek=1.20,muzzle=.68,muzW=1.16,ear=.86,earX=1.03,earOut=.26,earW=1.06,tail=.96,tailT=1.42,neck=1.0,neckL=1.0,eyeX=.94,eye=.82,top=.74,brow=.06),
 }
 

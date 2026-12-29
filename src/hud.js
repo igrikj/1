@@ -5,7 +5,7 @@ import { clamp, lerp, smooth, damp } from './core.js'; import { goalAt } from '.
 
 const INK = '#fff6e6', DARK = 'rgba(24,14,8,.62)', HOT = '#ff5a2a', WARM = '#ffc46b', v = new THREE.Vector3(), w = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 const TEXT = 'Nunito, Onest, system-ui, sans-serif', HEAD = TEXT;
-export const TINT = { ginger: '#f0913a', siamese: '#7fb4ee', coon: '#c2a06a', british: '#a9b2c4', exotic: '#f07f8e', bobtail: '#9cc46a', silver: '#8fe0d0' };
+export const TINT = { ginger: '#f0913a', siamese: '#7fb4ee', coon: '#c2a06a', british: '#a9b2c4', exotic: '#f07f8e', bobtail: '#9cc46a', alley: '#f2d45c', silver: '#8fe0d0' };
 const mix = (a, b, t) => { const p = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16)), A = p(a), B = p(b); return `rgb(${A.map((x, i) => Math.round(lerp(x, B[i], clamp(t)))).join()})`; };
 
 export class Hud {
