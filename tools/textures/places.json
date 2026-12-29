@@ -223,5 +223,106 @@
     }
    ]
   ]
+ },
+ "tide": {
+  "qc": 78,
+  "qd": 74,
+  "layers": [
+   [
+    "hull",
+    {
+     "from": "blue_painted_planks",
+     "grey": 0.6,
+     "own": 0.18,
+     "contrast": 0.9
+    }
+   ],
+   [
+    "wood",
+    {
+     "from": "weathered_planks",
+     "gain": 1.6
+    }
+   ],
+   [
+    "rope",
+    {
+     "from": "hessian_380",
+     "grey": 0.6,
+     "own": 0.2
+    }
+   ],
+   [
+    "rust",
+    {
+     "from": "rust_coarse_01",
+     "gain": 1.25
+    }
+   ],
+   [
+    "paint",
+    {
+     "from": "green_metal_rust",
+     "grey": 0.62,
+     "own": 0.0,
+     "rough": 0.8
+    }
+   ],
+   [
+    "props",
+    {
+     "atlas": {
+      "lifebuoy": [
+       0,
+       0,
+       0.5,
+       0.5
+      ],
+      "coast_rocks_01": [
+       0.5,
+       0,
+       0.5,
+       0.5
+      ],
+      "wooden_bucket_01": [
+       0,
+       0.5,
+       0.25,
+       0.25
+      ],
+      "Lantern_01": [
+       0.25,
+       0.5,
+       0.25,
+       0.25
+      ],
+      "plastic_crate_01": [
+       0.5,
+       0.5,
+       0.25,
+       0.25
+      ],
+      "wooden_crate_01": [
+       0.75,
+       0.5,
+       0.25,
+       0.25
+      ],
+      "ocean_buoy": [
+       0,
+       0.75,
+       0.25,
+       0.25
+      ],
+      "barrel_03": [
+       0.25,
+       0.75,
+       0.25,
+       0.25
+      ]
+     }
+    }
+   ]
+  ]
  }
 }
