@@ -61,7 +61,7 @@ const COATS = {
   siamese: /* glsl */`
   vec3 D=vec3(abs(p.x),p.yz)-uEB; float et=dot(D,uEA)/uEG.x,er=length(D-uEA*dot(D,uEA))/uEG.y; float ear=smoothstep(-.10,.14,et+n1*.22)*smoothstep(1.75,1.25,er)*smoothstep(.2,1.2,q.y);
   float r=length((vec3(hx,q.y+uMD*.45,q.z)-vec3(0.,0.,uHS.y-.9))*vec3(.60,.62,.44)); float mask=smoothstep(1.95,.80,r+n1*.55+n2*.45),brow=smoothstep(1.25,.25,hx+n1*.7)*smoothstep(3.0,1.1,q.y+n2*.8)*smoothstep(-1.2,1.2,q.z)*.86; // over the brows the mask thins out to a streak
-  float limb=smoothstep(.150,.050,b.y+n1*.022+n2*.014-(1.-fore)*.012),tl=smoothstep(-.184,-.204,b.z+n1*.008)*step(.10,b.y); float pt=max(max(max(mask,brow),ear)*head,(1.-head)*max(limb*leg,max(tl,tail)));
+  float limb=smoothstep(.150,.050,b.y+n1*.022+n2*.014-(1.-fore)*.012),tl=smoothstep(-.184,-.204,b.z+n1*.008)*step(.10,b.y); float pt=max(max(max(mask,brow),ear)*head,(1.-head)*max(limb*leg,max(tl,tail))); /* when she sits, the back of the thigh comes to lie between shin and foot: there it takes the colour of the legs */ float fold=uFold*smoothstep(-.120,-.142,b.z+n1*.01)*smoothstep(.180,.160,b.y+n1*.01)*(1.-head)*(1.-tail); pt=max(pt,fold);
   vec3 c=mix(vec3(.410,.295,.185),vec3(.560,.455,.325),smoothstep(.5,2.0,ang+n2*1.4)); c=mix(c,vec3(.545,.462,.350),smoothstep(.030,.085,b.z)*smoothstep(.6,1.5,ang)*(1.-head)); float dusk=smoothstep(2.3,.35,ang+n1*.8+n2)*smoothstep(.12,-.13,b.z); c=mix(c,vec3(.225,.138,.078),dusk*.80*(1.-head)); c=mix(c,vec3(.225,.138,.078),leg*.45); c=mix(c,vec3(.560,.460,.330),head);
   float core=smoothstep(.45,1.,pt); vec3 seal=mix(vec3(.120,.064,.036),mix(vec3(.021,.0130,.0105),vec3(.038,.0225,.0165),vn3(b*70.)),core); c*=1.+n2*.12+n1*.10; c=mix(c,seal,smoothstep(.0,.62,pt)); white=(1.-smoothstep(.0,.4,pt))*.72; float lt=smoothstep(.30,.06,eyeGap(p)+n1*.2)*head; c=mix(c,vec3(.020,.012,.010),lt*.6);
   return mix(c,LIP,smoothstep(.075,.025,lipLine(p))*.7*head);
@@ -118,7 +118,7 @@ const COATS = {
   c=mix(c,vec3(.090,.088,.094),smoothstep(.70,.25,hx)*smoothstep(.9,.0,q.y)*smoothstep(uHS.y-1.9,uHS.y-.9,q.z)*head*.45); c*=vec3(.89,.97,1.09)*(1.+n2*.34+n1*.26); white=.30; float lt=smoothstep(.22,.04,eyeGap(p)+n1*.2)*head; c=mix(c,vec3(.060,.060,.068),lt*.45); return mix(c,LIP,smoothstep(.080,.025,lipLine(p))*.75*head);
 `,
 };
-const PAINT = key => DRAW.replace('// @consts', consts(BREED[key])) + START + COATS[key] + '}\nvec3 coat(vec3 p,float r,out float under){ under=.7; return FACE; }\n';
+const PAINT = key => 'uniform float uFold;\n' + DRAW.replace('// @consts', consts(BREED[key])) + START + COATS[key] + '}\nvec3 coat(vec3 p,float r,out float under){ under=.7; return FACE; }\n';
 /** light in dense fur: soft terminator, colour deepening in the shade, a halo along the edge. Pale fur scatters so much that its roots are hardly darker than its tips */
 const LIGHT = /* glsl */`
 vec3 furLight(vec3 alb,vec3 N,vec3 Tn,vec3 wp,float ao,float sh,float gloss){
@@ -163,6 +163,7 @@ const BODY_AT = d => d ? 'attribute vec3 dp,dn; uniform float uSit;\n#define BP 
 const ROOT = `vec4 a,b,c; skin4(si,sw,a,b,c); vec4 h=vec4(breathe(RP,RQ,uHS.z),1.); vec3 r=vec3(dot(a,h),dot(b,h),dot(c,h)),n=normalize(vec3(dot(a.xyz,RQ),dot(b.xyz,RQ),dot(c.xyz,RQ))),cb=normalize(vec3(dot(a.xyz,iC.xyz),dot(b.xyz,iC.xyz),dot(c.xyz,iC.xyz))+1e-6),lg=lagOff(si,sw,RP,r); float rnd=fract(iB.w),kind=floor(iB.w),len=iA.w,ao=clamp(floor(iC.w)/20.,.05,1.),dist=length(cameraPosition-r);`;
 class FurCat extends Cat {
   dress(S, add) {
+    S.uFold = S.uSit;
     const q = this.q, g = this.g, PAINT_ = PAINT(this.key), DP = !!g.body.attributes.dp, BA = BODY_AT(DP), IA = INST_AT(DP); S.uES = { value: V(...this.d.eye.s) }; S.uEU = { value: V(...this.d.eye.u) }; this.uPx = S.uPx = { value: .001 };
     // skin: nose, lids, ears and pads show; elsewhere it is the lit bed of the coat
     const body = add(g.body, shader({ side: THREE.DoubleSide, uniforms: { ...S }, vertexShader: BA + ATT + SKIN + BREATH + PAINT_ + 'centroid varying vec3 vP,vN,vW,vC,vK; centroid varying vec4 vM; centroid varying float vL,vWh; void main(){ vec4 a,b,c; skin4(si,sw,a,b,c); vec4 h=vec4(breathe(BP,BN,uHS.z),1.); vW=vec3(dot(a,h),dot(b,h),dot(c,h)); vN=vec3(dot(a.xyz,BN),dot(b.xyz,BN),dot(c.xyz,BN)); vC=vec3(dot(a.xyz,cb),dot(b.xyz,cb),dot(c.xyz,cb)); vP=position; vM=mk; vL=fl.x; vK=paint(position,vWh); gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }',
