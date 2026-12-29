@@ -12,6 +12,7 @@
     "build:lods": "node tools/lods.js",
     "build:solo": "node tools/build-solo.js",
     "build:site": "node tools/build-site.js",
+    "build:online": "node tools/build-online.js",
     "build:windows": "node tools/build-windows.js"
   },
   "engines": {

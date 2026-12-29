@@ -2,8 +2,7 @@ import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { WebSocketServer } from 'ws';
-import { Room } from './room.js';
+import { serveRooms } from './rooms.js';
 import { lanAddresses } from './lan.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -12,7 +11,7 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 const PUBLIC = { '/shared/': 'shared', '/vendor/three/': 'node_modules/three/build', '/vendor/cannon/': 'node_modules/cannon-es/dist', '/vendor/addons/': 'node_modules/three/examples/jsm', '/client/': 'client', '/': 'client' };
 
 export async function startServer({ port = 0, seed } = {}) {
-  const rooms = new Map(), lan = await lanAddresses();
+  const lan = await lanAddresses();
 
   const server = http.createServer(async (req, res) => {
     let url;
@@ -30,56 +29,13 @@ export async function startServer({ port = 0, seed } = {}) {
     } catch { res.writeHead(404).end('No such file'); }
   });
 
-  const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 16 * 1024, perMessageDeflate: { threshold: 512, zlibDeflateOptions: { level: 3 } } });
-  wss.on('error', () => {}); // о занятом порте сообщает server.listen
-  wss.on('connection', (ws, req) => {
-    let room = null, id = null;
-    const conn = { send: (s) => { if (ws.readyState === 1 && ws.bufferedAmount < 2e6) ws.send(s); } };
-    // хозяин сидит на localhost, а друзьям нужен адрес в сети
-    if (lan.length && /^(localhost|127\.0\.0\.1)(:|$)/.test(req.headers.host || '')) conn.send(JSON.stringify({ t: 'lan', url: `http://${lan[0]}:${server.address().port}` }));
-    ws.isAlive = true;
-    ws.on('pong', () => { ws.isAlive = true; });
-    ws.on('error', () => {});
-    ws.on('message', (raw) => {
-      let m;
-      try { m = JSON.parse(raw); } catch { return; }
-      if (!room) {
-        if (m?.t !== 'join') return;
-        const code = String(m.room || '').toUpperCase().replace(/[^A-ZА-Я0-9]/g, '').slice(0, 8) || newCode();
-        if (!rooms.has(code)) {
-          if (rooms.size >= 50) { conn.send(JSON.stringify({ t: 'full' })); return; }
-          rooms.set(code, new Room(code, { seed }));
-        }
-        const r = rooms.get(code);
-        id = r.join(conn, m.name);
-        if (id) room = r;
-        return;
-      }
-      try { room.msg(id, m); } catch (e) { console.error('Message error', e); }
-    });
-    ws.on('close', () => { room?.leave(id); room = null; });
-  });
-  function newCode() {
-    const A = 'ABCDEFGHKMNPRSTUVWXYZ';
-    let c;
-    do c = Array.from({ length: 4 }, () => A[Math.floor(Math.random() * A.length)]).join(''); while (rooms.has(c));
-    return c;
-  }
+  // хозяин сидит на localhost, а друзьям нужен адрес в сети
+  const hello = (conn, req) => { if (lan.length && /^(localhost|127\.0\.0\.1)(:|$)/.test(req.headers.host || '')) conn.send(JSON.stringify({ t: 'lan', url: `http://${lan[0]}:${server.address().port}` })); };
+  const { rooms, stop } = serveRooms(server, { seed, hello });
 
-  let last = performance.now();
-  const loop = setInterval(() => {
-    const now = performance.now(), dt = (now - last) / 1000;
-    last = now;
-    for (const [code, r] of rooms) {
-      try { r.tick(dt); } catch (e) { console.error('Room error', code, e); }
-      if (!r.conns.size && Date.now() - r.emptyAt > 60_000) { rooms.delete(code); }
-    }
-  }, 1000 / 60);
-  const ping = setInterval(() => wss.clients.forEach((ws) => { if (!ws.isAlive) return ws.terminate(); ws.isAlive = false; ws.ping(); }), 15000);
-
-  await new Promise((ok, no) => { server.once('error', no); server.listen(port, ok); }).catch((e) => { clearInterval(loop); clearInterval(ping); throw e; });
+  await new Promise((ok, no) => { server.once('error', no); server.listen(port, ok); }).catch((e) => { stop(); throw e; });
   return {
     port: server.address().port, rooms, lan,
-    close: () => { clearInterval(loop); clearInterval(ping); wss.clients.forEach((c) => c.terminate()); return new Promise((ok) => server.close(ok)); },
+    close: () => { stop(); return new Promise((ok) => server.close(ok)); },
   };
 }

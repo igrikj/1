@@ -17,7 +17,7 @@ const DELAY = 0.13; // чужих показываем чуть в прошло�
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
 const plural = (n, one, many) => (n === 1 ? one : many);
 
-export async function startApp({ connect, solo = false }) {
+export async function startApp({ connect, solo = false, online = null }) { // online: вторая кнопка, комната с друзьями
   const S = { phase: 'load', id: 0, lobby: null, me: null, i: -1, snaps: [], ents: [], who: null, dead: false, watch: 0, pend: [], seq: 0, body: null, prev: null, off: new THREE.Vector3(), acc: 0, cam: { yaw: 0, pitch: 0.2, d: 3.7 }, shake: 0, lock: false, fin: null, target: -1, lan: '', tk: 0 };
   let net = null, r; const low = !matchMedia('(any-pointer: fine)').matches; // телефон или планшет: картинка легче
   try { r = new THREE.WebGLRenderer({ canvas: $('c'), antialias: false, powerPreference: 'high-performance' }); } catch { $('load').firstChild.textContent = 'Your browser can’t show 3D. Turn on hardware acceleration or open the game in Chrome.'; return; }
@@ -48,7 +48,7 @@ export async function startApp({ connect, solo = false }) {
   function onMsg(m) {
     if (m.t === 'welcome') { S.id = m.id; if (!solo) { try { history.replaceState(null, '', '#' + m.room); } catch { /* в рамке нельзя */ } } }
     if (m.t === 'lan') { S.lan = m.url; lobby(); }
-    if (m.t === 'full') say('The room is full');
+    if (m.t === 'full') { net?.close?.(); net = null; const b = $('join').querySelector('.go'); b.disabled = $('alt').disabled = false; $('jerr').textContent = m.all ? 'All rooms are busy right now. Try again in a few minutes.' : 'This room is full.'; }
     if (m.t === 'lobby') { S.lobby = m; if (m.phase === 'lobby' && S.phase !== 'lobby') toLobby(); lobby(); if (solo && !S.solo1) { S.solo1 = true; net ? net.send({ t: 'start' }) : setTimeout(() => net.send({ t: 'start' })); } }
     if (m.t === 'begin') begin(m);
     if (m.t === 's' && S.phase === 'play') snap(m); else if (m.t === 's' && S.phase === 'final' && S.snaps.length) { S.snaps.push({ at: performance.now() / 1000, e: m.e, p: move(m.p), c: m.c, l: m.l }); if (S.snaps.length > 12) S.snaps.shift(); }
@@ -114,7 +114,7 @@ export async function startApp({ connect, solo = false }) {
   // --- интерфейс
   function say(t) { const e = $('say'); if (S.phase !== 'play') return; e.textContent = t; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); }
   function feed(t) { const d = el('div', t); $('feed').prepend(d); while ($('feed').children.length > 4) $('feed').lastChild.remove(); setTimeout(() => d.remove(), 6000); }
-  const link = () => `${S.lan || location.origin}/#${S.lobby.room}`;
+  const link = () => `${S.lan ? S.lan + '/' : location.origin + location.pathname}#${S.lobby.room}`;
   function lobby() {
     const L = S.lobby; if (!L) return; const host = L.host === S.id, n = L.players.length;
     show('join', false); show('room', true); show('link', !solo); $('link').firstElementChild.textContent = link();
@@ -199,7 +199,15 @@ export async function startApp({ connect, solo = false }) {
     const mx = Math.round((sn * f - cs * s) / l * 100), mz = Math.round((cs * f + sn * s) / l * 100), btn = (has('ShiftLeft', 'ShiftRight') || T.run ? BTN.run : 0) | (jumpQ.v ? BTN.jump : 0) | (has('KeyE') || T.eat ? BTN.eat : 0); jumpQ.v = false; S.dash = btn & BTN.run ? (mx || mz ? 2 : S.dash) : 0; if (S.dash) S.dashAt = S.t; return { s: ++S.seq, mx: mx / 100, mz: mz / 100, run: btn & 1, jump: btn & 2, raw: [S.seq, mx, mz, btn], slow: S.me?.slow || 0 };
   }
 
-  $('join').addEventListener('submit', async (e) => { e.preventDefault(); audio.init(); if (solo) grab(); const name = $('name').value.trim(); try { localStorage.setItem('roach-name', name); } catch { /* нет хранилища */ } const b = $('join').querySelector('button'); b.disabled = true; try { net = await connect(onMsg, onClose); net.send({ t: 'join', name, room: decodeURIComponent(location.hash.slice(1)) }); } catch (x) { b.disabled = false; b.textContent = x.message; } });
+  const both = !!online, hash = () => { try { return decodeURIComponent(location.hash.slice(1)); } catch { return ''; } };
+  const modes = () => { if (!both || net) return; const h = hash(); $('join').querySelector('.go').textContent = h ? 'Join friends' : 'Play'; $('alt').hidden = false; $('alt').textContent = h ? 'Play against bots' : 'Play with friends'; };
+  async function enter(friends) {
+    audio.init(); if (both) solo = !friends; if (solo) grab(); const name = $('name').value.trim(), b = $('join').querySelector('.go'), lock = (v) => { b.disabled = $('alt').disabled = v; };
+    try { localStorage.setItem('roach-name', name); } catch { /* нет хранилища */ }
+    lock(true); $('jerr').textContent = '';
+    try { net = await (both && friends ? online : connect)(onMsg, onClose); net.send({ t: 'join', name, room: hash() }); } catch (x) { net = null; lock(false); $('jerr').textContent = x.message; }
+  }
+  $('join').addEventListener('submit', (e) => { e.preventDefault(); enter(both ? !!hash() : !solo); }); $('alt').onclick = () => enter(!hash()); addEventListener('hashchange', modes);
   $('copy').onclick = async () => { if (T.on && navigator.share) { navigator.share({ title: 'Just Another Roach', url: link() }).catch(() => {}); return; } let ok = true; try { await navigator.clipboard.writeText(link()); } catch { const t = el('textarea', link()); document.body.append(t); t.select(); ok = document.execCommand('copy'); t.remove(); } $('copy').textContent = ok ? 'Copied' : 'Copy the address by hand'; setTimeout(() => { $('copy').textContent = 'Copy link'; }, 1800); };
   $('fm').onclick = () => net.send({ t: 'fakes', n: S.lobby.fakes - 1 }); $('fp').onclick = () => net.send({ t: 'fakes', n: S.lobby.fakes + 1 });
   for (const b of ['go', 'next']) $(b).onclick = () => { grab(); net.send({ t: 'start' }); }; $('back').onclick = () => net.send({ t: 'lobby' });
@@ -323,7 +331,7 @@ export async function startApp({ connect, solo = false }) {
   }
   globalThis.__app = { S, cat, world, fx, post, arm, keys, act, T, crowd, r, get net() { return net; }, cam };
   if (low) touch(true); T.food = -1;
-  toLobby(); show('room', false); if (solo) { $('join').querySelector('button').textContent = 'Play'; } 
+  toLobby(); show('room', false); if (solo) $('join').querySelector('.go').textContent = 'Play'; modes(); 
   // прогрев: один кадр со всем, что бывает на экране, чтобы первый взрыв не дёргал картинку
   const hid = [...fx.bombs, ...fx.marks.slice(0, 1), fx.rings[0]]; for (const q of hid) q.visible = true; crowd.begin(); for (const l of [0, 1, 2]) crowd.add(S.ents[l], l); crowd.end(cam, dir, sun); r.compile(scene, cam); for (const q of hid) q.visible = false; last = performance.now();
   frame();
