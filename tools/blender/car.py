@@ -79,6 +79,7 @@ hinge=V3(.555,0,-.70); DM=M(hinge)@M(r=rot((0,1,0),-64))@M(-hinge); panel('door'
 HM=M((.80,.965,0))@M(r=rot((0,1,0),1.2)@rot((0,0,1),4.0))@M((-.80,-.965,0)); panel('hood',HM,1.1)
 BM=M((-1.42,.955,0))@M(r=rot((0,0,1),-58)@rot((1,0,0),2))@M((1.42,-.955,0)); panel('boot',BM,1.15)
 
+rot4=lambda a,d:M(r=rot(a,d))
 # ================================================================ inside
 def cushion(w,h,d,rows,r=.05,tear=.0,seed=0):
     """pleated upholstery: x depth, y height, z width"""
@@ -157,13 +158,30 @@ for sg in (1,-1):
     P=np.c_[xs,ys,z_*sg]; seg=(xs<-.36)|(xs>.58) if sg<0 else xs<9; i0=0
     for a,b in ([(0,23),(43,60)] if sg<0 else [(0,38),(41,60)]): trim(P[a:b])
     # lamps: the right one still looks at you, the left one hangs out by its wire
-    L=M((1.715,.655,sg*.665),rot((0,0,1),-90)) if sg>0 else M((1.80,.50,sg*.70),rot((0,0,1),-128)@rot((1,0,0),20)); chrome(lathe([(.096,-.03),(.104,-.012),(.108,.004),(.100,.018),(.088,.016)],28),L,.2,col=False); K.put(lathe([(0,-.05),(.05,-.044),(.085,-.01),(.09,.012)],22),L,'paint',tint=(1.1,1.08,1.),col=False)
+    L=M((1.715,.655,sg*.665),rot((0,0,1),-90)) if sg>0 else M((1.80,.50,sg*.70),rot((0,0,1),-128)@rot((1,0,0),20)); chrome(lathe([(.096,-.03),(.104,-.012),(.108,.004),(.100,.018),(.088,.016)],28),L,.2,col=False); K.put(lathe([(.09,.012),(.085,-.01),(.05,-.044),(0,-.05)],22,inside=True),L,'chrome',tint=(1.1,1.08,1.),col=False)
     V,F,uv=lathe([(0,.040),(.035,.037),(.065,.029),(.090,.014)],22); K.put((V,F,uv),L,'grain',chunk='glass',tint=(.95,.97,.92),col=False,deg=80)
     if sg<0: K.put(tube([(1.62,.655,-.665),(1.70,.63,-.67),(1.74,.55,-.69),(1.77,.52,-.70)],.005,5),mat='grain',tint=(.05,.05,.05),col=False)
     chrome(box(.13,.016,.020,.007,(3,1,1)),(DM if sg<0 else M())@M((-.22,.90,sg*.745),rot((0,1,0),2*sg)),.3,col=False)
     for a in (0,1): K.put(lathe([(0,.030),(.026,.024),(.036,.006),(.036,-.01)],14),M((-1.80+.0*a,.62+.075*a,sg*(.56-.02*a)),rot((0,0,1),90)@rot((1,0,0),-sg*28)),'paint',tint=(.62,.05,.03) if not a else (.75,.36,.06),glow=.02,col=False)
 chrome(tube([(.62,1.10,-.72),(.60,1.13,-.80)],.006,6),DM,.3,col=False); chrome(lathe([(0,-.030),(.040,-.022),(.056,-.004),(.058,.006),(0,.006)],20),DM@M((.585,1.15,-.84),rot((0,0,1),90)@rot((1,0,0),25)),.2,col=False)
 for z0,a in ((-.30,28),(.16,-12)): c=M((onx(A([z0]),A([1.075]),.012)[0],1.075,z0)); K.put(tube([(0,0,0),(-.075,.11,math.tan(math.radians(a))*.12),(-.15,.235,math.tan(math.radians(a))*.26)],[.006,.004,.003],5),c,'rust',tint=(.35,.32,.30),col=False)
+# the tail: round lamps in chrome rings, a handle on the lid, a number plate hanging by one screw, two pipes
+def skin(y,z): # from behind, until the skin is met
+    x=-2.25
+    for _ in range(90): x+=float(np.clip(at(D,V3(x,y,z)[None])[0]-.001,-.01,.03))*.8
+    e=.012; p=V3(x,y,z); return p,nrm(A([at(D,(p+e*np.eye(3)[k])[None])[0]-at(D,(p-e*np.eye(3)[k])[None])[0] for k in range(3)]))
+def facing(p,n): return M(p,look(n)@rot((0,0,1),-90))
+for sg in (1,-1):
+    p,n=skin(.70,sg*.615); L=facing(p+n*.004,n); chrome(lathe([(.062,-.01),(.074,.004),(.074,.016),(.064,.024),(.055,.018)],24),L,.25,col=False); K.put(lathe([(0,.050),(.026,.046),(.046,.034),(.056,.014)],22),L,'paint',tint=(.62,.045,.03),glow=.10,col=False); K.put(lathe([(0,.0545),(.014,.0535),(.021,.050)],16),L,'paint',tint=(1.1,.42,.08),glow=.10,col=False)
+    p,n=skin(.575,sg*.60); K.put(lathe([(0,.022),(.020,.018),(.030,.004)],16),facing(p,n),'paint',tint=(1.1,1.05,.95),col=False); chrome(lathe([(.029,.0),(.036,.006),(.034,.012)],16),facing(p,n),.3,col=False)
+p,n=skin(.565,.02); L=facing(p+n*.018,n)@rot4((0,1,0),90)@rot4((0,1,0),13); K.put(box(.44,.006,.105,.003,(6,1,2)),L,'paint','rust',wear=lambda p:np.clip(.30+1.7*(fbm(p*13+3,3)-.5)+.5*ss(.19,.22,np.abs(p[:,0])),0,1),tint=(.86,.80,.64),col=False)
+GL={'A':'0111010001111111000110001','C':'0111110000100001000001111','T':'1111100100001000010000100','0':'0111010011101011100101110','4':'1000110001111110000100001','2':'1111000001011101000011111','P':'1111010001111101000010000','R':'1111010001111101001010001','U':'1000110001100011000101110','9':'0111010001011110000111110'}
+for ci,ch in enumerate('CAT 042'):
+    if ch==' ': continue
+    for q in range(25):
+        if GL[ch][q]=='1': K.put(box(.0092,.004,.0125,.001),L@M((-.165+ci*.055+.0092*(q%5),.004,(-.026+.0125*(q//5)))),'paint',tint=(.05,.05,.06),col=False)
+chrome(tube([(-.075,.0,0),(-.07,.026,0),(0,.034,0),(.07,.026,0),(.075,.0,0)],.0085,7),BM@facing(*skin(.735,0))@rot4((0,1,0),90),.25,col=False)
+for z0 in (-.24,.24): chrome(tube([(-1.80,.315,z0),(-2.02,.305,z0),(-2.13,.300,z0)],.024,10,cap=False),None,.55,col=False); K.put(tube([(-1.80,.315,z0),(-2.02,.305,z0),(-2.125,.300,z0)],.0215,10),None,'grain',tint=(.02,.02,.02),col=False)
 i=K.beam('rod',[(.80,.97,.60),(.78,1.18,.615),(.74,1.40,.635),(.68,1.62,.66),(.60,1.83,.69)],[.0040,.0034,.0028,.0022,.0016],'aerial'); K.put(tube(K.beams[i]['p'],[.0040,.0034,.0028,.0022,.0016],6),np.linalg.inv(CAR),'chrome',tint=CHROME,col=False,node=K.bind(i)); K.put(lathe([(0,.03),(.012,.026),(.018,0)],10),M((.80,.955,.60)),'chrome','rust',wear=.3,tint=CHROME,col=False)
 def wheel(x,z,flat,sg,rim=True):
     v,F,N,uv=scan('old_tyre',1500,ROOT); up=M(r=np.eye(3)) ; q=v*V3(1.05,1.05,1.05); q[:,1]=np.where(q[:,1]<-.315+flat,-.315+flat+(q[:,1]+.315-flat)*.12,q[:,1]); bulge=ss(-.17,-.30+flat,q[:,1]); q[:,2]*=1+.35*bulge*(flat>0)
@@ -172,8 +190,11 @@ def wheel(x,z,flat,sg,rim=True):
 wheel(-WX,.665,.050,1); wheel(-WX,-.665,.062,-1); wheel(WX,-.655,.055,-1)
 K.scan('rusted_wheel_rim_01',M((WX,.315,.60),E(12)),2200,ROOT,sc=.98); K.put(tube([(WX,.315,-.6),(WX,.315,.6)],.030,8),mat='rust',tint=(.5,.42,.36)); K.put(tube([(-WX,.315,-.6),(-WX,.315,.6)],.034,8),mat='rust',tint=(.5,.42,.36))
 K.put(box(.62,.20,.46,.03,(4,2,3)),M((1.18,.60,0)),'rust',tint=(.55,.46,.40)); K.put(box(.40,.16,.12,.02,(3,1,1)),M((1.18,.74,0)),'paint','rust',wear=.6,tint=(.35,.12,.08))   # engine under the bonnet
+q=np.random.default_rng(4); n=420; a_=q.uniform(0,6.28,n); rr=.19*np.sqrt(q.uniform(.15,1,n)); P=np.c_[-1.55+np.cos(a_)*rr*.9,.515+.07*(rr/.19)**2+q.uniform(0,.02,n),.10+np.sin(a_)*rr*1.25]; b_=a_+1.57+q.normal(0,.5,n); l_=q.uniform(.05,.12,n); B_=np.stack([np.cos(b_)*l_,q.normal(0,.014,n),np.sin(b_)*l_],1); s=np.stack([-np.sin(b_),0*b_,np.cos(b_)],1)*.0026; V=np.stack([P-s,P+s,P+B_+s,P+B_-s],1).reshape(-1,3); F=(A([(0,2,1),(0,3,2),(0,1,2),(0,2,3)])[None]+np.arange(n)[:,None,None]*4).reshape(-1,3); K.put((V,F),None,'cloth',tint=np.repeat(A([(1.15,.88,.42)])*q.uniform(.6,1.1,(n,1)),4,0),col=False,chunk='fine',deg=10)
+K.put(lathe([(0,.0),(.20,.0),(.235,.045),(.20,.07),(.12,.035),(0,.030)],22),M((-1.55,.485,.10)),'cloth',tint=(.62,.46,.28),col=False)
 K.pop()
 
+# in the boot: a spare wheel, a small suitcase and a nest of straw somebody has slept in
 # ================================================================ around it
 for i in range(3): K.scan('old_tyre',M((-.55+.03*math.sin(i*4),.085+.150*i,1.72+.03*math.cos(i*3)),E(i*50,90+2*math.sin(i*7),2)),1100,ROOT,tint=(1.,.93,.85),sc=1.0)
 K.scan('old_tyre',M((-1.12,.285,1.50),E(24,-17,0)),1100,ROOT,tint=(.95,.88,.80))
@@ -183,9 +204,9 @@ for i in range(4): K.put(box(.215,.10,.105,.008,(2,1,1)),M((1.18+.02*math.sin(i*
 # fence along the back: grey posts, sagging rails, one end on the ground
 FZ=2.55; fx=np.array([-4.3,-2.75,-1.15,.45,2.05,3.6]); lean=[3,-4,2,-3,5,-8]; tops=[]
 def plank(a,b,w=.10,th=.028,n_=8,sag=0.,tw=0.,**k):
-    a,b=A(a,float),A(b,float); L=np.linalg.norm(b-a); v,F,_=box(L,w,th,.005,(n_,1,1)); u=v[:,0]/L; v=v.copy(); v[:,1]-=sag*(1-(2*u)**2)+.006*np.sin(u*9+L*3); q=np.radians(tw*u*2); y,z=v[:,1].copy(),v[:,2].copy(); v[:,1]=y*np.cos(q)-z*np.sin(q); v[:,2]=y*np.sin(q)+z*np.cos(q); return K.put((v,F),M((a+b)/2,look(b-a)),'wood',**({'tint':(.95,.93,.90),'vary':.12}|k))
+    a,b=A(a,float),A(b,float); L=np.linalg.norm(b-a); v,F,_=box(L,w,th,.005,(n_,1,1)); u=v[:,0]/L; v=v.copy(); v[:,1]-=sag*(1-(2*u)**2)+.006*np.sin(u*9+L*3); q=np.radians(tw*u*2); y,z=v[:,1].copy(),v[:,2].copy(); v[:,1]=y*np.cos(q)-z*np.sin(q); v[:,2]=y*np.sin(q)+z*np.cos(q); return K.put((v,F),M((a+b)/2,look(b-a)),'wood',**({'tint':(1.55,1.50,1.42),'vary':.10}|k))
 for i,x in enumerate(fx):
-    h=1.18+.06*math.sin(i*5); m=M((x,-.12,FZ+.03*math.sin(i*3)),E(4*i,lean[i],lean[(i+2)%6]*.6)); K.push(m); K.put(tube([(0,0,0),(0,.4,.004),(0,.8,-.004),(0,h,0),(0,h+.02,0)],[.062,.058,.056,.054,.040],9),None,'wood',tint=(.80,.78,.75)); tops.append(ap(m,V3(0,h,0)))
+    h=1.18+.06*math.sin(i*5); m=M((x,-.12,FZ+.03*math.sin(i*3)),E(4*i,lean[i],lean[(i+2)%6]*.6)); K.push(m); K.put(tube([(0,0,0),(0,.4,.004),(0,.8,-.004),(0,h,0),(0,h+.02,0)],[.062,.058,.056,.054,.040],9),None,'wood',tint=(1.45,1.40,1.32)); tops.append(ap(m,V3(0,h,0)))
     K.beam('post',[(0,-.28,0),(0,.4,0),(0,.8,0),(0,h,0)],[.060,.058,.056,.054],f'fence{i}'); K.pop()
 for j,(y,skip) in enumerate(((.96,2),(.52,4))):
     for i in range(5):
@@ -195,14 +216,14 @@ for j,(y,skip) in enumerate(((.96,2),(.52,4))):
         plank(a,b,.115,.030,10,.025,3*math.sin(i),col=False); t=np.linspace(0,1,8)[:,None]; P=a+(b-a)*t; P[:,1]-=.025*(1-(2*t[:,0]-1)**2)-.040; K.beam('beam',P,.020,f'rail{j}{i}')
 plank((-1.25,.06,2.25),(.35,.10,2.05),.115,.030,8,0,4); plank((-1.05,.50,2.42),(-.20,.05,1.98),.115,.030,8,0,4)
 # a pole with a nesting box: the high seat of this place
-PX,PZ=-2.55,-1.75; K.put(tube([(PX,-.3,PZ),(PX+.01,.8,PZ),(PX+.03,1.9,PZ+.02),(PX+.04,2.9,PZ+.03)],[.088,.080,.072,.064],14),mat='wood',tint=(.72,.66,.60)); K.beam('post',[(PX,-.4,PZ),(PX,.2,PZ),(PX+.01,.8,PZ),(PX+.02,1.4,PZ+.01),(PX+.03,1.9,PZ+.02),(PX+.035,2.4,PZ+.025),(PX+.04,2.9,PZ+.03)],[.088,.085,.080,.076,.072,.068,.064],'pole')
+PX,PZ=-2.55,-1.75; K.put(tube([(PX,-.3,PZ),(PX+.01,.8,PZ),(PX+.03,1.9,PZ+.02),(PX+.04,2.9,PZ+.03)],[.088,.080,.072,.064],14),mat='wood',tint=(1.30,1.22,1.12)); K.beam('post',[(PX,-.4,PZ),(PX,.2,PZ),(PX+.01,.8,PZ),(PX+.02,1.4,PZ+.01),(PX+.03,1.9,PZ+.02),(PX+.035,2.4,PZ+.025),(PX+.04,2.9,PZ+.03)],[.088,.085,.080,.076,.072,.068,.064],'pole')
 K.push(M((PX+.04,2.62,PZ+.03),E(-52))); K.put(box(.022,.30,.22,.004,(1,3,2)),M((-.09,.16,0)),'wood',tint=(.9,.85,.8)); K.put(box(.022,.30,.22,.004,(1,3,2)),M((.11,.16,0)),'wood',tint=(.9,.85,.8)); 
 for z0 in (-.105,.105): K.put(box(.20,.30,.018,.004,(2,3,1)),M((.01,.16,z0)),'wood',tint=(.85,.8,.74))
 K.put(box(.36,.024,.32,.005,(3,1,3)),M((.03,.335,0),rot((0,0,1),-13)),'wood',tint=(.55,.50,.46)); K.put(lathe([(0,0),(.028,0),(.030,.002)],16),M((.1225,.21,0),rot((0,0,1),-90)),'grain',tint=(.02,.015,.012),col=False); K.put(tube([(.12,.13,0),(.21,.13,0)],.0065,6),mat='wood',col=False); K.pop()
 # crossarm low enough to leap to, with a lantern on it
-AR=[(PX-.62,2.06,PZ-.42),(PX,2.10,PZ+.02),(PX+.66,2.07,PZ+.50)]; K.put(tube(AR,[.034,.036,.032],9),mat='wood',tint=(.70,.64,.58),col=False); K.beam('beam',[AR[0],[PX-.3,2.08,PZ-.2],AR[1],[PX+.33,2.085,PZ+.26],AR[2]],[.030,.033,.035,.033,.030],'arm'); K.scan('Lantern_01',M((PX+.58,1.72,PZ+.44),E(20)),1400,ROOT,col=False); K.put(tube([(PX+.58,2.01,PZ+.44),(PX+.585,2.07,PZ+.44)],.003,4),mat='rust',col=False)
+AR=[(PX-.62,2.06,PZ-.42),(PX,2.10,PZ+.02),(PX+.66,2.07,PZ+.50)]; K.put(tube(AR,[.034,.036,.032],9),mat='wood',tint=(1.25,1.18,1.08),col=False); K.beam('beam',[AR[0],[PX-.3,2.08,PZ-.2],AR[1],[PX+.33,2.085,PZ+.26],AR[2]],[.030,.033,.035,.033,.030],'arm'); K.lantern(M((PX+.58,1.72,PZ+.44),E(20)),ROOT,.35,1400); K.put(tube([(PX+.58,2.01,PZ+.44),(PX+.585,2.07,PZ+.44)],.003,4),mat='rust',col=False)
 # long plank laid up to the boot, the easy way in
-plank((-3.02,.05,-.55),(-1.98,.58,-.25),.20,.034,8,.012,5,tint=(.85,.80,.74))
+plank((-3.02,.05,-.55),(-1.98,.58,-.25),.20,.034,8,.012,5,tint=(1.40,1.32,1.22))
 
 # ================================================================ ivy: grows over the tail and up the roof, following the skin
 C3=np.linalg.inv(CAR); vines=[]
@@ -219,7 +240,7 @@ LP=[];LN=[]
 for v in vines:
     v=A(v); d=np.r_[0,np.cumsum(np.linalg.norm(np.diff(v[:,:3],axis=0),axis=1))]
     for q in np.arange(.06,d[-1],.021): i=min(len(v)-1,int(np.searchsorted(d,q))); LP.append(v[i,:3]+v[i,3:]*R.uniform(.006,.03)+R.normal(0,.020,3)); LN.append(v[i,3:])
-V,F,uv,i,nn=leaves(A(LP),A(LN),.062,R); c=np.array([(.15,.26,.05),(.20,.33,.07),(.10,.19,.05),(.42,.30,.06),(.50,.13,.05)])[R.choice(5,len(LP),p=[.34,.26,.20,.10,.10])]*R.uniform(.75,1.3,(len(LP),1)); K.put((V,F,uv),mat='leather',tint=c[i],N=nn,col=False,chunk='fine',vary=0)   # ivy
+V,F,uv,i,nn=leaves(A(LP),A(LN),.062,R); c=np.array([(.15,.26,.05),(.20,.33,.07),(.10,.19,.05),(.42,.30,.06),(.50,.13,.05)])[R.choice(5,len(LP),p=[.34,.26,.20,.10,.10])]*R.uniform(.75,1.3,(len(LP),1)); K.put((V,F,uv),mat='leather',tint=c[i],N=nn,col=False,chunk='fine',wear=1.)   # ivy
 K.ex['starts']=[[2.9,0.,-.4,-90],[-1.1,0,-2.5,20],[.6,0,-2.6,-10],[3.0,0,1.5,-130]]
 print('parts',len(K.P)); K.light(); K.walk(5.8,3.8)
 K.clay=[(.62,.62,.60),(.40,.17,.07),(.6,.5,.45),(.6,.55,.5),(.42,.36,.30),(.6,.6,.6),(.25,.22,.20),(.6,.6,.6)]

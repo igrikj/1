@@ -49,9 +49,9 @@ def tube(P,r,seg=8,cap=True,shape=None,ph=0.):
         for q,sg in ((0,-1),(n-1,1)):
             c=len(V); ring=V[q*e:q*e+e]; V=np.r_[V,ring,P[q][None]]; uv=np.r_[uv,np.c_[np.cos(a),np.sin(a)]*r[q],[[0,0]]]; j=np.arange(seg)+c; F=np.r_[F,np.c_[j,np.full(seg,c+e),j+1] if sg<0 else np.c_[j,j+1,np.full(seg,c+e)]]
     return V,F,uv
-def lathe(prof,seg=24,a0=0,a1=360):
+def lathe(prof,seg=24,a0=0,a1=360,inside=False):
     """profile (r,y) turned round y, listed so that the outside is on the right hand going up"""
-    p=A(prof,float); n=len(p); a=np.radians(np.linspace(a0,a1,seg+1)); L=np.r_[0,np.cumsum(np.linalg.norm(np.diff(p,axis=0),axis=1))]; V=np.stack([p[:,:1]*np.cos(a),np.broadcast_to(p[:,1:],(n,seg+1)),p[:,:1]*np.sin(a)],-1).reshape(-1,3); uv=np.stack([np.broadcast_to(a*max(p[:,0].max(),.01),(n,seg+1)),np.broadcast_to(L[:,None],(n,seg+1))],-1).reshape(-1,2); i=(np.arange(n-1)[:,None]*(seg+1)+np.arange(seg)).ravel(); e=seg+1; F=np.r_[np.c_[i,i+e,i+1],np.c_[i+1,i+e,i+e+1]]
+    p=A(prof,float); p=p[::-1] if not inside and (p[0,1]>p[-1,1]+1e-9 or p[0,0]==0<p[-1,0] and p[0,1]==p[-1,1]) else p; n=len(p); a=np.radians(np.linspace(a0,a1,seg+1)); L=np.r_[0,np.cumsum(np.linalg.norm(np.diff(p,axis=0),axis=1))]; V=np.stack([p[:,:1]*np.cos(a),np.broadcast_to(p[:,1:],(n,seg+1)),p[:,:1]*np.sin(a)],-1).reshape(-1,3); uv=np.stack([np.broadcast_to(a*max(p[:,0].max(),.01),(n,seg+1)),np.broadcast_to(L[:,None],(n,seg+1))],-1).reshape(-1,2); i=(np.arange(n-1)[:,None]*(seg+1)+np.arange(seg)).ravel(); e=seg+1; F=np.r_[np.c_[i,i+e,i+1],np.c_[i+1,i+e,i+e+1]]
     t=V[F]; ar=np.linalg.norm(np.cross(t[:,1]-t[:,0],t[:,2]-t[:,0]),axis=1); return V,F[ar>1e-10],uv
 def sheet(G,th=0.):
     """grid of points (n,m,3) -> surface, with thickness a closed slab"""
@@ -114,7 +114,7 @@ def scan(name,tris,root,only=None,skip=()):
     c=np.concatenate([a for a,_ in out]); F=np.concatenate([b for _,b in out]); sw=lambda q:np.c_[q[:,0],q[:,2],-q[:,1]]; r=_scan[k]=(sw(c[:,:3]),F,sw(c[:,3:6]),np.c_[c[:,6],1-c[:,7]]); return r
 
 class Kit:
-    def __init__(s,name,layers,tile,seed=1): s.name=name; s.L=layers; s.tile=tile; s.P=[]; s.beams=[]; s.ex={}; s.R=np.random.default_rng(seed); s.at=[np.eye(4)]; s.reg={}; s.turn={'wood'}
+    def __init__(s,name,layers,tile,seed=1): s.name=name; s.L=layers; s.tile=tile; s.P=[]; s.beams=[]; s.ex={}; s.R=np.random.default_rng(seed); s.at=[np.eye(4)]; s.reg={}; s.turn={'wood'}; s.lamps=[]
     # nested frames: everything put while a frame is open moves with it
     def push(s,m): s.at.append(s.at[-1]@m)
     def pop(s): s.at.pop()
@@ -143,6 +143,9 @@ class Kit:
         gl=glow[vi] if own(glow,1) else glow(P) if callable(glow) else np.broadcast_to(A(glow,float),(n,))
         nd=np.full((n,3),-1.) if node is None else node(ap(T,P)); R=T[:3,:3]; Nw=nrm(Nn@np.linalg.inv(R)); s.P.append(dict(V=ap(T,P),F=F if np.linalg.det(R)>0 else F[:,::-1],N=Nw,uv=uvo,tint=tn,a=np.full(n,s.L.index(mat)),b=np.full(n,s.L.index(to or mat)),wear=np.clip(W,0,1),glow=gl,node=nd,col=col,chunk=chunk,ao=np.full(n,float(ao)),look=look_only)); return s.P[-1]
     def scan(s,name,m,tris,root,tint=(1,1,1),only=None,skip=(),col=True,sc=1.,**k): V,F,N,uv=scan(name,tris,root,only,skip); return s.put((V*sc,F,uv),m,name,N=N,tint=tint,col=col,**k)
+    def lantern(s,m,root,k=.6,tris=1300):
+        """a storm lantern that burns: the scan, a warm globe over its dark one, and the light it gives"""
+        s.scan('Lantern_01',m,tris,root,col=False); s.put(lathe([(0,.084),(.034,.086),(.0405,.112),(.0405,.142),(.030,.170),(0,.172)],16),m,'paint',tint=lambda p:V3(1.5,.72,.24)*(.55+.75*np.exp(-((p[:,1]-.118)/.026)**2))[:,None],glow=1.7,col=False); s.lamp(ap(m,V3(0,.125,0)),k,.09,2.6,.19)
     def beam(s,kind,P,r,name='',a=None,b=None,own=True,**k):
         """something a cat walks (beam, rope, rod) or climbs (post)"""
         P=ap(s.at[-1],A(P,float)); r=np.broadcast_to(A(r,float),(len(P),)); s.beams.append(dict(k=kind,p=np.round(P,4).tolist(),r=np.round(r,4).tolist(),n=name,a=a,b=b,**k)); return len(s.beams)-1
@@ -160,6 +163,20 @@ class Kit:
         return {**{k:np.concatenate([p[k] for p in ps]) for k in ('V','N','uv','tint','a','b','wear','glow','node','ao')},'F':np.concatenate(F)}
 
     # ------------------------------------------------------------ light and walkable map
+    def lamp(s,p,k=.2,r=.10,reach=2.4,clear=.17):
+        """a lamp whose light is baked into what stands around it. k: strength, clear: its own cage throws no shadow"""
+        s.lamps.append((ap(s.at[-1],A(p,float)),k,r,reach,clear))
+    def lamplight(s,V,F):
+        c=V[F].mean(1)
+        for q,k,r,reach,clear in s.lamps:
+            d=np.linalg.norm(c-q,axis=1); f=F[(d<reach*1.5)&(d>clear)]; todo=[]
+            for p in s.P:
+                if p['chunk'] in ('far','solid','glass'): continue
+                e=q-p['V']; d=np.linalg.norm(e,axis=1); i=np.flatnonzero((d<reach)&(d>.03)); 
+                if len(i): e=e[i]/d[i][:,None]; nl=(p['N'][i]*e).sum(1); nl=np.where(p['wear'][i]*(p['a'][i]==p['b'][i])>.99,np.abs(nl)*.8+.2,nl*.86+.14); j=nl>.01; todo.append((p,i[j],nl[j]*k/(d[i][j]**2+r*r)*ss(reach,reach*.55,d[i][j])))
+            if not todo: continue
+            P=np.concatenate([p['V'][i]+p['N'][i]*.012 for p,i,_ in todo]); u,inv=np.unique(f,return_inverse=True); W=np.r_[V[u],P]; vis=A(emb.bone_visible(A(W,float,order='C'),A(inv.reshape(-1,3),np.int64,order='C'),A(q,float),A(q+[0,1e-4,0],float)),bool)[len(u):]; o=0
+            for p,i,g in todo: p['glow']=np.array(p['glow']); np.add.at(p['glow'],i,g*vis[o:o+len(i)]); o+=len(i)
     def light(s,ground=None,rays=160,floor=.05,far=None):
         ps=[p for p in s.P if p['chunk'] not in ('glass','far','solid') and not p['look']]; Q=s.merge(ps); V,F=Q['V'],Q['F']
         if ground is not None: g=np.linspace(-14,14,57); X,Z=np.meshgrid(g,g,indexing='ij'); G=sheet(np.stack([X,ground(X,Z),Z],-1)); F=np.r_[F,G[1]+len(V)]; V=np.r_[V,G[0]]
@@ -167,6 +184,7 @@ class Kit:
         for p in s.P:
             if p['chunk'] in ('far','solid'): continue
             o=1-A(emb.ambient_occlusion(A(V,float,order='C'),A(F,np.int64,order='C'),A(p['V']+p['N']*.004,float,order='C'),A(p['N'],float,order='C'),rays)).ravel(); p['ao']=p['ao']*(floor+(1-floor)*np.clip(o*1.04,0,1)**.9)
+        s.lamplight(V,F)
     def walk(s,half,top,ground=None,h=.05,seats=26):
         """which space is solid, where paws can stand: from the finished mesh. half: half size of the square, top: height"""
         from scipy import ndimage as nd
@@ -222,7 +240,7 @@ class Kit:
         def zz(a): b=np.where(a<0,-2*a-1,2*a); assert b.max()<65536,'too far apart'; return b
         for ch in dict.fromkeys(p['chunk'] for p in s.P if p['chunk']!='solid'):
             Q=s.merge([p for p in s.P if p['chunk']==ch]); F=Q['F']; _,first=np.unique(F.ravel(),return_index=True); seen=F.ravel()[np.sort(first)]; mp=np.full(len(Q['V']),-1); mp[seen]=np.arange(len(seen)); F=mp[F]; Q={k:(v[seen] if k!='F' else F) for k,v in Q.items()}; n=len(seen); sc=max(1e-4,np.abs(Q['V']).max()/16000)   # differences between neighbours have to fit into 16 bits
-            q=np.round(Q['V']/sc).astype(int); split(zz(np.diff(q,axis=0,prepend=0)).T); N=np.round(Q['N']*127).astype(np.int8); at(N.T.copy()); us=2048 if np.abs(Q['uv']).max()<7.8 else 16000/np.abs(Q['uv']).max(); u=np.round(Q['uv']*us).astype(int); split(zz(np.diff(u,axis=0,prepend=0)).T); u8=lambda a:np.clip(np.round(a),0,255).astype(np.uint8); at(u8(np.clip(Q['tint'],0,1.6)/1.6*255).T.copy()); at(u8(Q['ao']*255)); at(u8(Q['a'])); at(u8(Q['b'])); at(u8(Q['wear']*255)); at(u8(np.clip(Q['glow'],0,4)/4*255))
+            q=np.round(Q['V']/sc).astype(int); split(zz(np.diff(q,axis=0,prepend=0)).T); N=np.round(Q['N']*127).astype(np.int8); at(N.T.copy()); us=2048 if np.abs(Q['uv']).max()<7.8 else 16000/np.abs(Q['uv']).max(); u=np.round(Q['uv']*us).astype(int); split(zz(np.diff(u,axis=0,prepend=0)).T); u8=lambda a:np.clip(np.round(a),0,255).astype(np.uint8); at(u8(np.clip(Q['tint'],0,1.6)/1.6*255).T.copy()); at(u8(Q['ao']*255)); at(u8(Q['a'])); at(u8(Q['b'])); at(u8(Q['wear']*255)); at(u8(np.sqrt(np.clip(Q['glow'],0,4)/4)*255))
             dyn=bool((Q['node'][:,0]>=0).any())
             if dyn: at(u8(Q['node'][:,0]+1)); at(u8(np.maximum(Q['node'][:,1],0))); at(u8(np.maximum(Q['node'][:,2],0)*255))
             f=F.ravel(); hi=np.maximum.accumulate(np.r_[-1,f])[:-1]+1; r=hi-f; split(r&0xffff); by.append((r>>16).astype(np.uint8).tobytes()); d['chunks'].append(dict(name=ch,n=n,t=len(F),sc=sc,us=us,dyn=dyn)); print(s.name,ch,'verts',n,'tris',len(F),flush=True)

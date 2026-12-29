@@ -13,15 +13,16 @@ def patchy(lo=.5,k=1.,s=1.3,o=11): return lambda p:np.clip((f2(p,s,4,o)-lo)*6*k,
 def tone(c,a=.35,s=.9): return lambda p:V3(*c)*(1-a/2+a*f2(p,s,3,3))[:,None]
 def wall(a,b,y0,y1,col=OCHRE,th=.22,lo=.60,n=None,holes=(),mat='plaster',**k):
     """upright wall from a to b (x,z) with openings (s0,s1,y0,y1) along it"""
-    a,b=A(a,float),A(b,float); L=np.linalg.norm(b-a); xs=sorted({0,L,*[q for h in holes for q in h[:2]]}); ys=sorted({y0,y1,*[q for h in holes for q in h[2:]]}); fr=M((a[0],0,a[1]),rot((0,1,0),-math.degrees(math.atan2(b[1]-a[1],b[0]-a[0]))))
+    a,b=A(a,float),A(b,float); L=np.linalg.norm(b-a); xs=sorted({0,L,*[q for h in holes for q in h[:2]]}); ys=sorted({y0,y1,*[q for h in holes for q in h[2:]]}); fr=M((a[0],0,a[1]),rot((0,1,0),-math.degrees(math.atan2(b[1]-a[1],b[0]-a[0])))); VV=[];FF=[];o=0
     for i in range(len(xs)-1):
         for j in range(len(ys)-1):
             cx,cy=(xs[i]+xs[i+1])/2,(ys[j]+ys[j+1])/2
             if any(h[0]<cx<h[1] and h[2]<cy<h[3] for h in holes): continue
-            w,h_=xs[i+1]-xs[i],ys[j+1]-ys[j]; K.put(box(w,h_,th,.004 if len(xs)>2 else .012,(max(1,int(w/.35)),max(1,int(h_/.35)),1)),fr@M((cx,cy,0)),mat,'brick',wear=patchy(lo),tint=tone(col),**k)
-    return fr
+            w,h_=xs[i+1]-xs[i],ys[j+1]-ys[j]; g=box(w,h_,th,.0004,(max(1,int(w/.30)),max(1,int(h_/.30)),1)); VV.append(g[0]+[cx,cy,0]); FF.append(g[1]+o); o+=len(g[0])
+    K.put((np.concatenate(VV),np.concatenate(FF)),fr,mat,'brick',wear=patchy(lo),tint=tone(col),**k); return fr
+def shade(r,h): return lathe([(.012,h),(r*.35,h*.88),(r*.95,h*.05),(r,0),(r*.97,-.004),(r*.90,h*.02),(r*.32,h*.80),(.010,h*.90)],20)
 # ---------------------------------------------------------------- clay tiles, one by one
-TC=A([(.80,.36,.20),(.74,.31,.17),(.86,.43,.25),(.66,.29,.18),(.90,.52,.33),(.60,.31,.22),(.52,.36,.27)])
+TC=A([(.80,.36,.20),(.74,.31,.17),(.86,.43,.25),(.66,.29,.18),(.90,.52,.33),(.60,.31,.22),(.52,.36,.27)])*1.30
 def tile(up,L=.40,w=.105,t=.011,seg=5):
     """half pipe, narrower at one end; up: cover, else pan. runs down along x"""
     a=np.linspace(math.radians(8),math.radians(172),seg+1); xs=A([0,L]); G=[]
@@ -63,7 +64,9 @@ def ridge(a,b,seed=5,r=.115,L=.40):
     K.put(box(np.linalg.norm(b-a),.10,.16,.03),M((a+b)/2+V3(0,.045,0),B),'clay',chunk='solid')
 def beam(a,b,w,h,mat='wood',tint=(.70,.62,.54),**k): a,b=A(a,float),A(b,float); L=np.linalg.norm(b-a); return K.put(box(L,h,w,.006,(max(1,int(L/.4)),1,1)),M((a+b)/2,look(b-a)),mat,tint=tint,**({'vary':.12}|k))
 def pipe(P,r,mat='metal',tint=(.5,.48,.45),seg=8,**k): return K.put(tube(P,r,seg),None,mat,'rust',wear=k.pop('wear',.35),tint=tint,**k)
-def bulb(p,r=.020): K.put(lathe([(0,-.045),(.013,-.043),(.022,-.030),(.023,-.018),(.014,-.002),(.010,.006)],9),M(p,None,r/.020),'paint',tint=(1.5,.95,.42),glow=2.6,col=False); K.put(lathe([(.0095,.0),(.0105,.004),(.0105,.026),(.004,.032),(0,.032)],8),M(p,None,r/.020),'paint',tint=(.05,.05,.05),col=False)
+def bulb(p,r=.020,k=None):
+    if k is not None or r<.05: K.lamp(p,k or .10,.08,1.5,.10)
+    K.put(lathe([(0,-.045),(.013,-.043),(.022,-.030),(.023,-.018),(.014,-.002),(.010,.006)],9),M(p,None,r/.020),'paint',tint=(1.5,.95,.42),glow=2.6,col=False); K.put(lathe([(.0095,.0),(.0105,.004),(.0105,.026),(.004,.032),(0,.032)],8),M(p,None,r/.020),'paint',tint=(.05,.05,.05),col=False)
 def window(fr,x,y,w,h,z=.11,glow=1.,shut=None,sill=True,col=GREEN,op=(80,95)):
     """window in a wall: frame, bars, warm panes, shutters"""
     K.push(fr@M((x,y,z))); T=dict(mat='paint',to='wood',wear=.25,tint=(.80,.76,.66),col=False)
@@ -116,7 +119,7 @@ for sg in (-1,1): # casements stand open
     q=w/2 if sg<0 else -w/2; K.put((A([(0,-h/2+.03,q-w/2+.03),(0,h/2-.03,q-w/2+.03),(0,h/2-.03,q+w/2-.03),(0,-h/2+.03,q+w/2-.03)]),A([(0,1,2),(0,2,3)]),A([(0,0),(0,1),(1,1),(1,0)])*.2),None,'paint',chunk='glass',tint=(.75,.85,.85),col=False,deg=80); K.pop()
 K.put(box(1.42,.05,dw-.1,.004,(5,1,4)),M((DX-.72,DY+.02,dm)),'wood',tint=(.62,.50,.40)); K.put(box(.06,1.2,dw,.004,(1,4,4)),M((DX-1.42,DY+.5,dm)),'wood',tint=(.50,.42,.35))   # floor and back wall
 K.put(box(.62,.10,.62,.045,(6,1,6)),M((DX-.92,DY+.10,dm+.14),E(8)),'cloth',tint=lambda p:V3(.62,.22,.16)*(1-.35*(np.sin(p[:,0]*60)>.2))[:,None],N=None); K.put(box(.34,.075,.28,.035,(4,1,4)),M((DX-1.05,DY+.18,dm+.26),E(-18,8)),'cloth',tint=(.95,.88,.72)) # cushion
-K.scan('Lantern_01',M((DX-1.20,DY+.045,dm-.36),E(30)),1200,ROOT,glow=.0,col=False); bulb((DX-1.20,DY+.18,dm-.36),.030); K.scan('wooden_crate_02',M((DX-.35,DY+.04,dm-.39),E(90),.55),1100,ROOT)
+K.lantern(M((DX-1.20,DY+.045,dm-.36),E(30)),ROOT,.60,1200); K.scan('wooden_crate_02',M((DX-.35,DY+.04,dm-.39),E(90),.55),1100,ROOT)
 # chimney
 CX,CZ=-3.62,1.25; K.push(M((CX,0,CZ)))
 for i in range(15):
@@ -149,9 +152,18 @@ HX0,HX1,HZ0,HZ1,HT=3.0,4.95,-.72,1.42,2.10
 wall((HX0,HZ0),(HX1,HZ0),BY,HT,ROSE,.16,lo=.60,holes=((.40,1.16,BY,BY+1.42),)); wall((HX0,HZ1),(HX0,HZ0),BY,HT,ROSE,.16,holes=((.75,1.40,BY+.62,BY+1.22),)); wall((HX1,HZ0),(HX1,HZ1),BY,HT,ROSE,.16); wall((HX1,HZ1),(HX0,HZ1),BY,HT,ROSE,.16)
 window(M((HX0,0,HZ1))@M(r=rot((0,1,0),90)),1.075,BY+.92,.62,.58,z=-.06,glow=1.2,col=(.18,.30,.42))
 K.put(box(HX1-HX0+.34,.09,HZ1-HZ0+.34,.012,(8,1,8)),M(((HX0+HX1)/2,HT+.045,(HZ0+HZ1)/2)),'stone','plaster',wear=.2,tint=(.90,.82,.72)); K.put(box(HX1-HX0+.10,.05,HZ1-HZ0+.10,.01,(8,1,8)),M(((HX0+HX1)/2,HT+.11,(HZ0+HZ1)/2)),'floor',tint=(.50,.46,.42))
-K.put(box(.05,1.45,.86,.01,(1,4,3)),M((HX0+.40+.36,BY+.72,HZ0-.36),rot((0,1,0),6)) if False else M((HX0+.36,BY+.71,HZ0-.42),rot((0,1,0),-14)),'paint','wood',wear=lambda p:np.clip(.12+1.8*(f2(p,3,3)-.5)+.4*ss(-.4,-.7,p[:,1]),0,1),tint=(.16,.32,.36))
-K.put((A([(-.38,0,0),(.38,0,0),(.38,1.42,0),(-.38,1.42,0)]),A([(0,1,2),(0,2,3)])[:,::-1]),M((HX0+.78,BY,HZ0+.09)),'paint',tint=lambda p:V3(.95,.50,.20)*(.35+.65*ss(0,1.3,p[:,1]))[:,None],glow=.55)
-pipe([(HX0+.78,BY+1.72,HZ0-.07),(HX0+.78,BY+1.76,HZ0-.17),(HX0+.78,BY+1.70,HZ0-.24)],.009,seg=6,col=False); K.put(lathe([(.012,.05),(.03,.045),(.085,.0),(.09,-.006)],16),M((HX0+.78,BY+1.66,HZ0-.24)),'metal','rust',wear=.3,tint=(.35,.40,.36),col=False); bulb((HX0+.78,BY+1.64,HZ0-.24),.026)
+K.put(box(.045,1.40,.76,.006,(1,4,3)),M((HX0+.40-.72*.39,BY+.715,HZ0-.03-.69*.39),rot((0,1,0),-133.8)),'paint','wood',wear=lambda p:np.clip(.12+1.8*(f2(p,3,3)-.5)+.4*ss(-.4,-.7,p[:,1]),0,1),tint=(.16,.32,.36))
+RM=((HX0+HX1)/2,(HZ0+HZ1)/2)                                             # a small room: rug, shelf, a lamp, the hatch to the stairs, a bowl somebody fills every evening
+K.put(sheet(np.stack(np.meshgrid(np.linspace(HX0+.1,HX1-.1,18),np.linspace(HZ0+.1,HZ1-.1,20),indexing='ij'),-1)[...,[0,0,1]]*[1,0,1]+[0,HT-.02,0],.01)[:2],None,'plaster',tint=CREAM,col=False)
+pipe([(3.78,HT-.02,.30),(3.78,1.78,.30)],.004,seg=4,col=False); K.put(shade(.155,.095),M((3.78,1.69,.30)),'metal','rust',wear=.2,tint=(.20,.34,.30),col=False); bulb((3.78,1.68,.30),.028,2.4)
+K.put(sheet(np.stack([np.stack([np.full(13,x),BY+.012+.004*np.sin(np.linspace(0,9,13)+x*7),np.linspace(-.42,.78,13)],1) for x in np.linspace(3.42,4.16,11)]),.008),None,'cloth',tint=lambda p:np.where((np.sin(p[:,2]*32)>.3)[:,None],V3(.72,.20,.15),np.where((np.sin(p[:,2]*32)<-.6)[:,None],V3(.95,.74,.36),V3(.24,.30,.42))),deg=60)
+K.put(box(.62,.03,.62,.006,(4,1,4)),M((4.45,BY+.02,.95)),'wood',tint=(.62,.50,.40)); K.put(tube([(4.38,BY+.04,.70),(4.38,BY+.06,.70),(4.52,BY+.06,.70),(4.52,BY+.04,.70)],.007,6),None,'metal','rust',wear=.5,col=False)
+for y,L_ in ((BY+.72,1.1),(BY+1.12,1.1)):
+    K.put(box(.24,.028,L_,.004,(2,1,6)),M((HX1-.22,y,.0)),'wood',tint=(.85,.70,.56)); q=np.random.default_rng(int(y*100)); z=-.46
+    while z<.46: r_=q.uniform(.030,.048); h=q.uniform(.09,.19); c=A([(.75,.36,.16),(.30,.42,.24),(.80,.66,.40),(.55,.14,.12),(.30,.36,.46)])[q.integers(5)]; K.put(lathe([(0,0),(r_,0),(r_*1.04,.01),(r_,h*.8),(r_*.7,h*.9),(r_*.75,h),(0,h)],12),M((HX1-.22+q.normal(0,.02),y+.014,z)),'paint',tint=c,col=False); z+=r_*2+q.uniform(.02,.07)
+K.put(lathe([(0,.012),(.062,.010),(.080,.045),(.088,.047),(.082,.0),(0,.0)][::-1],20),M((3.52,BY+.02,-.10)),'paint',tint=(.30,.46,.62),col=False); q=np.random.default_rng(2); V,F,uv,i=many(box(.012,.008,.012,.003),[M((3.52+math.cos(a_)*r_,BY+.040+q.uniform(0,.014),-.10+math.sin(a_)*r_),E(q.uniform(0,360),q.uniform(0,60))) for a_,r_ in zip(q.uniform(0,6.28,60),q.uniform(0,.062,60))]); K.put((V,F),None,'wood',tint=(1.0,.62,.36),col=False,chunk='fine')
+pipe([(HX0+.14,BY+.10,1.18),(HX0+.10,BY+1.25,1.26)],.013,'wood',(.95,.80,.55),6,wear=0,col=False); K.put(lathe([(.035,.16),(.05,.12),(.085,.0),(0,.0)][::-1],10),M((HX0+.145,BY+.0,1.175)),'cloth',tint=(1.05,.85,.48),col=False)
+pipe([(HX0+.78,BY+1.72,HZ0-.07),(HX0+.78,BY+1.76,HZ0-.17),(HX0+.78,BY+1.70,HZ0-.24)],.009,seg=6,col=False); K.put(shade(.09,.056),M((HX0+.78,BY+1.655,HZ0-.24)),'metal','rust',wear=.3,tint=(.35,.40,.36),col=False); bulb((HX0+.78,BY+1.64,HZ0-.24),.026,.60)
 # awning over the side window: a step on the way up
 AW=sheet(np.stack([np.stack([np.full(13,HX0-.08-.62*t),np.full(13,BY+1.36-.26*t-.03*math.sin(t*3)),np.linspace(.02,1.02,13)],1) for t in np.linspace(0,1,8)]),.012); K.put(AW,None,'cloth',tint=lambda p:np.where((np.floor(p[:,2]/.125)%2>0)[:,None],V3(.72,.20,.14),V3(1.05,.95,.80)),deg=60)
 for z in (.05,.99): pipe([(HX0-.08,BY+1.0,z),(HX0-.68,BY+1.09,z)],.009,seg=6,col=False); pipe([(HX0-.70,BY+1.09,z-.0),(HX0-.70,BY+1.10,z+.001)],.012,seg=6,col=False)
@@ -164,12 +176,15 @@ for i,x in enumerate(PGX):
 for j,z in enumerate(PGZ): beam((PGX[0]-.30,PY-.03,z),(PGX[1]+.30,PY-.03,z),.07,.12,tint=(.60,.51,.43),col=False); K.beam('beam',[(PGX[0]-.28,PY-.012,z),(2.,PY-.012,z),(PGX[1]+.28,PY-.012,z)],[.042]*3,f'pb{j}')
 for i,x in enumerate(np.linspace(PGX[0]+.05,PGX[1]-.05,6)): beam((x,PY+.06,PGZ[0]-.25),(x,PY+.065,PGZ[1]+.25),.05,.085,tint=(.64,.55,.47),col=False); K.beam('beam',[(x,PY+.070,PGZ[0]-.24),(x,PY+.070,-3.),(x,PY+.070,PGZ[1]+.24)],[.030]*3,f'pr{i}')
 def vine(P,n,size=.085,seed=1,spread=.10,pal=((.20,.34,.07),(.28,.42,.09),(.14,.25,.06),(.55,.42,.09),(.52,.18,.07)),p=(.32,.26,.18,.14,.10),shape=IVY,mat='leaf'):
-    q=np.random.default_rng(seed); P=A(P,float); d=np.r_[0,np.cumsum(np.linalg.norm(np.diff(P,axis=0),axis=1))]; s=q.uniform(.0,d[-1],n); C=np.stack([np.interp(s,d,P[:,k]) for k in range(3)],1)+q.normal(0,spread,(n,3))*V3(1,.8,1); N=nrm(q.normal(0,1,(n,3))+V3(0,.9,0)); V,F,uv,i,nn=leaves(C,N,size,q,shape); c=A(pal)[q.choice(len(pal),n,p=p)]*q.uniform(.75,1.3,(n,1)); K.put((V,F,uv),None,mat,tint=c[i],N=nn,col=False,chunk='fine')
+    q=np.random.default_rng(seed); P=A(P,float); d=np.r_[0,np.cumsum(np.linalg.norm(np.diff(P,axis=0),axis=1))]; s=q.uniform(.0,d[-1],n); C=np.stack([np.interp(s,d,P[:,k]) for k in range(3)],1)+q.normal(0,spread,(n,3))*V3(1,.8,1); N=nrm(q.normal(0,1,(n,3))+V3(0,.9,0)); V,F,uv,i,nn=leaves(C,N,size,q,shape); c=A(pal)[q.choice(len(pal),n,p=p)]*q.uniform(.75,1.3,(n,1)); K.put((V,F,uv),None,mat,tint=c[i],N=nn,col=False,chunk='fine',wear=1.)
 def stem(P,r0=.018,r1=.005,**k): K.put(tube(P,np.linspace(r0,r1,len(P)),6),None,'wood',tint=(.42,.34,.27),col=False,**k)
 t=np.linspace(0,1,14); tw=lambda c,h0,h1,r_=.075,w=2.2:np.c_[c[0]+np.cos(t*w*6.28)*r_,h0+(h1-h0)*t,c[1]+np.sin(t*w*6.28)*r_]
 P1=tw((PGX[0],PGZ[0]),BY+.10,PY+.1); stem(P1,.022,.012); P2=np.r_[P1[-1:],[(1.35,PY+.13,-3.8),(1.8,PY+.13,-3.5),(2.3,PY+.12,-3.6),(2.9,PY+.12,-3.2)]]; stem(P2,.012,.005); P3=np.r_[P1[-1:],[(1.2,PY+.13,-3.4),(1.15,PY+.13,-2.8),(1.6,PY+.13,-2.3),(1.9,PY+.12,-1.9)]]; stem(P3,.012,.005)
-vine(P1,90,.07,1,.05); vine(P2,330,.085,2,.15); vine(P3,330,.085,3,.15); vine([(1.1,PY+.1,-3.9),(2.2,PY+.1,-2.9),(2.4,PY+.1,-2.2)],260,.08,4,.24)
-for x,z,l in ((1.45,-3.05,.55),(2.05,-3.55,.42),(1.75,-2.15,.48),(2.6,-3.3,.35),(1.25,-1.9,.5)): Pv=[(x,PY+.05,z),(x+.02,PY-l*.5,z+.03),(x-.02,PY-l,z)]; stem(Pv,.005,.002); vine(Pv,int(l*70),.065,int(l*100),.035)
+vine(P1,150,.062,1,.045)
+for j,Pq in enumerate((P2,P3,[(1.75,PY+.13,-3.5),(2.0,PY+.14,-3.0),(1.8,PY+.13,-2.5),(2.3,PY+.12,-2.1)],[(1.15,PY+.13,-3.1),(1.6,PY+.14,-2.9),(2.2,PY+.13,-2.7),(2.75,PY+.12,-2.75)],[(1.1,PY+.12,-4.0),(1.9,PY+.13,-4.05),(2.8,PY+.12,-3.9)],[(.98,PY+.12,-3.9),(.95,PY+.13,-3.0),(1.0,PY+.12,-2.0)])):
+    if j>1: stem(Pq,.009,.004)
+    vine(Pq,520 if j<2 else 420,.072,20+j,.085)
+for x,z,l in ((1.45,-3.05,.55),(2.05,-3.55,.42),(1.75,-2.15,.48),(2.6,-3.3,.35),(1.25,-1.9,.5),(.98,-2.6,.6),(1.0,-3.4,.42),(1.6,-4.1,.5),(2.3,-4.08,.38),(2.35,-2.05,.4)): Pv=[(x,PY+.05,z),(x+.02,PY-l*.5,z+.03),(x-.02,PY-l,z)]; stem(Pv,.005,.002); vine(Pv,int(l*110),.058,int(l*100),.030)
 def grapes(c): q=np.random.default_rng(int(c[0]*100)); n=26; h=q.uniform(0,1,n); P=np.c_[q.normal(0,.022,n)*(1.2-h),-h*.13,q.normal(0,.022,n)*(1.2-h)]+A(c); V,F,uv=lathe([(0,-1),(.7,-.7),(1,0),(.7,.7),(0,1)],7); V,F,uv,i=many((V,F,uv),[M(p,None,.0135) for p in P]); K.put((V,F),None,'leaf',tint=(A([.16,.05,.16])*q.uniform(.6,1.5,(n,1)))[i],col=False,deg=80,chunk='fine')
 for c in ((1.55,PY-.06,-3.35),(2.15,PY-.05,-3.0),(1.35,PY-.05,-2.55),(1.95,PY-.05,-2.45),(2.45,PY-.06,-3.55)): grapes(c)
 # table, two chairs, coffee; a book left open
@@ -267,7 +282,7 @@ def hang(s0,s1,h,tint,cut=None,seed=0,fold=.035,nx=15,ny=15):
     if cut: keep=[(b_,a_) for b_ in range(ny-1) for a_ in range(nx-1) if cut((u[a_]+u[a_+1])/2,(v[b_]+v[b_+1])/2)]
     V,F,uv=sheet(G,.004) if not cut else sheet(G)
     if cut: k_=set(keep); f=[]; [f.extend([(b_*nx+a_,(b_+1)*nx+a_,b_*nx+a_+1),(b_*nx+a_+1,(b_+1)*nx+a_,(b_+1)*nx+a_+1)]) for b_,a_ in keep]; f=A(f); m=len(V); N=vnormals(V,f); V=np.r_[V+N*.0015,V-N*.0015]; F=np.r_[f,f[:,::-1]+m]; uv=np.r_[uv,uv]
-    K.put((V,F,uv),None,'cloth',tint=tint,col=False,node=K.bind(i),deg=80)
+    K.put((V,F,uv),None,'cloth',tint=tint,col=False,node=K.bind(i),deg=80,wear=1.)
     for x in (.04,.96) if s1-s0<.6 else (.03,.35,.67,.97): c=on(s0+(s1-s0)*x); K.put(box(.010,.055,.016,.003),M(c+V3(0,-.012,0)),'wood',tint=(1.1,.95,.72),col=False,node=K.bind(i))
 stripe=lambda a_,b_,k:lambda p:np.where((np.sin(p[:,2]*k)>.1)[:,None],V3(*a_),V3(*b_))
 shirt=lambda x,y:(y<.32) or .20<x<.80; pants=lambda x,y:(y<.30) or x<.44 or x>.56
@@ -314,8 +329,9 @@ K.put(sheet(np.stack(np.meshgrid(np.linspace(-150,150,9),np.linspace(-150,150,9)
 q=np.random.default_rng(3)
 for z in (-2.5,1.8,5.5,-7): bulb((-.15,-5.4+q.normal(0,.2),z),.09)                                                        # street lamps deep below
 
+K.ex['smoke']=[[CX-.15,3.16,CZ,.9],[-8.5,1.2,-9.,1.8],[10.5,.6,9.5,1.8]]
 K.ex['starts']=[[2.6,.32,-1.25,-150],[1.75,.32,-.55,160],[-2.0,1.5,1.4,90],[1.5,1.8,3.4,200]]
 K.ex['ghosts']=[[3.35,CY(4.55)-.10+.295+1.05+.14,4.55,1.4],[XR,YR+.12,-2.6,1.57],[XR,YR+.12,.2,1.57],[DX-.4,DT+.60,dm,0.],[BX0+.10,BY+.395,-1.7,1.57],[BX1-.10,BY+.395,-2.6,1.57],[CX,2.78,CZ+.20,.3]]
-print('parts',len(K.P),flush=True); K.light(rays=128); K.walk(6.5,5.2,ground=lambda X,Z:np.full(X.shape,-9.),seats=24)
+print('parts',len(K.P),flush=True); K.light(rays=128); ci=K.L.index('clay'); [p.update(ao=p['ao']**.62) for p in K.P if len(p['a']) and p['a'][0]==ci]; K.walk(6.5,5.2,ground=lambda X,Z:np.full(X.shape,-9.),seats=24)
 K.clay=[(.62,.50,.40),(.50,.28,.20),(.55,.45,.40),(.55,.56,.56),(.45,.36,.28),(.62,.60,.55),(.40,.17,.07),(.62,.62,.60),(.55,.28,.18),(.4,.36,.32),(.62,.60,.58),(.6,.6,.6),(.55,.52,.48),(.6,.6,.6)]
 K.save(OUT)
