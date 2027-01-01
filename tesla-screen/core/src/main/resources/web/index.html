@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Экран телефона</title>
+<style>
+  :root { --bg:#0b0d0f; --panel:#15191d; --line:#272d33; --text:#e9edf0; --muted:#94a0aa; --accent:#3fb68b; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  [hidden] { display:none !important; }
+  html, body { height:100%; margin:0; background:var(--bg); color:var(--text);
+    font:20px/1.4 system-ui,sans-serif; overflow:hidden; user-select:none; -webkit-user-select:none; }
+  button { font:inherit; color:inherit; background:none; border:0; cursor:pointer; }
+  button:focus-visible, input:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+
+  #main { display:flex; height:100%; }
+  #bar { width:92px; flex:none; display:flex; flex-direction:column; align-items:center; gap:10px;
+    padding:14px 0; background:var(--panel); border-right:1px solid var(--line); }
+  #bar button { width:68px; height:68px; border-radius:16px; display:grid; place-items:center; padding:0; }
+  #bar button:active, .app:active { background:var(--line); }
+  #bar svg { width:32px; height:32px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  #bar img { width:52px; height:52px; border-radius:12px; }
+  #bar .current { background:var(--line); box-shadow:inset 3px 0 var(--accent); }
+  #quick { display:flex; flex-direction:column; gap:10px; flex:1; min-height:0; overflow:hidden; }
+
+  #stage { position:relative; flex:1; min-width:0; }
+  #screen { position:absolute; inset:0; margin:auto; max-width:100%; max-height:100%; touch-action:none; display:block; }
+  .cover { position:absolute; inset:0; background:var(--bg); display:flex; flex-direction:column;
+    align-items:center; justify-content:center; text-align:center; gap:14px; padding:32px; }
+  .cover h1 { font-size:30px; font-weight:600; margin:0; text-wrap:balance; }
+  .cover p { margin:0; color:var(--muted); max-width:34em; }
+  .action { background:var(--accent); color:#06130e; font-weight:600; padding:14px 30px; border-radius:14px; min-height:60px; }
+
+  #apps { display:block; overflow:auto; }
+  #grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(132px,1fr)); gap:10px; }
+  .app { display:flex; flex-direction:column; align-items:center; gap:8px; padding:14px 6px; border-radius:16px; min-width:0; }
+  .app img { width:68px; height:68px; border-radius:16px; }
+  .app span { font-size:16px; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .app.parked-only { opacity:.38; }
+  #apps p { margin:0 0 18px; text-align:left; }
+
+  #pin { font:600 44px/1 ui-monospace,monospace; letter-spacing:.25em; width:7.4em; text-align:center;
+    color:var(--text); background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:18px 0 18px .25em; }
+  #pair form { display:flex; flex-direction:column; align-items:center; gap:18px; }
+  #pairError { color:#f0a35e; min-height:1.4em; }
+</style>
+</head>
+<body>
+<div id="main">
+  <nav id="bar" aria-label="Управление">
+    <button id="home" aria-label="Все приложения"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg></button>
+    <button id="back" aria-label="Назад"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div id="quick"></div>
+    <button id="mirror" aria-label="Экран телефона"><svg viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></svg></button>
+    <button id="full" aria-label="На весь экран"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+  </nav>
+  <main id="stage">
+    <canvas id="screen"></canvas>
+    <section id="parked" class="cover" hidden>
+      <h1>Это приложение доступно на стоянке</h1>
+      <p>В движении работают навигация и музыка. Видео, игры и браузер откроются, когда машина постоит полторы минуты.</p>
+      <button id="toNav" class="action">Открыть навигатор</button>
+    </section>
+    <section id="apps" class="cover" hidden><p id="appsNote"></p><div id="grid"></div></section>
+    <section id="status" class="cover"><h1 id="statusTitle">Подключаюсь к телефону…</h1><p id="statusText"></p></section>
+    <section id="pair" class="cover" hidden>
+      <form>
+        <h1>Введите код с телефона</h1>
+        <p>Он показан в приложении «Экран в машине». Это нужно один раз.</p>
+        <input id="pin" inputmode="numeric" maxlength="6" autocomplete="off" aria-label="Код с телефона">
+        <div id="pairError" role="alert"></div>
+        <button class="action">Подключить</button>
+      </form>
+    </section>
+  </main>
+</div>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const canvas = $("screen"), ctx = canvas.getContext("2d", { alpha: false, desynchronized: true });
+let ws = null, decoder = null, codec = "", waitKey = true, retry = 0, apps = [], state = {};
+window.stats = { frames: 0, dropped: 0 };
+
+function show(id, on) { $(id).hidden = !on; }
+function status(title, text) { $("statusTitle").textContent = title; $("statusText").textContent = text || ""; show("status", true); }
+function send(message) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(message)); }
+
+// ---------- connection ----------
+async function connect() {
+  if (!("VideoDecoder" in window)) {
+    status("Браузер не может показать видео", window.isSecureContext
+      ? "Обновите программное обеспечение машины." : "Откройте адрес, начиная с https://");
+    return;
+  }
+  try {
+    const me = await fetch("/me", { cache: "no-store" });
+    if (me.status === 401) { show("status", false); show("pair", true); $("pin").focus(); return; }
+  } catch (e) { return again(); }
+  ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
+  ws.binaryType = "arraybuffer";
+  ws.onopen = () => { retry = 0; waitKey = true; sendSize(); status("Запускаю экран…"); };
+  ws.onmessage = e => typeof e.data === "string" ? onText(JSON.parse(e.data)) : onVideo(e.data);
+  ws.onclose = again;
+}
+function again() {
+  ws = null;
+  status("Нет связи с телефоном", "Проверьте, что на телефоне включена раздача и нажат «Старт». Подключусь сам.");
+  setTimeout(connect, Math.min(5000, 500 * 2 ** retry++));
+}
+$("pair").querySelector("form").onsubmit = async e => {
+  e.preventDefault();
+  let ok = false;
+  try { ok = (await fetch("/pair", { method: "POST", body: $("pin").value.trim() || "-" })).ok; } catch (_) {}
+  $("pin").value = "";
+  $("pairError").textContent = ok ? "" : "Код не подошёл. Посмотрите текущий код на телефоне; после пяти ошибок нужна минута паузы.";
+  if (ok) { show("pair", false); connect(); } else $("pin").focus();
+};
+
+// ---------- messages ----------
+function onText(m) {
+  if (m.t === "apps") { apps = m.list; drawApps(); }
+  if (m.t === "state") { state = m; drawState(); }
+  if (m.t === "error") status(m.title, m.text);
+}
+function drawState() {
+  show("parked", !!state.blocked);
+  show("mirror", !!state.canMirror);
+  $("mirror").classList.toggle("current", state.mode === "mirror");
+  $("appsNote").textContent = state.parked ? "" : "Машина едет: приложения без навигации и музыки станут доступны на стоянке.";
+  for (const b of document.querySelectorAll("[data-app]")) {
+    b.classList.toggle("current", b.parentNode.id === "quick" && state.mode !== "mirror" && state.app === b.dataset.app);
+    b.classList.toggle("parked-only", !state.parked && b.dataset.driving !== "true");
+  }
+}
+function appButton(app, label) {
+  const b = document.createElement("button");
+  b.dataset.app = app.id; b.dataset.driving = app.driving; b.setAttribute("aria-label", app.name);
+  const img = new Image(); img.src = "/icon/" + encodeURIComponent(app.id); img.alt = ""; b.append(img);
+  if (label) { b.className = "app"; const s = document.createElement("span"); s.textContent = app.name; b.append(s); }
+  b.onclick = () => { show("apps", false); send({ t: "launch", id: app.id }); };
+  return b;
+}
+function drawApps() {
+  $("quick").replaceChildren(...apps.filter(a => a.quick).slice(0, 6).map(a => appButton(a, false)));
+  $("grid").replaceChildren(...apps.map(a => appButton(a, true)));
+  drawState();
+}
+$("home").onclick = () => show("apps", $("apps").hidden);
+$("back").onclick = () => { if (!$("apps").hidden) show("apps", false); else send({ t: "back" }); };
+$("mirror").onclick = () => { show("apps", false); send({ t: "mode", mirror: state.mode !== "mirror" }); };
+$("toNav").onclick = () => send({ t: "navigator" });
+$("full").onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {});
+
+// ---------- video ----------
+// Packet: 1 byte of flags (1 key frame, 2 replay of an old frame), 8 bytes time in microseconds, then one H.264 access unit in Annex B form.
+function onVideo(buffer) {
+  const view = new DataView(buffer), flags = view.getUint8(0), key = (flags & 1) === 1, data = new Uint8Array(buffer, 9);
+  if (key) {
+    const found = codecOf(data);
+    if (found && (found !== codec || !decoder || decoder.state !== "configured")) openDecoder(found);
+    waitKey = false;
+  }
+  if (waitKey || !decoder || decoder.state !== "configured") return;
+  if (!key && !(flags & 2) && decoder.decodeQueueSize > 10) { // behind: skip to a fresh picture instead of lagging
+    waitKey = true; stats.dropped++; send({ t: "key" }); return;
+  }
+  decoder.decode(new EncodedVideoChunk({ type: key ? "key" : "delta", timestamp: Number(view.getBigUint64(1)), data }));
+}
+function codecOf(d) {
+  for (let i = 0; i + 6 < d.length && i < 4096; i++)
+    if (!d[i] && !d[i + 1] && d[i + 2] === 1 && (d[i + 3] & 31) === 7)
+      return "avc1." + [d[i + 4], d[i + 5], d[i + 6]].map(x => x.toString(16).padStart(2, "0")).join("");
+  return "";
+}
+function openDecoder(name) {
+  if (decoder && decoder.state !== "closed") decoder.close();
+  codec = name;
+  decoder = new VideoDecoder({ output: draw, error: e => { console.warn(e); waitKey = true; setTimeout(() => send({ t: "replay" }), 500); } });
+  decoder.configure({ codec: name, optimizeForLatency: true });
+}
+let next = null;
+function draw(frame) { if (next) next.close(); else requestAnimationFrame(paint); next = frame; }
+function paint() {
+  const f = next; next = null;
+  if (canvas.width !== f.displayWidth || canvas.height !== f.displayHeight) { canvas.width = f.displayWidth; canvas.height = f.displayHeight; }
+  ctx.drawImage(f, 0, 0); f.close();
+  if (stats.frames++ === 0 || !$("status").hidden) show("status", false);
+}
+
+// ---------- size ----------
+function sendSize() {
+  const r = $("stage").getBoundingClientRect(), scale = window.devicePixelRatio || 1;
+  send({ t: "size", w: Math.round(r.width * scale), h: Math.round(r.height * scale) });
+}
+let sizeTimer;
+new ResizeObserver(() => { clearTimeout(sizeTimer); sizeTimer = setTimeout(sendSize, 400); }).observe($("stage"));
+
+// ---------- touch ----------
+const moves = new Map(); let moveTimer = 0;
+function point(e) {
+  const r = canvas.getBoundingClientRect(), clamp = v => Math.min(1, Math.max(0, v));
+  return { id: e.pointerId, x: clamp((e.clientX - r.left) / r.width), y: clamp((e.clientY - r.top) / r.height) };
+}
+function flushMoves() { moveTimer = 0; for (const p of moves.values()) send({ t: "move", ...p }); moves.clear(); }
+canvas.onpointerdown = e => { e.preventDefault(); canvas.setPointerCapture(e.pointerId); send({ t: "down", ...point(e) }); };
+canvas.onpointermove = e => {
+  if (!canvas.hasPointerCapture(e.pointerId)) return;
+  moves.set(e.pointerId, point(e));
+  if (!moveTimer) moveTimer = requestAnimationFrame(flushMoves);
+};
+canvas.onpointerup = canvas.onpointercancel = e => { flushMoves(); send({ t: "up", id: e.pointerId }); };
+document.oncontextmenu = e => e.preventDefault();
+
+connect();
+</script>
+</body>
+</html>
