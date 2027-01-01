@@ -27,7 +27,7 @@ class Encoder(
     val surface: Surface
 
     init {
-        codec.setCallback(object : MediaCodec.Callback() {
+        val callback = object : MediaCodec.Callback() {
             override fun onInputBufferAvailable(codec: MediaCodec, index: Int) = Unit
             override fun onOutputFormatChanged(codec: MediaCodec, format: MediaFormat) = Unit
 
@@ -51,7 +51,7 @@ class Encoder(
                 Log.e("CarEncoder", "encoder failed", e)
                 if (!released) onFailure()
             }
-        }, Handler(thread.looper))
+        }
 
         val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height).apply {
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
@@ -65,6 +65,7 @@ class Encoder(
             setInteger(MediaFormat.KEY_PRIORITY, 0)
         }
         try {
+            codec.setCallback(callback, Handler(thread.looper))
             codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
             surface = codec.createInputSurface()
             codec.start()

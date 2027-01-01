@@ -85,15 +85,25 @@ class CarService : Service(), CarBackend {
             stopSelf()
             return START_NOT_STICKY
         }
-        var types = ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
-        if (Build.VERSION.SDK_INT >= 34) types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-        startForeground(1, notification(), types)
+        goForeground()
         if (!running) {
             running = true
             report("Запускаю…")
             commands.execute(::startSession)
         }
         return START_NOT_STICKY
+    }
+
+    private fun goForeground() {
+        val location = ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+        if (Build.VERSION.SDK_INT < 34) return startForeground(1, notification(), location)
+        val special = ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+        try {
+            startForeground(1, notification(), special or location)
+        } catch (e: SecurityException) {
+            Log.w(TAG, "no access to the location: the car counts as driving", e)
+            startForeground(1, notification(), special)
+        }
     }
 
     private fun startSession() {
@@ -223,6 +233,7 @@ class CarService : Service(), CarBackend {
 
     /** Replaces the encoder. The display and the apps on it stay, unless [newDisplay]. */
     private fun rebuild(newDisplay: Boolean = false) {
+        control.removeCallbacks(retryPicture)
         val shell = shell ?: return
         if (pageWidth == 0 || stopping || covered()) return
         val (width, height) = if (mirror) phoneSize() else pageWidth to pageHeight
@@ -234,7 +245,7 @@ class CarService : Service(), CarBackend {
         var fresh: Encoder? = null
         try {
             server?.clearVideo()
-            fresh = Encoder(w, h, if (settings.smooth) 60 else 30, onFrame = ::onFrame, onFailure = { control.post { rebuild() } })
+            fresh = Encoder(w, h, if (settings.smooth) 60 else 30, onFrame = ::onFrame, onFailure = { control.post { pictureFailed("кодер видео остановился") } })
             if (newDisplay || displayId == NO_DISPLAY) {
                 displayId = shell.open(fresh.surface, w, h, dpi, mirror)
                 encoder = fresh
@@ -248,22 +259,46 @@ class CarService : Service(), CarBackend {
             old?.release()
         } catch (e: Exception) {
             Log.e(TAG, "no picture", e)
-            fresh?.release()
             old?.release()
             encoder = null
-            displayId = NO_DISPLAY
-            sendError("Не удалось создать экран", e.message ?: e.javaClass.simpleName)
+            if (fresh != null) { // the encoder is fine, so it is the display that failed
+                fresh.release()
+                displayId = NO_DISPLAY
+            }
+            pictureFailed(e.message?.trim().orEmpty().ifEmpty { e.javaClass.simpleName })
         }
         sendState()
     }
 
+    private val retryPicture = Runnable { rebuild() }
+
+    @Volatile
+    private var failures = 0
+
+    /** The system can take the encoder away for a moment, for example for a video call, so it is tried again. */
+    private fun pictureFailed(reason: String) {
+        encoder?.release()
+        encoder = null
+        if (stopping || server?.clientCount == 0) return
+        control.removeCallbacks(retryPicture)
+        if (failures < PICTURE_RETRIES) {
+            failures++
+            control.postDelayed(retryPicture, failures * 1000L)
+        } else {
+            failures = 0
+            sendError("Не удалось создать экран", "$reason. Обновите страницу, чтобы попробовать ещё раз.")
+        }
+    }
+
     private fun onFrame(data: ByteArray, key: Boolean, ptsUs: Long) {
+        failures = 0
         server?.broadcastVideo(data, key, ptsUs)
     }
 
     private val releasePicture = Runnable { pausePicture() }
 
     private fun pausePicture() {
+        control.removeCallbacks(retryPicture)
         val old = encoder ?: return
         encoder = null
         runCatching { shell?.update(null, 0, 0, 0) }
@@ -472,6 +507,7 @@ class CarService : Service(), CarBackend {
         private const val MAX_PIXELS = 1920.0 * 1200
         private const val SMALLEST_WIDTH_DP = 620
         private const val ADDRESS_WAIT_MS = 30_000L
+        private const val PICTURE_RETRIES = 4
         private const val SHELL_ATTEMPTS = 3
         private const val SHELL_RETRY_MS = 35_000L
         private const val RULE_CHECK_MS = 1_500L
