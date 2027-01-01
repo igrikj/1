@@ -102,7 +102,7 @@ class CarService : Service(), CarBackend {
             val certificate = Certificates(this).get(setup)
             apps = Apps(this)
             startService(Intent(this, AddressVpn::class.java))
-            val until = SystemClock.elapsedRealtime() + 5_000
+            val until = SystemClock.elapsedRealtime() + ADDRESS_WAIT_MS
             while (!AddressVpn.ready) {
                 check(SystemClock.elapsedRealtime() < until) { "система не выдала адрес: разрешите подключение VPN" }
                 Thread.sleep(50)
@@ -115,7 +115,7 @@ class CarService : Service(), CarBackend {
             wakeLock.acquire(MAX_SESSION_MS)
             Handler(Looper.getMainLooper()).post {
                 if (stopping) return@post
-                shellClient.bind()
+                bindShell.run()
                 watchSpeed()
                 getSystemService(DisplayManager::class.java).registerDisplayListener(rotation, control)
             }
@@ -298,6 +298,22 @@ class CarService : Service(), CarBackend {
         }
     }
 
+    /** Shizuku gives up on a slow start without telling the app, so the request is repeated. Main thread. */
+    private val bindShell = object : Runnable {
+        private var attempts = 0
+
+        override fun run() {
+            if (stopping || shell != null) return
+            if (attempts++ == SHELL_ATTEMPTS) return sendError("Shizuku не отвечает", "Перезапустите Shizuku на телефоне, затем нажмите «Стоп» и «Старт».")
+            try {
+                shellClient.bind()
+            } catch (e: Exception) {
+                Log.w(TAG, "bind failed", e)
+            }
+            Handler(Looper.getMainLooper()).postDelayed(this, SHELL_RETRY_MS)
+        }
+    }
+
     private fun onShellLost() {
         shell = null
         displayId = NO_DISPLAY
@@ -455,6 +471,9 @@ class CarService : Service(), CarBackend {
         private const val PORT = 8443
         private const val MAX_PIXELS = 1920.0 * 1200
         private const val SMALLEST_WIDTH_DP = 620
+        private const val ADDRESS_WAIT_MS = 30_000L
+        private const val SHELL_ATTEMPTS = 3
+        private const val SHELL_RETRY_MS = 35_000L
         private const val RULE_CHECK_MS = 1_500L
         private const val KEEP_PICTURE_MS = 20_000L
         private const val MAX_SESSION_MS = 12 * 60 * 60 * 1000L

@@ -72,6 +72,7 @@ class MainActivity : Activity() {
         switch(column, "60 кадров в секунду", settings.smooth) { settings.smooth = it }
         switch(column, "Запасной способ адреса (если страница не открывается)", settings.singleTunnel) { settings.singleTunnel = it }
         setContentView(ScrollView(this).apply { addView(column) })
+        draw()
     }
 
     override fun onResume() {

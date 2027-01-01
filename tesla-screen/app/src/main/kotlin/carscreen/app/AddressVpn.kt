@@ -14,6 +14,7 @@ class AddressVpn : VpnService() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
+            closeTunnels()
             stopSelf()
             return START_NOT_STICKY
         }
@@ -26,6 +27,7 @@ class AddressVpn : VpnService() {
                 ready = true
             } catch (e: Exception) {
                 Log.e("CarAddress", "no address", e)
+                closeTunnels()
                 stopSelf()
             }
         }
@@ -37,13 +39,21 @@ class AddressVpn : VpnService() {
             .addAllowedApplication(packageName).allowBypass().setBlocking(false)
             .establish() ?: error("VPN permission is missing")
 
-    override fun onRevoke() = stopSelf()
+    override fun onRevoke() {
+        closeTunnels()
+        stopSelf()
+    }
 
     override fun onDestroy() {
+        closeTunnels()
+        super.onDestroy()
+    }
+
+    /** The system keeps this service bound while a tunnel is open, so stopSelf() alone would not end it. */
+    private fun closeTunnels() {
         ready = false
         tunnels.forEach { runCatching { it.close() } }
         tunnels.clear()
-        super.onDestroy()
     }
 
     companion object {

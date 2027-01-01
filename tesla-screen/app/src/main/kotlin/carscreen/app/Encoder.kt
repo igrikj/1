@@ -40,7 +40,8 @@ class Encoder(
                     header = data
                 } else if (data.isNotEmpty()) {
                     val key = info.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME != 0
-                    // The page needs SPS and PPS in every key frame; not all encoders repeat them.
+                    // The page needs SPS and PPS in every key frame. They are added here because some encoders
+                    // refuse to start with KEY_PREPEND_HEADER_TO_SYNC_FRAMES.
                     val complete = if (key && H264.codecString(data) == null) header + data else data
                     onFrame(complete, key, info.presentationTimeUs)
                 }
@@ -59,7 +60,6 @@ class Encoder(
             setFloat(MediaFormat.KEY_MAX_FPS_TO_ENCODER, fps.toFloat())
             setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 5)
             setLong(MediaFormat.KEY_REPEAT_PREVIOUS_FRAME_AFTER, 100_000)
-            setInteger(MediaFormat.KEY_PREPEND_HEADER_TO_SYNC_FRAMES, 1)
             setInteger(MediaFormat.KEY_MAX_B_FRAMES, 0)
             setInteger(MediaFormat.KEY_LATENCY, 1)
             setInteger(MediaFormat.KEY_PRIORITY, 0)
