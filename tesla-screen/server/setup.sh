@@ -1,23 +1,78 @@
 #!/usr/bin/env bash
 # Gets a Let's Encrypt certificate for the car's host name and serves it to the phone.
-# Uses its own port and folder, so a web server already running here is not touched. Safe to run again.
+# Made for a server that already runs other projects: it has its own folder, user, port and services, installs
+# no packages and stops before the first change if any of these names is taken. Safe to run again.
+#   ./setup.sh --check      only looks, changes nothing
+#   ./uninstall.sh          removes everything this script created
 set -euo pipefail
 cd "$(dirname "$0")"
 
 CAR_ADDRESS=100.99.7.7 # equal to AddressVpn.ADDRESS in the app
 LEGO_VERSION=4.35.2
 DIR=/etc/carscreen
+DEFAULT_PORT=29443
 
-[ "$(id -u)" = 0 ] || { echo "Запустите через sudo"; exit 1; }
-[ -f config.env ] || { echo "Сначала: cp config.example.env config.env — и заполните его"; exit 1; }
+UNITS=(carscreen-cert.service carscreen-renew.service carscreen-renew.timer)
+
+stop() { echo "Остановлено, на сервере ничего не изменено: $1"; exit 1; }
+port_free() {
+  python3 -c 'import socket,sys
+s = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(("", int(sys.argv[1])))' "$1" 2>/dev/null
+}
+
+[ "$(id -u)" = 0 ] || stop "запустите через sudo"
+for tool in curl openssl python3 tar systemctl useradd sha256sum; do
+  command -v "$tool" >/dev/null || stop "не хватает программы $tool. Сам скрипт ничего не устанавливает"
+done
+# The first installation leaves this mark; without it, anything with our names belongs to somebody else.
+if [ ! -f "$DIR/installed-by-carscreen" ]; then
+  [ ! -e "$DIR" ] || stop "папка $DIR уже существует"
+  [ ! -e /usr/local/bin/carscreen-lego ] || stop "файл /usr/local/bin/carscreen-lego уже существует"
+  ! id carscreen >/dev/null 2>&1 || stop "пользователь carscreen уже существует"
+  for unit in "${UNITS[@]}"; do
+    [ ! -e "/etc/systemd/system/$unit" ] || stop "служба $unit уже существует"
+  done
+fi
+
+if [ "${1:-}" = --check ]; then
+  port=$DEFAULT_PORT
+  [ ! -f config.env ] || port=$(. ./config.env; echo "${CERT_PORT:-$DEFAULT_PORT}")
+  if systemctl is-active --quiet carscreen-cert; then echo "Порт $port: служба уже установлена и работает"
+  elif port_free "$port"; then echo "Порт $port: свободен"
+  else stop "порт $port занят другой программой. Укажите другой в config.env"; fi
+  cat <<TEXT
+Совпадений с другими проектами нет. Установка создаст только это:
+  папку        $DIR
+  программу    /usr/local/bin/carscreen-lego
+  пользователя carscreen (без входа)
+  службы       ${UNITS[*]}
+  порт         $port/tcp
+Пакеты, Docker, nginx, базы, файрвол и чужие файлы не меняются. Проверка ничего не изменила.
+TEXT
+  exit 0
+fi
+
+if [ ! -f config.env ]; then
+  read -rp "Домен (например mysite.com): " domain
+  read -rp "Почта для Let's Encrypt: " email
+  read -rsp "Ключ API Hetzner (при вставке не виден): " key; echo
+  [[ "$domain" =~ ^[A-Za-z0-9.-]+\.[A-Za-z]{2,}$ ]] || stop "домен записан неверно"
+  [[ "$email" =~ ^[^[:space:]\'\"\$\`]+@[A-Za-z0-9.-]+$ ]] || stop "почта записана неверно"
+  [[ "$key" =~ ^[A-Za-z0-9_-]+$ ]] || stop "ключ записан неверно"
+  (umask 077; printf '%s\n' "CAR_HOST=car.$domain" "CERT_HOST=cert.$domain" "CERT_PORT=$DEFAULT_PORT" \
+    "ACME_EMAIL=$email" DNS_PROVIDER=hetzner "HETZNER_API_TOKEN=$key" > config.env)
+fi
 set -a; . ./config.env; set +a
 for name in CAR_HOST CERT_HOST CERT_PORT ACME_EMAIL DNS_PROVIDER; do
-  [ -n "${!name:-}" ] || { echo "В config.env не заполнено: $name"; exit 1; }
+  [ -n "${!name:-}" ] || stop "в config.env не заполнено $name"
 done
-case "$CAR_HOST$CERT_HOST$ACME_EMAIL" in *example.com*) echo "В config.env остались адреса example.com"; exit 1;; esac
-for tool in curl openssl python3 tar; do
-  command -v "$tool" >/dev/null || { echo "Не хватает программы: $tool"; exit 1; }
-done
+case "$CAR_HOST$CERT_HOST$ACME_EMAIL" in *example.com*) stop "в config.env остались адреса example.com";; esac
+if ! systemctl is-active --quiet carscreen-cert; then
+  port_free "$CERT_PORT" || stop "порт $CERT_PORT занят другой программой. Укажите другой в config.env"
+fi
+
+install -d -m 750 "$DIR"
+touch "$DIR/installed-by-carscreen"
 
 echo "1/4 Программа lego"
 if ! /usr/local/bin/carscreen-lego --version 2>/dev/null | grep -q "$LEGO_VERSION"; then
@@ -69,6 +124,9 @@ ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
 NoNewPrivileges=yes
+MemoryMax=100M
+CPUQuota=20%
+TasksMax=50
 
 [Install]
 WantedBy=multi-user.target
@@ -79,6 +137,8 @@ Description=Renew the car screen certificate
 
 [Service]
 Type=oneshot
+Nice=10
+MemoryMax=300M
 EnvironmentFile=$DIR/config.env
 ExecStart=/usr/local/bin/carscreen-lego --accept-tos --email \${ACME_EMAIL} --dns \${DNS_PROVIDER} --domains \${CAR_HOST} --domains \${CERT_HOST} --path $DIR/lego renew --days 30 --renew-hook $DIR/make_bundle.sh
 UNIT
