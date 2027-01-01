@@ -11,6 +11,7 @@ CAR_ADDRESS=100.99.7.7 # equal to AddressVpn.ADDRESS in the app
 LEGO_VERSION=4.35.2
 DIR=/etc/carscreen
 DEFAULT_PORT=29443
+RENEW_DAYS=30
 
 UNITS=(carscreen-cert.service carscreen-renew.service carscreen-renew.timer)
 
@@ -105,17 +106,25 @@ if [ "$DNS_PROVIDER" = manual ]; then
   # No key: show_record.sh prints each record and lego waits until the person has added it.
   provider=exec
   export EXEC_PATH=$DIR/show_record.sh EXEC_PROPAGATION_TIMEOUT=1800 EXEC_POLLING_INTERVAL=10 EXEC_SEQUENCE_INTERVAL=1
-  echo "Нужно добавить в DNS домена две записи TXT. Они появятся здесь по очереди."
-  echo "Добавьте первую и не закрывайте окно: скрипт сам её увидит и покажет вторую. Каждую ждёт до 30 минут."
-  echo "Если запись с таким именем осталась с прошлого раза, замените её значение."
 fi
 lego=(/usr/local/bin/carscreen-lego --accept-tos --email "$ACME_EMAIL" --dns "$provider"
   --domains "$CAR_HOST" --domains "$CERT_HOST" --path "$DIR/lego")
 run_lego() {
-  if [ "$DNS_PROVIDER" = manual ]; then "${lego[@]}" "$@" 2>&1 | sed -u '/\[INFO\]/d'; else "${lego[@]}" "$@"; fi
+  if [ "$DNS_PROVIDER" = manual ]; then
+    echo "Нужно добавить в DNS домена две записи TXT. Они появятся здесь по очереди."
+    echo "Добавьте первую и не закрывайте окно: скрипт сам её увидит и покажет вторую. Каждую ждёт до 30 минут."
+    echo "Если запись с таким именем осталась с прошлого раза, замените её значение."
+    "${lego[@]}" "$@" 2>&1 | sed -u '/\[INFO\]/d'
+  else
+    "${lego[@]}" "$@"
+  fi
 }
 if [ -f "$DIR/lego/certificates/$CAR_HOST.crt" ]; then
-  run_lego renew --days 30 --no-random-sleep
+  if openssl x509 -checkend $((RENEW_DAYS * 86400)) -noout -in "$DIR/lego/certificates/$CAR_HOST.crt" >/dev/null; then
+    echo "Сертификат ещё свежий, обновлять рано"
+  else
+    run_lego renew --days "$RENEW_DAYS" --no-random-sleep
+  fi
 else
   run_lego run
 fi
