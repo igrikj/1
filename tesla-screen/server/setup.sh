@@ -55,12 +55,13 @@ fi
 if [ ! -f config.env ]; then
   read -rp "Домен (например mysite.com): " domain
   read -rp "Почта для Let's Encrypt: " email
-  read -rsp "Ключ API Hetzner (при вставке не виден): " key; echo
+  read -rsp "Ключ API Hetzner (не виден при вставке; нет ключа — просто Enter): " key; echo
   [[ "$domain" =~ ^[A-Za-z0-9.-]+\.[A-Za-z]{2,}$ ]] || stop "домен записан неверно"
   [[ "$email" =~ ^[^[:space:]\'\"\$\`]+@[A-Za-z0-9.-]+$ ]] || stop "почта записана неверно"
-  [[ "$key" =~ ^[A-Za-z0-9_-]+$ ]] || stop "ключ записан неверно"
+  [[ "$key" =~ ^[A-Za-z0-9_-]*$ ]] || stop "ключ записан неверно"
+  provider=hetzner; [ -n "$key" ] || provider=manual
   (umask 077; printf '%s\n' "CAR_HOST=car.$domain" "CERT_HOST=cert.$domain" "CERT_PORT=$DEFAULT_PORT" \
-    "ACME_EMAIL=$email" DNS_PROVIDER=hetzner "HETZNER_API_TOKEN=$key" > config.env)
+    "ACME_EMAIL=$email" "DNS_PROVIDER=$provider" "HETZNER_API_TOKEN=$key" > config.env)
 fi
 set -a; . ./config.env; set +a
 for name in CAR_HOST CERT_HOST CERT_PORT ACME_EMAIL DNS_PROVIDER; do
@@ -92,19 +93,31 @@ id carscreen >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/s
 install -d -m 750 -o root -g carscreen "$DIR"
 install -m 600 config.env "$DIR/config.env"
 printf 'CAR_HOST=%q\n' "$CAR_HOST" > "$DIR/hosts.env"
-install -m 755 make_bundle.sh serve_bundle.py "$DIR/"
+install -m 755 make_bundle.sh serve_bundle.py show_record.sh "$DIR/"
 if [ ! -s "$DIR/token" ]; then
   (umask 077; openssl rand -hex 24 > "$DIR/token")
 fi
 chown carscreen:carscreen "$DIR/token"
 
 echo "3/4 Сертификат"
-lego=(/usr/local/bin/carscreen-lego --accept-tos --email "$ACME_EMAIL" --dns "$DNS_PROVIDER"
+provider=$DNS_PROVIDER
+if [ "$DNS_PROVIDER" = manual ]; then
+  # No key: show_record.sh prints each record and lego waits until the person has added it.
+  provider=exec
+  export EXEC_PATH=$DIR/show_record.sh EXEC_PROPAGATION_TIMEOUT=1800 EXEC_POLLING_INTERVAL=10 EXEC_SEQUENCE_INTERVAL=1
+  echo "Нужно добавить в DNS домена две записи TXT. Они появятся здесь по очереди."
+  echo "Добавьте первую и не закрывайте окно: скрипт сам её увидит и покажет вторую. Каждую ждёт до 30 минут."
+  echo "Если запись с таким именем осталась с прошлого раза, замените её значение."
+fi
+lego=(/usr/local/bin/carscreen-lego --accept-tos --email "$ACME_EMAIL" --dns "$provider"
   --domains "$CAR_HOST" --domains "$CERT_HOST" --path "$DIR/lego")
+run_lego() {
+  if [ "$DNS_PROVIDER" = manual ]; then "${lego[@]}" "$@" 2>&1 | sed -u '/\[INFO\]/d'; else "${lego[@]}" "$@"; fi
+}
 if [ -f "$DIR/lego/certificates/$CAR_HOST.crt" ]; then
-  "${lego[@]}" renew --days 30 --no-random-sleep
+  run_lego renew --days 30 --no-random-sleep
 else
-  "${lego[@]}" run
+  run_lego run
 fi
 "$DIR/make_bundle.sh"
 
@@ -155,7 +168,11 @@ Persistent=true
 WantedBy=timers.target
 UNIT
 systemctl daemon-reload
-systemctl enable --now carscreen-renew.timer >/dev/null
+if [ "$DNS_PROVIDER" = manual ]; then
+  systemctl disable --now carscreen-renew.timer >/dev/null 2>&1 || true
+else
+  systemctl enable --now carscreen-renew.timer >/dev/null
+fi
 systemctl enable carscreen-cert >/dev/null 2>&1
 systemctl restart carscreen-cert
 
@@ -168,6 +185,13 @@ if [ -z "$(getent ahostsv4 "$CERT_HOST" || true)" ]; then
   echo "⚠ Добавьте в DNS A-запись: $CERT_HOST → IP этого сервера"
 fi
 echo "⚠ Откройте порт $CERT_PORT/tcp в Hetzner Firewall и в ufw, если они включены."
+if [ "$DNS_PROVIDER" = manual ]; then
+  until=$(openssl x509 -enddate -noout -in "$DIR/lego/certificates/$CAR_HOST.crt" | cut -d= -f2)
+  echo
+  echo "Записи _acme-challenge в DNS больше не нужны, их можно удалить."
+  echo "Сертификат работает до $(date -d "$until" +%d.%m.%Y). Сам он не обновится: за 3 недели до этой даты"
+  echo "запустите ./setup.sh ещё раз и снова добавьте две записи. Строка для телефона останется той же."
+fi
 line="carscreen|$CAR_HOST|https://$CERT_HOST:$CERT_PORT/bundle|$(cat "$DIR/token")"
 echo
 echo "Строка настройки для телефона. Это пароль: никому её не отправляйте."
