@@ -5,6 +5,8 @@
 
 Видео, игры и браузер открываются только на стоянке. В движении доступны навигация, музыка и звонки.
 
+Как это устроено и где что в коде: [HOW-IT-WORKS.md](HOW-IT-WORKS.md).
+
 ## Что нужно
 
 - Телефон с Android 13 или новее и [Shizuku](https://shizuku.rikka.app/download/).
@@ -62,8 +64,8 @@
 ## Сборка
 
 ```bash
-gradle :core:test                 # сервер, правила и протокол, без Android SDK
-ANDROID_HOME=… gradle :app:assembleRelease
+./gradlew :core:test               # сервер, правила и протокол, без Android SDK
+ANDROID_HOME=… ./gradlew :app:assembleRelease
 ```
 
 - `core` — веб-сервер, страница для машины, код доступа, правило о движении.
